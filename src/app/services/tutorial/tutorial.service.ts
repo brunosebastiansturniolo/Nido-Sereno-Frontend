@@ -7,7 +7,8 @@ import {
   TutorialTenant,
   TutorialStay,
   TutorialClassification,
-  TutorialDepartmentSnapshot
+  TutorialDepartmentSnapshot,
+  TutorialReservationScheduleEvent
 } from './tutorial.models';
 import { calculateNightCount } from '../../shared/pricing.utils';
 
@@ -73,7 +74,8 @@ export class TutorialService {
     .map(reservation => ({
       ...reservation,
       estado: this.getReservationStatusAt(reservation, this.currentTime()),
-      montoSenia: this.getReservationPaidAt(reservation, this.currentTime())
+      montoSenia: this.getReservationPaidAt(reservation, this.currentTime()),
+      ...this.getReservationScheduleAt(reservation, this.currentTime())
     })));
   tenants = computed(() => {
     const visibleTenants = this._tenants().filter(tenant => tenant.createdAt <= this.currentTime());
@@ -267,22 +269,44 @@ export class TutorialService {
     cantidadPersonas: number;
     fechaCheckIn: string;
     fechaCheckOut: string;
+    horaCheckInPlaneada?: string | null;
+    horaCheckOutPlaneada?: string | null;
     cantidadVehiculos: number;
     phoneNumber: string;
     departmentId: number;
     precioTotal: number;
     montoSenia: number;
   }): TutorialReservation {
+    if (req.fechaCheckOut < req.fechaCheckIn) throw new Error('El check-out debe ser posterior al check-in.');
+    if (!!req.horaCheckInPlaneada !== !!req.horaCheckOutPlaneada) {
+      throw new Error('Ingresá las horas planeadas de llegada y salida.');
+    }
+    if (req.fechaCheckIn === req.fechaCheckOut
+      && (!req.horaCheckInPlaneada || !req.horaCheckOutPlaneada || req.horaCheckOutPlaneada <= req.horaCheckInPlaneada)) {
+      throw new Error('Una reserva del mismo día requiere horarios y el check-out debe ser posterior al check-in.');
+    }
     const dept = this.departments().find(d => d.id === req.departmentId);
-    const nights = calculateNightCount(req.fechaCheckIn, req.fechaCheckOut) || 0;
+    const sameDayStay = req.fechaCheckIn === req.fechaCheckOut
+      && !!req.horaCheckInPlaneada
+      && !!req.horaCheckOutPlaneada
+      && req.horaCheckOutPlaneada > req.horaCheckInPlaneada;
+    const nights = sameDayStay ? 1 : calculateNightCount(req.fechaCheckIn, req.fechaCheckOut) || 0;
     const createdAt = this.currentTime();
     const initialStatus = this.initialReservationStatus(req, dept);
+    const initialSchedule: TutorialReservationScheduleEvent = {
+      effectiveAt: createdAt,
+      horaCheckInPlaneada: req.horaCheckInPlaneada || null,
+      horaCheckOutPlaneada: req.horaCheckOutPlaneada || null
+    };
 
     const reservation: TutorialReservation = {
       ...req,
       id: ++this._resId,
       estado: initialStatus,
       statusHistory: [{ estado: initialStatus, effectiveAt: createdAt }],
+      horaCheckInPlaneada: initialSchedule.horaCheckInPlaneada,
+      horaCheckOutPlaneada: initialSchedule.horaCheckOutPlaneada,
+      scheduleHistory: [initialSchedule],
       paymentHistory: req.montoSenia > 0 ? [{ amount: req.montoSenia, effectiveAt: createdAt }] : [],
       cantidadNoches: nights,
       departamentoNombre: dept?.nombre || '',
@@ -290,6 +314,40 @@ export class TutorialService {
     };
     this._reservations.set([...this._reservations(), reservation]);
     return reservation;
+  }
+
+  findReservationDateConflicts(departmentId: number, checkIn: string, checkOut: string): TutorialReservation[] {
+    const activeReservationIds = new Set(this.stays()
+      .filter(stay => stay.departmentId === departmentId && stay.status === 'ACTIVE' && stay.reservationId !== null)
+      .map(stay => stay.reservationId));
+    return this.reservations().filter(reservation => reservation.departmentId === departmentId
+      && reservation.estado !== 'CANCELLED'
+      && (activeReservationIds.has(reservation.id)
+        || (reservation.fechaCheckOut >= checkIn && reservation.fechaCheckIn <= checkOut)));
+  }
+
+  findActiveReservationForDepartment(departmentId: number): TutorialReservation | null {
+    const activeStay = this.stays().find(stay => stay.departmentId === departmentId
+      && stay.status === 'ACTIVE' && stay.reservationId !== null);
+    if (!activeStay?.reservationId) return null;
+    return this.reservations().find(reservation => reservation.id === activeStay.reservationId) || null;
+  }
+
+  updateReservationSchedule(id: number, horaCheckInPlaneada: string, horaCheckOutPlaneada: string): boolean {
+    const reservation = this.reservations().find(item => item.id === id);
+    if (!reservation || (reservation.estado !== 'PENDING' && reservation.estado !== 'CONFIRMED')) return false;
+    if (!horaCheckInPlaneada || !horaCheckOutPlaneada) return false;
+    if (reservation.fechaCheckIn === reservation.fechaCheckOut && horaCheckOutPlaneada <= horaCheckInPlaneada) return false;
+
+    const schedule: TutorialReservationScheduleEvent = {
+      effectiveAt: this.currentTime(),
+      horaCheckInPlaneada,
+      horaCheckOutPlaneada
+    };
+    this._reservations.set(this._reservations().map(item => item.id === id
+      ? { ...item, horaCheckInPlaneada, horaCheckOutPlaneada, scheduleHistory: [...item.scheduleHistory, schedule] }
+      : item));
+    return true;
   }
 
   cancelReservation(id: number): boolean {
@@ -659,6 +717,16 @@ export class TutorialService {
     return reservation.paymentHistory
       .filter(payment => payment.effectiveAt <= at)
       .reduce((total, payment) => total + payment.amount, 0);
+  }
+
+  private getReservationScheduleAt(reservation: TutorialReservation, at: string): Pick<TutorialReservation, 'horaCheckInPlaneada' | 'horaCheckOutPlaneada'> {
+    const event = (reservation.scheduleHistory || [])
+      .filter(schedule => schedule.effectiveAt <= at)
+      .sort((first, second) => first.effectiveAt.localeCompare(second.effectiveAt))
+      .at(-1);
+    return event
+      ? { horaCheckInPlaneada: event.horaCheckInPlaneada, horaCheckOutPlaneada: event.horaCheckOutPlaneada }
+      : { horaCheckInPlaneada: reservation.horaCheckInPlaneada || null, horaCheckOutPlaneada: reservation.horaCheckOutPlaneada || null };
   }
 
   private getStayPaidAt(stay: TutorialStay, at: string): number {

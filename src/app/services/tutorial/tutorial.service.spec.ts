@@ -117,6 +117,70 @@ describe('TutorialService time travel', () => {
     expect(tutorialService.complexes().map(item => item.id)).toContain(complex.id);
   });
 
+  it('keeps schedule changes in the tutorial timeline when moving backwards and forwards', () => {
+    const reservation = tutorialService.createReservation({
+      firstName: 'Carla',
+      lastName: 'Méndez',
+      documentNumber: '30123456',
+      cantidadPersonas: 2,
+      fechaCheckIn: '2026-03-02',
+      fechaCheckOut: '2026-03-04',
+      cantidadVehiculos: 0,
+      phoneNumber: '1123456789',
+      departmentId: 1,
+      precioTotal: 160000,
+      montoSenia: 0
+    });
+
+    expect(tutorialService.findReservationDateConflicts(1, '2026-03-04', '2026-03-05')).toHaveSize(1);
+    dateController.setDateTimeFromString('2026-03-01T11:00');
+    expect(tutorialService.updateReservationSchedule(reservation.id, '13:00', '10:00')).toBeTrue();
+    expect(tutorialService.reservations()[0].horaCheckInPlaneada).toBe('13:00');
+    expect(tutorialService.reservations()[0].scheduleHistory).toHaveSize(2);
+
+    dateController.setDateTimeFromString('2026-03-01T10:30');
+    expect(tutorialService.reservations()[0].horaCheckInPlaneada).toBeNull();
+
+    dateController.setDateTimeFromString('2026-03-01T11:00');
+    expect(tutorialService.reservations()[0].horaCheckInPlaneada).toBe('13:00');
+    expect(tutorialService.findReservationDateConflicts(1, '2026-03-04', '2026-03-05')[0].horaCheckOutPlaneada).toBe('10:00');
+  });
+
+  it('validates same-day reservations and charges one full night when valid times are provided', () => {
+    expect(() => tutorialService.createReservation({
+      firstName: 'Ana',
+      lastName: 'Prueba',
+      documentNumber: '40123456',
+      cantidadPersonas: 1,
+      fechaCheckIn: '2026-03-02',
+      fechaCheckOut: '2026-03-02',
+      cantidadVehiculos: 0,
+      phoneNumber: '1198765432',
+      departmentId: 1,
+      precioTotal: 80000,
+      montoSenia: 0
+    })).toThrowError(/requiere horarios/);
+
+    const reservation = tutorialService.createReservation({
+      firstName: 'Ana',
+      lastName: 'Prueba',
+      documentNumber: '40123456',
+      cantidadPersonas: 1,
+      fechaCheckIn: '2026-03-02',
+      fechaCheckOut: '2026-03-02',
+      horaCheckInPlaneada: '08:00',
+      horaCheckOutPlaneada: '10:00',
+      cantidadVehiculos: 0,
+      phoneNumber: '1198765432',
+      departmentId: 1,
+      precioTotal: 80000,
+      montoSenia: 0
+    });
+
+    expect(reservation.cantidadNoches).toBe(1);
+    expect(reservation.horaCheckInPlaneada).toBe('08:00');
+  });
+
   it('reconstructs department edits and pause state when moving the tutorial clock', () => {
     const complex = tutorialService.createComplex('Los Arrayanes', 'Bariloche', '');
     const department = tutorialService.createDepartment({

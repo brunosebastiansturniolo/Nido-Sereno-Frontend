@@ -10,6 +10,7 @@ let ownerEmail: string;
 let complexName: string;
 let departmentName: string;
 let complexId: number;
+let departmentId: number;
 let documentSequence = 0;
 
 type Booking = {
@@ -272,6 +273,7 @@ test.describe('Flujos E2E de reservas y estadías', () => {
       }
     });
     expect(departmentResponse.status(), await departmentResponse.text()).toBe(201);
+    departmentId = (await departmentResponse.json()).id;
   });
 
   test('separa Check-in de Estadías y marca la opción activa en el menú lateral', async ({ page }) => {
@@ -904,5 +906,137 @@ test.describe('Flujos E2E de reservas y estadías', () => {
     await expect(page.getByText('Check-out realizado exitosamente.')).toBeVisible();
     await page.goto('/#/dashboard/reservations');
     await expect(page.getByRole('row').filter({ hasText: booking.name })).toContainText('$ 240000');
+  });
+
+  test('pide completar horarios al coincidir fechas y crea la reserva mostrando el margen de limpieza', async ({ page }) => {
+    const previousBooking = createBooking('HorariosPrevios', 3, 2, 1, 0);
+    await createReservation(page, previousBooking);
+    const nextCheckIn = addDays(previousBooking.checkInDate, previousBooking.nights);
+    const newBooking = createBooking('HorariosNuevos', 5, 1, 1, 0);
+
+    await page.goto('/#/dashboard/reservations');
+    await page.locator('input[formcontrolname="firstName"]').fill(newBooking.firstName);
+    await page.locator('input[formcontrolname="lastName"]').fill(newBooking.lastName);
+    await page.locator('input[formcontrolname="documentNumber"]').fill(nextDocumentNumber());
+    await page.locator('input[formcontrolname="phoneNumber"]').fill('1123456789');
+    await page.locator('input[formcontrolname="cantidadPersonas"]').fill('1');
+    await page.locator('input[formcontrolname="fechaCheckIn"]').fill(nextCheckIn);
+    await page.locator('input[formcontrolname="fechaCheckOut"]').fill(addDays(nextCheckIn, 1));
+    await page.locator('input[formcontrolname="incluirHorarios"]').check();
+    await page.locator('input[formcontrolname="horaCheckInPlaneada"]').fill('14:00');
+    await page.locator('input[formcontrolname="horaCheckOutPlaneada"]').fill('10:00');
+    await page.locator('input[formcontrolname="montoSenia"]').fill('0');
+    const departmentSelect = page.locator('select[formcontrolname="departmentId"]');
+    await departmentSelect.selectOption({ label: `${departmentName} (${pricePerNight}$/noche)` });
+    await departmentSelect.press('Tab');
+
+    const dialog = page.getByRole('dialog', { name: 'Revisemos la disponibilidad' });
+    await expect(dialog).toBeVisible();
+    await expect(dialog).toContainText(previousBooking.name);
+    await expect(dialog).toContainText('Teléfono: 1123456789');
+    const dialogTimes = dialog.locator('input[type="time"]');
+    await expect(dialogTimes).toHaveCount(4);
+    await dialogTimes.nth(2).fill('13:00');
+    await dialogTimes.nth(3).fill('10:00');
+    await expect(dialog.getByText('Tiempo entre huéspedes:')).toContainText('4 h');
+    await expect(dialog.locator('.border-emerald-300')).toBeVisible();
+
+    const updateRequestPromise = page.waitForRequest(request =>
+      request.method() === 'PUT' && request.url().includes('/reservations/')
+    );
+    const createRequestPromise = page.waitForRequest(request =>
+      request.method() === 'POST' && request.url().endsWith('/reservations')
+    );
+    await dialog.getByRole('button', { name: 'Confirmar y crear reserva' }).click();
+    const updateRequest = await updateRequestPromise;
+    const createRequest = await createRequestPromise;
+    expect(updateRequest.postDataJSON().horaCheckInPlaneada).toBe('13:00');
+    expect(updateRequest.postDataJSON().horaCheckOutPlaneada).toBe('10:00');
+    expect(createRequest.postDataJSON().horaCheckInPlaneada).toBe('14:00');
+    expect(createRequest.postDataJSON().horaCheckOutPlaneada).toBe('10:00');
+    await expect(page.getByText('Reserva creada exitosamente.')).toBeVisible();
+    await expect(page.getByRole('row').filter({ hasText: previousBooking.name })).toContainText('10:00');
+    await expect(page.getByRole('row').filter({ hasText: newBooking.name })).toContainText('14:00');
+  });
+
+  test('bloquea una reserva cuyos horarios se superponen con otra del mismo departamento', async ({ page, request }) => {
+    const startDate = addDays(baseDate, 2);
+    const endDate = addDays(startDate, 2);
+    const existingName = `Reservante Ocupado${Date.now()}`;
+    await page.goto('/#/dashboard');
+    const token = await page.evaluate(() => localStorage.getItem('token'));
+    expect(token).toBeTruthy();
+    const existingResponse = await request.post('http://localhost:8081/api/v1/reservations', {
+      headers: { Authorization: `Bearer ${token}` },
+      data: {
+        firstName: 'Reservante',
+        lastName: existingName,
+        documentNumber: nextDocumentNumber(),
+        phoneNumber: '1198765432',
+        cantidadPersonas: 1,
+        cantidadVehiculos: 0,
+        fechaCheckIn: startDate,
+        fechaCheckOut: endDate,
+        horaCheckInPlaneada: '13:00',
+        horaCheckOutPlaneada: '10:00',
+        departmentId,
+        precioTotal: pricePerNight * 2,
+        montoSenia: 0
+      }
+    });
+    expect(existingResponse.status(), await existingResponse.text()).toBe(201);
+
+    await page.goto('/#/dashboard/reservations');
+    await page.locator('input[formcontrolname="firstName"]').fill('Nueva');
+    await page.locator('input[formcontrolname="lastName"]').fill(`Reserva${Date.now()}`);
+    await page.locator('input[formcontrolname="documentNumber"]').fill(nextDocumentNumber());
+    await page.locator('input[formcontrolname="phoneNumber"]').fill('1123456789');
+    await page.locator('input[formcontrolname="cantidadPersonas"]').fill('1');
+    await page.locator('input[formcontrolname="fechaCheckIn"]').fill(startDate);
+    await page.locator('input[formcontrolname="fechaCheckOut"]').fill(endDate);
+    await page.locator('input[formcontrolname="incluirHorarios"]').check();
+    await page.locator('input[formcontrolname="horaCheckInPlaneada"]').fill('14:00');
+    await page.locator('input[formcontrolname="horaCheckOutPlaneada"]').fill('10:00');
+    await page.locator('input[formcontrolname="montoSenia"]').fill('0');
+    await page.locator('select[formcontrolname="departmentId"]').selectOption({ label: `${departmentName} (${pricePerNight}$/noche)` });
+    await page.getByRole('button', { name: 'Crear reserva' }).click();
+
+    const dialog = page.getByRole('dialog', { name: 'Revisemos la disponibilidad' });
+    await expect(dialog).toBeVisible();
+    await expect(dialog).toContainText('Los horarios de esta reserva se superponen');
+    await expect(dialog.getByRole('button', { name: 'Confirmar y crear reserva' })).toBeDisabled();
+  });
+
+  test('crea una reserva del mismo día con horarios y cobra una noche completa', async ({ page }) => {
+    const sameDay = addDays(baseDate, 4);
+    await page.goto('/#/dashboard/reservations');
+    await page.locator('input[formcontrolname="firstName"]').fill('Ana');
+    await page.locator('input[formcontrolname="lastName"]').fill(`Mismo Día${Date.now()}`);
+    await page.locator('input[formcontrolname="documentNumber"]').fill(nextDocumentNumber());
+    await page.locator('input[formcontrolname="phoneNumber"]').fill('1123456789');
+    await page.locator('input[formcontrolname="cantidadPersonas"]').fill('1');
+    await page.locator('input[formcontrolname="fechaCheckIn"]').fill(sameDay);
+    await page.locator('input[formcontrolname="incluirHorarios"]').check();
+    await page.locator('input[formcontrolname="fechaCheckOut"]').fill(sameDay);
+    await page.locator('input[formcontrolname="horaCheckInPlaneada"]').fill('08:00');
+    await page.locator('input[formcontrolname="horaCheckOutPlaneada"]').fill('10:00');
+    await page.locator('input[formcontrolname="montoSenia"]').fill('0');
+    await page.locator('select[formcontrolname="departmentId"]').selectOption({ label: `${departmentName} (${pricePerNight}$/noche)` });
+
+    await expect(page.locator('input[formcontrolname="cantidadNoches"]')).toHaveValue('1');
+    await expect(page.locator('input[formcontrolname="precioTotal"]')).toHaveValue(String(pricePerNight));
+    const createRequestPromise = page.waitForRequest(request =>
+      request.method() === 'POST' && request.url().endsWith('/reservations')
+    );
+    await page.getByRole('button', { name: 'Crear reserva' }).click();
+    const createRequest = await createRequestPromise;
+    expect(createRequest.postDataJSON()).toEqual(expect.objectContaining({
+      fechaCheckIn: sameDay,
+      fechaCheckOut: sameDay,
+      horaCheckInPlaneada: '08:00',
+      horaCheckOutPlaneada: '10:00',
+      precioTotal: pricePerNight
+    }));
+    await expect(page.getByText('Reserva creada exitosamente.')).toBeVisible();
   });
 });

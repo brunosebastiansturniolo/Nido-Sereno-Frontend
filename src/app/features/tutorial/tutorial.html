@@ -602,6 +602,17 @@
                      class="w-full px-3 lg:px-4 py-2.5 lg:py-2 border rounded-lg text-base lg:text-sm" />
               <p class="text-xs text-gray-400 mt-1">Modificá las noches para ajustar el check-out</p>
             </div>
+            <div class="md:col-span-3 rounded-lg border border-gray-200 bg-gray-50 p-3">
+              <label class="flex items-start gap-2 text-sm font-medium text-gray-700">
+                <input type="checkbox" [ngModel]="reservationForm().incluirHorarios" (ngModelChange)="setResIncludeSchedule($event)" />
+                <span>Incluir horarios planeados de llegada y salida (opcional; por defecto 13:00 y 10:00).</span>
+              </label>
+              <div *ngIf="reservationForm().incluirHorarios" class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <label class="text-sm text-gray-700">Hora de check-in planeada<input type="time" [ngModel]="reservationForm().horaCheckInPlaneada" (ngModelChange)="setResCheckInTime($event)" class="mt-1 w-full rounded-lg border px-3 py-2" /></label>
+                <label class="text-sm text-gray-700">Hora de check-out planeada<input type="time" [ngModel]="reservationForm().horaCheckOutPlaneada" (ngModelChange)="setResCheckOutTime($event)" class="mt-1 w-full rounded-lg border px-3 py-2" /></label>
+              </div>
+              <p *ngIf="getReservationScheduleError(reservationForm())" class="mt-2 text-xs text-red-600">{{ getReservationScheduleError(reservationForm()) }}</p>
+            </div>
             <div>
               <label class="block text-sm font-medium text-gray-700 mb-1">Departamento *</label>
               <select [ngModel]="reservationForm().departmentId" (ngModelChange)="setResDeptId($event)"
@@ -822,6 +833,13 @@
           <p class="text-gray-600 mb-6">
             Recorriste todo el flujo básico de Nido Sereno. Ahora explorá los diferentes paneles para ver cómo se reflejan los datos.
           </p>
+          <div class="mb-6 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-left">
+            <h3 class="font-semibold text-emerald-900">¿Querés conocer qué más puede hacer Nido Sereno?</h3>
+            <p class="mt-1 text-sm text-emerald-800">Hacé un recorrido avanzado por las herramientas que te ayudan a ordenar reservas, pagos, estadías e información de huéspedes.</p>
+            <button type="button" (click)="startAdvancedTutorial()" class="mt-3 rounded-lg bg-emerald-600 px-5 py-2 font-semibold text-white transition hover:bg-emerald-700">
+              🚀 Ver tutorial avanzado
+            </button>
+          </div>
           <div class="flex flex-wrap justify-center gap-3">
             <button (click)="navigate('dashboard')" class="bg-emerald-500 hover:bg-emerald-600 text-white font-semibold py-2 px-6 rounded-lg transition">
               📊 Ver Dashboard
@@ -1099,6 +1117,14 @@
           <label class="text-sm font-medium text-gray-700">Teléfono *<input type="text" [ngModel]="reservationForm().phoneNumber" (ngModelChange)="setResPhone($event)" class="mt-1 w-full px-3 py-2.5 lg:py-2 border rounded-lg text-base lg:text-sm" /></label>
           <label class="text-sm font-medium text-gray-700">Check-in *<input type="date" [ngModel]="reservationForm().fechaCheckIn" (ngModelChange)="setResCheckIn($event)" class="mt-1 w-full px-3 py-2.5 lg:py-2 border rounded-lg text-base lg:text-sm" /></label>
           <label class="text-sm font-medium text-gray-700">Check-out *<input type="date" [ngModel]="reservationForm().fechaCheckOut" (ngModelChange)="setResCheckOut($event)" class="mt-1 w-full px-3 py-2.5 lg:py-2 border rounded-lg text-base lg:text-sm" /></label>
+          <div class="md:col-span-3 rounded-lg border border-gray-200 bg-gray-50 p-3">
+            <label class="flex items-start gap-2 text-sm font-medium text-gray-700"><input type="checkbox" [ngModel]="reservationForm().incluirHorarios" (ngModelChange)="setResIncludeSchedule($event)" /><span>Incluir horarios planeados de llegada y salida (opcional; por defecto 13:00 y 10:00).</span></label>
+            <div *ngIf="reservationForm().incluirHorarios" class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <label class="text-sm text-gray-700">Hora de check-in planeada<input type="time" [ngModel]="reservationForm().horaCheckInPlaneada" (ngModelChange)="setResCheckInTime($event)" class="mt-1 w-full rounded-lg border px-3 py-2" /></label>
+              <label class="text-sm text-gray-700">Hora de check-out planeada<input type="time" [ngModel]="reservationForm().horaCheckOutPlaneada" (ngModelChange)="setResCheckOutTime($event)" class="mt-1 w-full rounded-lg border px-3 py-2" /></label>
+            </div>
+            <p *ngIf="getReservationScheduleError(reservationForm())" class="mt-2 text-xs text-red-600">{{ getReservationScheduleError(reservationForm()) }}</p>
+          </div>
           <label class="text-sm font-medium text-gray-700">Noches<input type="number" min="1" [ngModel]="reservationForm().cantidadNoches" (ngModelChange)="setResNights($event)" class="mt-1 w-full px-3 py-2.5 lg:py-2 border rounded-lg text-base lg:text-sm" /></label>
           <label class="text-sm font-medium text-gray-700">Departamento *<select [ngModel]="reservationForm().departmentId" (ngModelChange)="setResDeptId($event)" class="mt-1 w-full px-3 py-2.5 lg:py-2 border rounded-lg text-base lg:text-sm"><option [ngValue]="0">Seleccionar departamento...</option><option *ngFor="let d of departments()" [ngValue]="d.id" [disabled]="d.pausado">{{ d.complejoNombre }} - {{ d.nombre }}{{ d.pausado ? ' (Pausado)' : '' }}</option></select></label>
           <label class="text-sm font-medium text-gray-700">Personas<input type="number" min="1" [ngModel]="reservationForm().cantidadPersonas" (ngModelChange)="setResPersonas($event)" class="mt-1 w-full px-3 py-2.5 lg:py-2 border rounded-lg text-base lg:text-sm" /></label>
@@ -1125,7 +1151,7 @@
         </div>
         <div *ngIf="reservations().length > 0" class="overflow-x-auto"><table class="w-full text-sm text-left">
           <thead class="bg-gray-50 text-gray-600"><tr><th class="px-4 py-3">Reservante</th><th class="px-4 py-3">Departamento</th><th class="px-4 py-3">Personas</th><th class="px-4 py-3">DNI</th><th class="px-4 py-3">Check-in</th><th class="px-4 py-3">Check-out</th><th class="px-4 py-3">Estado</th><th class="px-4 py-3">Total</th><th class="px-4 py-3">Pagado</th><th class="px-4 py-3">Acciones</th></tr></thead>
-          <tbody><tr *ngFor="let r of filteredReservations()" [class.border-red-500]="isPausedFutureReservation(r)" [class.border-2]="isPausedFutureReservation(r)" [class.bg-red-50]="isPausedFutureReservation(r)" [title]="isPausedFutureReservation(r) ? 'Esta reserva debe respetarse aunque el departamento esté pausado.' : null" class="border-t hover:bg-gray-50"><td class="px-4 py-3 font-semibold">{{ r.firstName }} {{ r.lastName }}</td><td class="px-4 py-3">{{ r.departamentoNombre || 'No disponible' }}</td><td class="px-4 py-3">{{ r.cantidadPersonas }} {{ r.cantidadPersonas === 1 ? 'persona' : 'personas' }}</td><td class="px-4 py-3">{{ r.documentNumber }}</td><td class="px-4 py-3">{{ r.fechaCheckIn }}</td><td class="px-4 py-3">{{ r.fechaCheckOut }}</td><td class="px-4 py-3"><span [class]="getEstadoBadgeClass(r.estado)" class="px-2 py-1 rounded-full text-xs">{{ getReservationStatusLabel(r.estado) }}</span></td><td class="px-4 py-3">{{ formatCurrency(r.precioTotal) }}</td><td class="px-4 py-3">{{ formatCurrency(r.montoSenia || 0) }}</td><td class="px-4 py-3"><div class="flex flex-wrap gap-1"><button *ngIf="r.estado === 'PENDING'" type="button" (click)="openDepositModal(r)" class="px-2 py-1 rounded bg-emerald-100 text-emerald-800">Señar</button><button *ngIf="r.estado === 'PENDING' || r.estado === 'CONFIRMED'" type="button" (click)="openCancelReservationConfirmation(r)" class="px-2 py-1 rounded bg-red-100 text-red-800">Cancelar</button></div></td></tr>
+          <tbody><tr *ngFor="let r of filteredReservations()" [class.border-red-500]="isPausedFutureReservation(r)" [class.border-2]="isPausedFutureReservation(r)" [class.bg-red-50]="isPausedFutureReservation(r)" [title]="isPausedFutureReservation(r) ? 'Esta reserva debe respetarse aunque el departamento esté pausado.' : null" class="border-t hover:bg-gray-50"><td class="px-4 py-3 font-semibold">{{ r.firstName }} {{ r.lastName }}</td><td class="px-4 py-3">{{ r.departamentoNombre || 'No disponible' }}</td><td class="px-4 py-3">{{ r.cantidadPersonas }} {{ r.cantidadPersonas === 1 ? 'persona' : 'personas' }}</td><td class="px-4 py-3">{{ r.documentNumber }}</td><td class="px-4 py-3">{{ r.fechaCheckIn }}{{ r.horaCheckInPlaneada ? ' · ' + r.horaCheckInPlaneada : '' }}</td><td class="px-4 py-3">{{ r.fechaCheckOut }}{{ r.horaCheckOutPlaneada ? ' · ' + r.horaCheckOutPlaneada : '' }}</td><td class="px-4 py-3"><span [class]="getEstadoBadgeClass(r.estado)" class="px-2 py-1 rounded-full text-xs">{{ getReservationStatusLabel(r.estado) }}</span></td><td class="px-4 py-3">{{ formatCurrency(r.precioTotal) }}</td><td class="px-4 py-3">{{ formatCurrency(r.montoSenia || 0) }}</td><td class="px-4 py-3"><div class="flex flex-wrap gap-1"><button *ngIf="r.estado === 'PENDING'" type="button" (click)="openDepositModal(r)" class="px-2 py-1 rounded bg-emerald-100 text-emerald-800">Señar</button><button *ngIf="r.estado === 'PENDING' || r.estado === 'CONFIRMED'" type="button" (click)="openCancelReservationConfirmation(r)" class="px-2 py-1 rounded bg-red-100 text-red-800">Cancelar</button></div></td></tr>
           <tr *ngIf="filteredReservations().length === 0"><td colspan="10" class="px-4 py-5 text-center text-gray-500">No hay reservas que coincidan con los filtros.</td></tr></tbody>
         </table></div>
       </div>
@@ -1199,6 +1225,41 @@
       </div>
     </div>
   </main>
+
+  <div *ngIf="showAvailabilityModal()" class="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-4">
+    <div role="dialog" aria-modal="true" aria-labelledby="tutorial-availability-title" class="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-xl bg-white p-5 shadow-2xl">
+      <h2 id="tutorial-availability-title" class="mb-2 text-lg font-bold text-gray-800">Revisemos la disponibilidad</h2>
+      <p *ngIf="!availabilityActiveStay()" class="mb-4 text-sm text-gray-600">Hay otra reserva del mismo departamento que coincide en una fecha. Completá los horarios para confirmar que no se superponen y ver el tiempo disponible para limpiar. La recomendación es de 4 horas; los horarios realmente ocupados bloquean la nueva reserva.</p>
+      <p *ngIf="availabilityActiveStay() as activeStay" class="mb-4 rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-800">{{ activeStay.firstName }} {{ activeStay.lastName }} todavía está alojado. No se pueden aceptar nuevas reservas para este departamento hasta registrar su check-out real.</p>
+      <div class="mb-4 rounded-lg border border-gray-200 p-4">
+        <h3 class="mb-3 font-semibold text-gray-800">Nueva reserva · {{ reservationForm().firstName }} {{ reservationForm().lastName }}</h3>
+        <p class="mb-3 text-xs text-gray-500">{{ reservationForm().fechaCheckIn }} → {{ reservationForm().fechaCheckOut }}</p>
+        <div class="grid grid-cols-2 gap-3">
+          <label class="text-sm text-gray-700">Hora de llegada<input type="time" [ngModel]="reservationForm().horaCheckInPlaneada" (ngModelChange)="setResCheckInTime($event)" class="mt-1 w-full rounded-lg border px-3 py-2" /></label>
+          <label class="text-sm text-gray-700">Hora de salida<input type="time" [ngModel]="reservationForm().horaCheckOutPlaneada" (ngModelChange)="setResCheckOutTime($event)" class="mt-1 w-full rounded-lg border px-3 py-2" /></label>
+        </div>
+      </div>
+      <div *ngFor="let candidate of availabilityCandidates()" class="mb-3 rounded-lg border border-gray-200 p-4">
+        <h3 class="font-semibold text-gray-800">Reserva existente · {{ candidate.reservation.firstName }} {{ candidate.reservation.lastName }}</h3>
+        <p class="mb-3 text-xs text-gray-500">{{ candidate.reservation.fechaCheckIn }} → {{ candidate.reservation.fechaCheckOut }} · {{ getReservationStatusLabel(candidate.reservation.estado) }}</p>
+        <div class="grid grid-cols-2 gap-3">
+          <label class="text-sm text-gray-700">Hora de llegada<input [(ngModel)]="candidate.checkInTime" [ngModelOptions]="{standalone: true}" type="time" [disabled]="candidate.reservation.estado !== 'PENDING' && candidate.reservation.estado !== 'CONFIRMED'" class="mt-1 w-full rounded-lg border px-3 py-2" /></label>
+          <label class="text-sm text-gray-700">Hora de salida<input [(ngModel)]="candidate.checkOutTime" [ngModelOptions]="{standalone: true}" type="time" [disabled]="candidate.reservation.estado !== 'PENDING' && candidate.reservation.estado !== 'CONFIRMED'" class="mt-1 w-full rounded-lg border px-3 py-2" /></label>
+        </div>
+      </div>
+      <p *ngIf="availabilityHasMissingTimes" class="mb-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">No se puede comprobar que el departamento esté libre sin los horarios de ambas reservas. Si una reserva ya inició, sus horarios no pueden completarse desde aquí.</p>
+      <div *ngFor="let assessment of availabilityAssessments" [ngClass]="getAvailabilityMarginClass(assessment)" class="mb-3 rounded-lg border p-3 text-sm">
+        <p *ngIf="assessment.overlaps" class="font-semibold">Los horarios se superponen; cambiá uno antes de continuar.</p>
+        <p *ngIf="!assessment.overlaps && assessment.gapMinutes !== null">Tiempo entre huéspedes: <strong>{{ formatAvailabilityMargin(assessment.gapMinutes) }}</strong>.</p>
+        <p *ngIf="!assessment.overlaps && assessment.gapMinutes !== null && assessment.gapMinutes < 240" class="mt-1">El margen recomendado es de al menos 4 horas; podés continuar después de revisar este aviso.</p>
+      </div>
+      <p *ngIf="availabilitySource() === 'panel' && reservationPanelError()" class="mb-3 text-sm text-red-700">{{ reservationPanelError() }}</p>
+      <div class="mt-5 flex flex-col-reverse justify-between gap-2 sm:flex-row">
+        <button type="button" (click)="closeAvailabilityReview()" class="rounded-lg bg-gray-100 px-4 py-2 font-medium text-gray-700">Cancelar</button>
+        <button type="button" (click)="confirmAvailabilityReview()" [disabled]="availabilityIsBlocked" class="rounded-lg bg-emerald-600 px-5 py-2 font-semibold text-white disabled:cursor-not-allowed disabled:bg-gray-400">Confirmar y crear reserva</button>
+      </div>
+    </div>
+  </div>
 
   <!-- Confirmación de pausa de departamento -->
   <div *ngIf="showPauseConfirmation()" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
@@ -1309,6 +1370,33 @@
                 class="px-6 py-2 bg-emerald-500 hover:bg-emerald-600 text-white font-semibold rounded-lg transition">
           Entendido
         </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Recorrido avanzado de beneficios -->
+  <div *ngIf="showAdvancedTutorial()" class="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
+    <div *ngIf="advancedTutorialSlides[advancedTutorialStep()] as slide" role="dialog" aria-modal="true" aria-labelledby="advanced-tutorial-title" class="relative w-full max-w-2xl rounded-2xl bg-white p-6 shadow-2xl">
+      <button type="button" (click)="closeAdvancedTutorial()" aria-label="Cerrar tutorial avanzado" class="absolute right-4 top-4 text-2xl leading-none text-gray-400 hover:text-gray-700">×</button>
+      <div class="mb-5 pr-8">
+        <p class="text-sm font-semibold text-emerald-700">Recorrido avanzado · {{ advancedTutorialStep() + 1 }} de {{ advancedTutorialSlides.length }}</p>
+        <div class="mt-2 h-2 w-full rounded-full bg-gray-200">
+          <div class="h-2 rounded-full bg-emerald-500 transition-all" [style.width]="((advancedTutorialStep() + 1) / advancedTutorialSlides.length * 100) + '%' "></div>
+        </div>
+      </div>
+      <div class="mb-5 rounded-xl border border-emerald-100 bg-emerald-50 p-5">
+        <h2 id="advanced-tutorial-title" class="mb-3 text-xl font-bold text-gray-800">{{ slide.icon }} {{ slide.title }}</h2>
+        <p class="text-sm leading-relaxed text-gray-700">{{ slide.content }}</p>
+        <p *ngIf="slide.note" class="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">💡 {{ slide.note }}</p>
+      </div>
+      <div class="flex flex-col-reverse justify-between gap-2 sm:flex-row sm:items-center">
+        <button type="button" (click)="closeAdvancedTutorial()" class="rounded-lg px-4 py-2 text-sm text-gray-600 hover:bg-gray-100">Salir del recorrido</button>
+        <div class="flex justify-end gap-2">
+          <button *ngIf="advancedTutorialStep() > 0" type="button" (click)="previousAdvancedTutorialStep()" class="rounded-lg bg-gray-100 px-4 py-2 font-medium text-gray-700 hover:bg-gray-200">← Anterior</button>
+          <button type="button" (click)="nextAdvancedTutorialStep()" class="rounded-lg bg-emerald-600 px-5 py-2 font-semibold text-white hover:bg-emerald-700">
+            {{ advancedTutorialStep() === advancedTutorialSlides.length - 1 ? 'Finalizar recorrido' : 'Siguiente →' }}
+          </button>
+        </div>
       </div>
     </div>
   </div>

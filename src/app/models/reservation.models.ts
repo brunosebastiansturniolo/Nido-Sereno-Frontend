@@ -5,6 +5,8 @@ export interface ReservationRequest {
   cantidadPersonas: number;
   fechaCheckIn: string;
   fechaCheckOut: string;
+  horaCheckInPlaneada?: string | null;
+  horaCheckOutPlaneada?: string | null;
   cantidadVehiculos: number;
   phoneNumber: string;
   departmentId: number;
@@ -20,6 +22,8 @@ export interface ReservationResponse {
   cantidadPersonas: number;
   fechaCheckIn: string;
   fechaCheckOut: string;
+  horaCheckInPlaneada?: string | null;
+  horaCheckOutPlaneada?: string | null;
   cantidadVehiculos: number;
   phoneNumber: string;
   estado: string;

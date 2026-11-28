@@ -12,6 +12,18 @@ import { addNightsToDate, calculateNightCount, getCurrentLocalDateString } from 
 
 type ReservationFilter = 'ARRIVING' | 'IN_STAY' | 'CANCELLED';
 
+interface AvailabilityCandidate {
+  reservation: ReservationResponse;
+  checkInTime: string;
+  checkOutTime: string;
+}
+
+interface AvailabilityAssessment {
+  candidate: AvailabilityCandidate;
+  overlaps: boolean;
+  gapMinutes: number | null;
+}
+
 @Component({
   selector: 'app-reservations',
   standalone: true,
@@ -39,6 +51,10 @@ export class ReservationsComponent implements OnInit {
   depositAmount: number | null = null;
   depositError = '';
   savingDeposit = false;
+  showAvailabilityModal = false;
+  availabilityCandidates: AvailabilityCandidate[] = [];
+  availabilityActiveStay: ReservationResponse | null = null;
+  savingAvailability = false;
 
   get noDepartments(): boolean {
     return this.departments.length === 0;
@@ -73,6 +89,9 @@ export class ReservationsComponent implements OnInit {
       cantidadVehiculos: [null, [Validators.min(0)]],
       fechaCheckIn: [getCurrentLocalDateString(), [Validators.required]],
       fechaCheckOut: [addNightsToDate(getCurrentLocalDateString(), 1), [Validators.required]],
+      incluirHorarios: [false],
+      horaCheckInPlaneada: ['13:00'],
+      horaCheckOutPlaneada: ['10:00'],
       cantidadNoches: [null, [Validators.min(1)]],
       departmentId: [null, [Validators.required]],
       precioTotal: [null, [Validators.min(0)]],
@@ -83,7 +102,8 @@ export class ReservationsComponent implements OnInit {
     const controlsToWatch = [
       this.createForm.get('departmentId')!,
       this.createForm.get('fechaCheckIn')!,
-      this.createForm.get('fechaCheckOut')!
+      this.createForm.get('fechaCheckOut')!,
+      this.createForm.get('incluirHorarios')!
     ];
 
     controlsToWatch.forEach(control => {
@@ -162,7 +182,7 @@ export class ReservationsComponent implements OnInit {
   getCheckOutMinDate(): string {
     const checkIn = this.createForm.get('fechaCheckIn')?.value;
     if (!checkIn) return '';
-    return addNightsToDate(checkIn, 1);
+    return this.createForm.get('incluirHorarios')?.value ? checkIn : addNightsToDate(checkIn, 1);
   }
 
   loadDepartments(): void {
@@ -184,6 +204,12 @@ export class ReservationsComponent implements OnInit {
   }
 
   onCreate(): void {
+    const scheduleError = this.getScheduleValidationError();
+    if (scheduleError) {
+      this.errorMessage = scheduleError;
+      this.showErrorModal = true;
+      return;
+    }
     if (this.createForm.invalid) return;
     const formValue = this.createForm.value;
     const department = this.departments.find(item => item.id === Number(formValue.departmentId));
@@ -192,7 +218,13 @@ export class ReservationsComponent implements OnInit {
       this.showErrorModal = true;
       return;
     }
-    const request: ReservationRequest = {
+    if (this.checkReservationAvailability()) return;
+    this.submitReservation(this.createReservationRequest());
+  }
+
+  private createReservationRequest(): ReservationRequest {
+    const formValue = this.createForm.value;
+    return {
       firstName: formValue.firstName,
       lastName: formValue.lastName,
       documentNumber: formValue.documentNumber,
@@ -201,10 +233,15 @@ export class ReservationsComponent implements OnInit {
       cantidadVehiculos: formValue.cantidadVehiculos ?? 0,
       fechaCheckIn: formValue.fechaCheckIn,
       fechaCheckOut: formValue.fechaCheckOut,
+      horaCheckInPlaneada: formValue.incluirHorarios ? formValue.horaCheckInPlaneada : null,
+      horaCheckOutPlaneada: formValue.incluirHorarios ? formValue.horaCheckOutPlaneada : null,
       departmentId: formValue.departmentId,
       precioTotal: formValue.precioTotal ?? 0,
       montoSenia: formValue.montoSenia ?? 0
     };
+  }
+
+  private submitReservation(request: ReservationRequest): void {
     this.error = '';
     this.success = '';
     this.resService.createReservation(request).subscribe({
@@ -213,6 +250,9 @@ export class ReservationsComponent implements OnInit {
         this.createForm.reset({
           cantidadPersonas: 1,
           cantidadVehiculos: null,
+          incluirHorarios: false,
+          horaCheckInPlaneada: '13:00',
+          horaCheckOutPlaneada: '10:00',
           cantidadNoches: null,
           precioTotal: null,
           montoSenia: null
@@ -231,6 +271,167 @@ export class ReservationsComponent implements OnInit {
         console.error(err);
       }
     });
+  }
+
+  getScheduleValidationError(): string {
+    const form = this.createForm?.value;
+    if (!form?.fechaCheckIn || !form?.fechaCheckOut) return '';
+    if (form.fechaCheckOut < form.fechaCheckIn) return 'El check-out debe ser posterior al check-in.';
+    if (form.incluirHorarios && (!form.horaCheckInPlaneada || !form.horaCheckOutPlaneada)) {
+      return 'Ingresá las horas planeadas de llegada y salida, o desactivá la opción de horarios.';
+    }
+    if (form.fechaCheckOut !== form.fechaCheckIn) return '';
+    if (!form.incluirHorarios) return 'Una reserva del mismo día requiere horarios planeados de llegada y salida.';
+    if (!form.horaCheckInPlaneada || !form.horaCheckOutPlaneada) return 'Ingresá las horas planeadas de llegada y salida.';
+    if (form.horaCheckOutPlaneada <= form.horaCheckInPlaneada) return 'Para una reserva del mismo día, la hora de check-out debe ser posterior a la de check-in.';
+    return '';
+  }
+
+  checkReservationAvailability(): boolean {
+    if (this.showAvailabilityModal) return true;
+    if (this.loading) return false;
+    const form = this.createForm.value;
+    if (!form.departmentId || !form.fechaCheckIn || !form.fechaCheckOut) return false;
+    const activeStay = this.reservations.find(reservation =>
+      reservation.departmentId === Number(form.departmentId)
+      && reservation.enEstadia
+      && !this.isCancelled(reservation)
+    );
+    const candidates = this.reservations.filter(reservation =>
+      reservation.departmentId === Number(form.departmentId)
+      && !this.isCancelled(reservation)
+      && reservation.fechaCheckOut >= form.fechaCheckIn
+      && reservation.fechaCheckIn <= form.fechaCheckOut
+    );
+    if (candidates.length === 0 && !activeStay) return false;
+
+    this.availabilityActiveStay = activeStay || null;
+    const reservationsToReview = activeStay && !candidates.some(item => item.id === activeStay.id)
+      ? [...candidates, activeStay]
+      : candidates;
+    this.availabilityCandidates = reservationsToReview.map(reservation => ({
+      reservation,
+      checkInTime: reservation.horaCheckInPlaneada?.slice(0, 5) || '',
+      checkOutTime: reservation.horaCheckOutPlaneada?.slice(0, 5) || ''
+    }));
+    if (!form.incluirHorarios) {
+      this.createForm.get('incluirHorarios')?.setValue(true, { emitEvent: false });
+    }
+    this.showAvailabilityModal = true;
+    return true;
+  }
+
+  get availabilityHasMissingTimes(): boolean {
+    const form = this.createForm?.value;
+    return !form?.horaCheckInPlaneada || !form?.horaCheckOutPlaneada
+      || this.availabilityCandidates.some(candidate => !candidate.checkInTime || !candidate.checkOutTime);
+  }
+
+  get availabilityAssessments(): AvailabilityAssessment[] {
+    if (this.availabilityHasMissingTimes) return [];
+    const form = this.createForm.value;
+    const requestedStart = this.dateTimeMinutes(form.fechaCheckIn, form.horaCheckInPlaneada);
+    const requestedEnd = this.dateTimeMinutes(form.fechaCheckOut, form.horaCheckOutPlaneada);
+    return this.availabilityCandidates.map(candidate => {
+      const reservation = candidate.reservation;
+      const existingStart = this.dateTimeMinutes(reservation.fechaCheckIn, candidate.checkInTime);
+      const existingEnd = this.dateTimeMinutes(reservation.fechaCheckOut, candidate.checkOutTime);
+      const overlaps = requestedStart < existingEnd && requestedEnd > existingStart;
+      let gapMinutes: number | null = null;
+      if (!overlaps && reservation.fechaCheckOut === form.fechaCheckIn) gapMinutes = requestedStart - existingEnd;
+      if (!overlaps && form.fechaCheckOut === reservation.fechaCheckIn) gapMinutes = existingStart - requestedEnd;
+      return { candidate, overlaps, gapMinutes };
+    });
+  }
+
+  get availabilityIsBlocked(): boolean {
+    return !!this.availabilityActiveStay || this.availabilityHasMissingTimes
+      || this.availabilityAssessments.some(item => item.overlaps);
+  }
+
+  getMarginClass(assessment: AvailabilityAssessment): string {
+    if (assessment.overlaps || assessment.gapMinutes === null || assessment.gapMinutes < 120) {
+      return 'border-red-300 bg-red-50 text-red-800';
+    }
+    if (assessment.gapMinutes < 240) return 'border-amber-300 bg-amber-50 text-amber-900';
+    return 'border-emerald-300 bg-emerald-50 text-emerald-900';
+  }
+
+  formatMargin(minutes: number | null): string {
+    if (minutes === null) return 'No se pudo calcular';
+    if (minutes < 0) return 'Los horarios se superponen';
+    const hours = Math.floor(minutes / 60);
+    const remainingMinutes = minutes % 60;
+    return remainingMinutes ? `${hours} h ${remainingMinutes} min` : `${hours} h`;
+  }
+
+  closeAvailabilityModal(): void {
+    if (this.savingAvailability) return;
+    this.showAvailabilityModal = false;
+    this.availabilityCandidates = [];
+    this.availabilityActiveStay = null;
+  }
+
+  confirmAvailabilityAndCreate(): void {
+    if (this.availabilityIsBlocked || this.savingAvailability) return;
+    const request = this.createReservationRequest();
+    this.savingAvailability = true;
+    this.saveCandidateSchedules(0, request);
+  }
+
+  private saveCandidateSchedules(index: number, request: ReservationRequest): void {
+    if (index >= this.availabilityCandidates.length) {
+      this.savingAvailability = false;
+      this.closeAvailabilityModal();
+      this.submitReservation(request);
+      return;
+    }
+    const candidate = this.availabilityCandidates[index];
+    const reservation = candidate.reservation;
+    if (candidate.checkInTime === (reservation.horaCheckInPlaneada || '').slice(0, 5)
+      && candidate.checkOutTime === (reservation.horaCheckOutPlaneada || '').slice(0, 5)) {
+      this.saveCandidateSchedules(index + 1, request);
+      return;
+    }
+    if (reservation.checkInRealizado) {
+      this.savingAvailability = false;
+      this.errorMessage = `No se pueden agregar horarios a la reserva de ${reservation.firstName} ${reservation.lastName} porque ya tiene un check-in realizado.`;
+      this.showErrorModal = true;
+      return;
+    }
+    const updateRequest: ReservationRequest = {
+      firstName: reservation.firstName,
+      lastName: reservation.lastName,
+      documentNumber: reservation.documentNumber,
+      phoneNumber: reservation.phoneNumber,
+      cantidadPersonas: reservation.cantidadPersonas,
+      cantidadVehiculos: reservation.cantidadVehiculos || 0,
+      fechaCheckIn: reservation.fechaCheckIn,
+      fechaCheckOut: reservation.fechaCheckOut,
+      horaCheckInPlaneada: candidate.checkInTime,
+      horaCheckOutPlaneada: candidate.checkOutTime,
+      departmentId: reservation.departmentId,
+      precioTotal: reservation.precioTotal,
+      montoSenia: reservation.montoSenia || 0
+    };
+    this.resService.updateReservation(reservation.id, updateRequest).subscribe({
+      next: updated => {
+        candidate.reservation = updated;
+        this.reservations = this.reservations.map(item => item.id === updated.id ? updated : item);
+        this.saveCandidateSchedules(index + 1, request);
+      },
+      error: err => {
+        this.savingAvailability = false;
+        this.errorMessage = this.extractErrorMessage(err);
+        this.showErrorModal = true;
+      }
+    });
+  }
+
+  private dateTimeMinutes(date: string, time: string): number {
+    const [year, month, day] = date.split('-').map(Number);
+    const [hours, minutes] = time.split(':').map(Number);
+    return Date.UTC(year, month - 1, day) / 60_000 + hours * 60 + minutes;
   }
 
   /**
@@ -255,7 +456,9 @@ export class ReservationsComponent implements OnInit {
     }
 
     // Calcular cantidad de noches
-    this.calculatedNights = calculateNightCount(checkIn, checkOut);
+    this.calculatedNights = checkIn === checkOut && this.createForm.get('incluirHorarios')?.value
+      ? 1
+      : calculateNightCount(checkIn, checkOut);
     this.createForm.get('cantidadNoches')?.setValue(this.calculatedNights, { emitEvent: false });
 
     // Calcular precio total = precio por noche × cantidad de noches
@@ -380,6 +583,10 @@ export class ReservationsComponent implements OnInit {
       this.createForm.get('departmentId')?.setValue(randomDept.id, { emitEvent: true });
       // emitEvent: true dispara calculateSmartPricing() para calcular noches y precio total
     }
+  }
+
+  formatReservationDateTime(date: string, time?: string | null): string {
+    return time ? `${date} · ${time.slice(0, 5)}` : date;
   }
 
   private extractErrorMessage(err: any): string {

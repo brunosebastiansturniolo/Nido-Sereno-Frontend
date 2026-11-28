@@ -170,4 +170,149 @@ describe('ReservationsComponent', () => {
     expect(component.isPausedFutureReservation(activeStay)).toBeFalse();
     expect(component.isPausedFutureReservation(pastReservation)).toBeFalse();
   });
+
+  it('requires planned hours for a same-day reservation and calculates one full night', () => {
+    const today = getCurrentLocalDateString();
+    component.createForm.patchValue({
+      fechaCheckIn: today,
+      fechaCheckOut: today,
+      departmentId: 5,
+      incluirHorarios: false
+    });
+    expect(component.getScheduleValidationError()).toContain('requiere horarios');
+
+    component.createForm.patchValue({
+      incluirHorarios: true,
+      horaCheckInPlaneada: '08:00',
+      horaCheckOutPlaneada: '10:00'
+    });
+    component.calculateSmartPricing();
+
+    expect(component.getScheduleValidationError()).toBe('');
+    expect(component.calculatedNights).toBe(1);
+    expect(component.calculatedTotal).toBe(10000);
+  });
+
+  it('opens the availability prompt when a same-department reservation shares a calendar day', () => {
+    const today = getCurrentLocalDateString();
+    const departureDate = addNightsToDate(today, 3);
+    component.reservations = [
+      {
+        id: 1,
+        firstName: 'Carla',
+        lastName: 'Méndez',
+        fechaCheckIn: addNightsToDate(today, 1),
+        fechaCheckOut: departureDate,
+        departmentId: 5,
+        estado: 'PENDING'
+      } as ReservationResponse,
+      {
+        id: 2,
+        fechaCheckIn: addNightsToDate(today, 1),
+        fechaCheckOut: departureDate,
+        departmentId: 5,
+        estado: 'CANCELED'
+      } as ReservationResponse
+    ];
+    component.createForm.patchValue({
+      departmentId: 5,
+      fechaCheckIn: departureDate,
+      fechaCheckOut: addNightsToDate(departureDate, 1),
+      incluirHorarios: false
+    });
+
+    expect(component.checkReservationAvailability()).toBeTrue();
+    expect(component.showAvailabilityModal).toBeTrue();
+    expect(component.availabilityCandidates).toHaveSize(1);
+    expect(component.createForm.get('incluirHorarios')?.value).toBeTrue();
+    expect(component.availabilityHasMissingTimes).toBeTrue();
+  });
+
+  it('colors a four-hour margin green, a three-hour margin yellow, and a one-hour margin red without blocking', () => {
+    const today = getCurrentLocalDateString();
+    const boundary = addNightsToDate(today, 2);
+    const reservation = {
+      id: 1,
+      firstName: 'Carla',
+      lastName: 'Méndez',
+      fechaCheckIn: addNightsToDate(today, 1),
+      fechaCheckOut: boundary,
+      departmentId: 5,
+      estado: 'PENDING',
+      horaCheckInPlaneada: '13:00',
+      horaCheckOutPlaneada: '10:00'
+    } as ReservationResponse;
+    component.availabilityCandidates = [{ reservation, checkInTime: '13:00', checkOutTime: '10:00' }];
+
+    component.createForm.patchValue({
+      fechaCheckIn: boundary,
+      fechaCheckOut: addNightsToDate(boundary, 1),
+      horaCheckOutPlaneada: '10:00',
+      incluirHorarios: true
+    });
+    component.createForm.get('horaCheckInPlaneada')?.setValue('14:00');
+    expect(component.availabilityAssessments[0].gapMinutes).toBe(240);
+    expect(component.getMarginClass(component.availabilityAssessments[0])).toContain('emerald');
+
+    component.createForm.get('horaCheckInPlaneada')?.setValue('13:00');
+    expect(component.availabilityAssessments[0].gapMinutes).toBe(180);
+    expect(component.getMarginClass(component.availabilityAssessments[0])).toContain('amber');
+
+    component.createForm.get('horaCheckInPlaneada')?.setValue('11:00');
+    expect(component.availabilityAssessments[0].gapMinutes).toBe(60);
+    expect(component.getMarginClass(component.availabilityAssessments[0])).toContain('red');
+    expect(component.availabilityIsBlocked).toBeFalse();
+  });
+
+  it('blocks confirmation when the planned stay intervals actually overlap', () => {
+    const today = getCurrentLocalDateString();
+    const firstNight = addNightsToDate(today, 1);
+    const nextDay = addNightsToDate(firstNight, 1);
+    const reservation = {
+      id: 1,
+      firstName: 'Carla',
+      lastName: 'Méndez',
+      fechaCheckIn: firstNight,
+      fechaCheckOut: nextDay,
+      departmentId: 5,
+      estado: 'CONFIRMED',
+      horaCheckInPlaneada: '13:00',
+      horaCheckOutPlaneada: '10:00'
+    } as ReservationResponse;
+    component.availabilityCandidates = [{ reservation, checkInTime: '13:00', checkOutTime: '10:00' }];
+    component.createForm.patchValue({
+      fechaCheckIn: firstNight,
+      fechaCheckOut: nextDay,
+      horaCheckInPlaneada: '14:00',
+      horaCheckOutPlaneada: '10:00',
+      incluirHorarios: true
+    });
+
+    expect(component.availabilityAssessments[0].overlaps).toBeTrue();
+    expect(component.availabilityIsBlocked).toBeTrue();
+  });
+
+  it('warns and blocks new bookings while a guest still has an active stay', () => {
+    const today = getCurrentLocalDateString();
+    component.reservations = [{
+      id: 8,
+      firstName: 'Lucía',
+      lastName: 'Fernández',
+      fechaCheckIn: addNightsToDate(today, -2),
+      fechaCheckOut: addNightsToDate(today, -1),
+      departmentId: 5,
+      estado: 'COMPLETED',
+      enEstadia: true
+    } as ReservationResponse];
+    component.createForm.patchValue({
+      departmentId: 5,
+      fechaCheckIn: addNightsToDate(today, 5),
+      fechaCheckOut: addNightsToDate(today, 6),
+      incluirHorarios: true
+    });
+
+    expect(component.checkReservationAvailability()).toBeTrue();
+    expect(component.availabilityActiveStay?.firstName).toBe('Lucía');
+    expect(component.availabilityIsBlocked).toBeTrue();
+  });
 });

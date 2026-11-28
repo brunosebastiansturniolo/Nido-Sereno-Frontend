@@ -37,6 +37,9 @@ describe('TutorialComponent reservation pricing', () => {
             reservationSummary: () => ({}),
             staySummary: () => ({}),
             complexSummaries: () => [],
+            findReservationDateConflicts: () => [],
+            findActiveReservationForDepartment: () => null,
+            updateReservationSchedule: () => true,
             autoFillReservation: () => ({}),
             registerReservationDeposit: () => false,
             cancelReservation: () => false,
@@ -207,5 +210,111 @@ describe('TutorialComponent reservation pricing', () => {
 
     expect(component.stayRows()[0].status).toBe('IN_PROGRESS');
     expect(component.stayRows()).toHaveSize(1);
+  });
+
+  it('explains pending and confirmed reservation states using the configured deposit minimum', () => {
+    const tutorialService = TestBed.inject(TutorialService) as any;
+    Object.assign(tutorialService.departments()[0], {
+      baseCalculoSenia: 'RESERVATION_TOTAL',
+      porcentajeSeniaRequerida: 50
+    });
+    tutorialService.createReservation = jasmine.createSpy().and.callFake((request: any) => ({
+      ...request,
+      id: 1,
+      estado: request.montoSenia >= request.precioTotal * 0.5 ? 'CONFIRMED' : 'PENDING'
+    }));
+    component.reservationForm.set({
+      firstName: 'Carla',
+      lastName: 'Méndez',
+      documentNumber: '30123456',
+      phoneNumber: '1123456789',
+      cantidadPersonas: 2,
+      cantidadVehiculos: 0,
+      fechaCheckIn: '2025-01-11',
+      fechaCheckOut: '2025-01-12',
+      incluirHorarios: false,
+      horaCheckInPlaneada: '13:00',
+      horaCheckOutPlaneada: '10:00',
+      cantidadNoches: 1,
+      departmentId: 4,
+      precioTotal: 10000,
+      montoSenia: 4000
+    });
+
+    component.createReservation();
+
+    expect(component.tutorialModalContent()).toContain('Seña mínima para confirmar: $5.000');
+    expect(component.tutorialModalContent()).toContain('Estado actual: Pendiente');
+    expect(component.tutorialModalContent()).toContain('por debajo del mínimo');
+
+    component.reservationForm.update(form => ({ ...form, montoSenia: 5000 }));
+    component.createReservation();
+
+    expect(component.tutorialModalContent()).toContain('Estado actual: Confirmada');
+    expect(component.tutorialModalContent()).toContain('alcanza o supera el mínimo');
+  });
+
+  it('lets the user navigate and exit the optional advanced tutorial', () => {
+    component.startAdvancedTutorial();
+
+    expect(component.showAdvancedTutorial()).toBeTrue();
+    expect(component.advancedTutorialStep()).toBe(0);
+
+    component.nextAdvancedTutorialStep();
+    expect(component.advancedTutorialStep()).toBe(1);
+
+    component.previousAdvancedTutorialStep();
+    expect(component.advancedTutorialStep()).toBe(0);
+
+    for (let step = 0; step < component.advancedTutorialSlides.length; step++) {
+      component.nextAdvancedTutorialStep();
+    }
+    expect(component.showAdvancedTutorial()).toBeFalse();
+  });
+
+  it('opens the tutorial availability review when another reservation shares a department date', () => {
+    const tutorialService = TestBed.inject(TutorialService) as any;
+    const existingReservation = {
+      id: 7,
+      firstName: 'Carla',
+      lastName: 'Méndez',
+      documentNumber: '30123456',
+      phoneNumber: '1123456789',
+      cantidadPersonas: 2,
+      cantidadVehiculos: 0,
+      fechaCheckIn: '2025-01-10',
+      fechaCheckOut: '2025-01-12',
+      departmentId: 4,
+      estado: 'PENDING',
+      precioTotal: 30000,
+      montoSenia: 0,
+      scheduleHistory: [],
+      paymentHistory: [],
+      statusHistory: []
+    };
+    tutorialService.findReservationDateConflicts = jasmine.createSpy().and.returnValue([existingReservation]);
+    component.reservationForm.set({
+      firstName: 'Ana',
+      lastName: 'Prueba',
+      documentNumber: '40123456',
+      phoneNumber: '1198765432',
+      cantidadPersonas: 1,
+      cantidadVehiculos: 0,
+      fechaCheckIn: '2025-01-12',
+      fechaCheckOut: '2025-01-13',
+      incluirHorarios: false,
+      horaCheckInPlaneada: '13:00',
+      horaCheckOutPlaneada: '10:00',
+      cantidadNoches: 1,
+      departmentId: 4,
+      precioTotal: 15000,
+      montoSenia: 0
+    });
+
+    component.createReservationFromPanel();
+
+    expect(component.showAvailabilityModal()).toBeTrue();
+    expect(component.availabilityCandidates()[0].reservation.firstName).toBe('Carla');
+    expect(component.reservationForm().incluirHorarios).toBeTrue();
   });
 });

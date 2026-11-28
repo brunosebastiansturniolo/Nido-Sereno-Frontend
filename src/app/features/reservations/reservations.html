@@ -21,6 +21,54 @@
     </div>
   </div>
 
+  <div *ngIf="showAvailabilityModal" class="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-4">
+    <div role="dialog" aria-modal="true" aria-labelledby="availability-dialog-title" class="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-xl bg-white p-5 shadow-2xl">
+      <h2 id="availability-dialog-title" class="mb-2 text-lg font-bold text-gray-800">Revisemos la disponibilidad</h2>
+      <p *ngIf="!availabilityActiveStay" class="mb-4 text-sm text-gray-600">Hay otra reserva del mismo departamento que coincide en una fecha. Completá los horarios para confirmar que no se superponen y ver cuánto tiempo queda para preparar el alojamiento. La recomendación es contar con 4 horas entre huéspedes.</p>
+      <p *ngIf="availabilityActiveStay" class="mb-4 rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-800">{{ availabilityActiveStay.firstName }} {{ availabilityActiveStay.lastName }} todavía está alojado. No se pueden aceptar nuevas reservas para este departamento hasta registrar su check-out real.</p>
+
+      <div class="mb-4 rounded-lg border border-gray-200 p-4">
+        <h3 class="mb-3 font-semibold text-gray-800">Nueva reserva · {{ createForm.get('firstName')?.value }} {{ createForm.get('lastName')?.value }}</h3>
+        <p class="mb-3 text-xs text-gray-500">{{ createForm.get('fechaCheckIn')?.value }} → {{ createForm.get('fechaCheckOut')?.value }}</p>
+        <div class="grid grid-cols-2 gap-3">
+          <label class="text-sm text-gray-700">Hora de llegada
+            <input [ngModel]="createForm.get('horaCheckInPlaneada')?.value" (ngModelChange)="createForm.get('horaCheckInPlaneada')?.setValue($event)" [ngModelOptions]="{standalone: true}" type="time" (blur)="checkReservationAvailability()" class="mt-1 w-full rounded-lg border px-3 py-2" />
+          </label>
+          <label class="text-sm text-gray-700">Hora de salida
+            <input [ngModel]="createForm.get('horaCheckOutPlaneada')?.value" (ngModelChange)="createForm.get('horaCheckOutPlaneada')?.setValue($event)" [ngModelOptions]="{standalone: true}" type="time" (blur)="checkReservationAvailability()" class="mt-1 w-full rounded-lg border px-3 py-2" />
+          </label>
+        </div>
+      </div>
+
+      <div *ngFor="let candidate of availabilityCandidates" class="mb-3 rounded-lg border border-gray-200 p-4">
+        <h3 class="font-semibold text-gray-800">Reserva existente · {{ candidate.reservation.firstName }} {{ candidate.reservation.lastName }}</h3>
+        <p class="mb-3 text-xs text-gray-500">Teléfono: {{ candidate.reservation.phoneNumber }} · {{ candidate.reservation.fechaCheckIn }} → {{ candidate.reservation.fechaCheckOut }} · {{ getReservationStatusLabel(candidate.reservation.estado) }}</p>
+        <div class="grid grid-cols-2 gap-3">
+          <label class="text-sm text-gray-700">Hora de llegada
+            <input [(ngModel)]="candidate.checkInTime" [ngModelOptions]="{standalone: true}" type="time" [disabled]="candidate.reservation.checkInRealizado" class="mt-1 w-full rounded-lg border px-3 py-2" />
+          </label>
+          <label class="text-sm text-gray-700">Hora de salida
+            <input [(ngModel)]="candidate.checkOutTime" [ngModelOptions]="{standalone: true}" type="time" [disabled]="candidate.reservation.checkInRealizado" class="mt-1 w-full rounded-lg border px-3 py-2" />
+          </label>
+        </div>
+      </div>
+
+      <p *ngIf="availabilityHasMissingTimes" class="mb-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">No se puede comprobar que el departamento esté libre sin los horarios de ambas reservas. Completá los campos antes de continuar.</p>
+      <div *ngFor="let assessment of availabilityAssessments" [ngClass]="getMarginClass(assessment)" class="mb-3 rounded-lg border p-3 text-sm">
+        <p *ngIf="assessment.overlaps" class="font-semibold">Los horarios de esta reserva se superponen. Cambiá un horario; no se puede crear mientras el departamento esté ocupado.</p>
+        <p *ngIf="!assessment.overlaps && assessment.gapMinutes !== null">Tiempo entre huéspedes: <strong>{{ formatMargin(assessment.gapMinutes) }}</strong>.</p>
+        <p *ngIf="!assessment.overlaps && assessment.gapMinutes !== null && assessment.gapMinutes < 240" class="mt-1">El margen recomendado es de al menos 4 horas; podés continuar con este margen tras revisarlo.</p>
+      </div>
+
+      <div class="mt-5 flex flex-col-reverse justify-between gap-2 sm:flex-row">
+        <button type="button" (click)="closeAvailabilityModal()" [disabled]="savingAvailability" class="rounded-lg bg-gray-100 px-4 py-2 font-medium text-gray-700 hover:bg-gray-200">Cancelar</button>
+        <button type="button" (click)="confirmAvailabilityAndCreate()" [disabled]="availabilityIsBlocked || savingAvailability" class="rounded-lg bg-emerald-600 px-5 py-2 font-semibold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-gray-400">
+          {{ savingAvailability ? 'Guardando horarios…' : 'Confirmar y crear reserva' }}
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- Modal de error -->
   <app-error-modal [visible]="showErrorModal" [message]="errorMessage" (closed)="closeErrorModal()"></app-error-modal>
   <div class="bg-white rounded-xl shadow p-4 lg:p-6 mb-4 lg:mb-6">
@@ -64,7 +112,7 @@
       </div>
       <div>
         <label class="block text-sm font-medium text-gray-700 mb-1">Check-in</label>
-        <input formControlName="fechaCheckIn" type="date" class="w-full px-3 lg:px-4 py-2.5 lg:py-2 border rounded-lg text-base lg:text-sm" />
+        <input formControlName="fechaCheckIn" type="date" (blur)="checkReservationAvailability()" class="w-full px-3 lg:px-4 py-2.5 lg:py-2 border rounded-lg text-base lg:text-sm" />
         <p *ngIf="createForm.get('fechaCheckIn')?.touched && createForm.get('fechaCheckIn')?.errors?.['required']" class="text-red-500 text-xs mt-1">La fecha de check-in es obligatoria.</p>
       </div>
       <div>
@@ -74,13 +122,13 @@
       </div>
       <div>
         <label class="block text-sm font-medium text-gray-700 mb-1">Check-out</label>
-        <input formControlName="fechaCheckOut" [min]="getCheckOutMinDate()" type="date" class="w-full px-3 lg:px-4 py-2.5 lg:py-2 border rounded-lg text-base lg:text-sm" />
+        <input formControlName="fechaCheckOut" [min]="getCheckOutMinDate()" type="date" (blur)="checkReservationAvailability()" class="w-full px-3 lg:px-4 py-2.5 lg:py-2 border rounded-lg text-base lg:text-sm" />
         <p *ngIf="createForm.get('fechaCheckOut')?.touched && createForm.get('fechaCheckOut')?.errors?.['required']" class="text-red-500 text-xs mt-1">La fecha de check-out es obligatoria.</p>
         <p *ngIf="getCheckOutMinDate()" class="text-xs text-gray-400 mt-1">Fecha mínima: {{ getCheckOutMinDate() }}</p>
       </div>
       <div>
         <label class="block text-sm font-medium text-gray-700 mb-1">Departamento</label>
-        <select formControlName="departmentId" class="w-full px-3 lg:px-4 py-2.5 lg:py-2 border rounded-lg text-base lg:text-sm">
+        <select formControlName="departmentId" (blur)="checkReservationAvailability()" class="w-full px-3 lg:px-4 py-2.5 lg:py-2 border rounded-lg text-base lg:text-sm">
           <option value="" disabled>Seleccioná un departamento</option>
           <option *ngFor="let d of departments" [ngValue]="d.id" [disabled]="d.pausado">{{ d.nombre }} ({{ d.precioPorNoche }}$/noche){{ d.pausado ? ' · Pausado' : '' }}</option>
         </select>
@@ -99,11 +147,26 @@
         <p *ngIf="createForm.get('montoSenia')?.value" class="text-xs text-blue-600 mt-1">Resto a pagar: ${{ (createForm.get('precioTotal')?.value || 0) - (createForm.get('montoSenia')?.value || 0) }}</p>
         <p *ngIf="createForm.get('montoSenia')?.touched && createForm.get('montoSenia')?.errors?.['min']" class="text-red-500 text-xs mt-1">La señal no puede ser negativa.</p>
       </div>
+      <div class="md:col-span-3 rounded-lg border border-gray-200 bg-gray-50 p-3">
+        <label class="flex items-start gap-2 text-sm font-medium text-gray-700">
+          <input formControlName="incluirHorarios" type="checkbox" class="mt-1" />
+          <span>Incluir horarios planeados de llegada y salida (opcional; por defecto 13:00 y 10:00).</span>
+        </label>
+        <div *ngIf="createForm.get('incluirHorarios')?.value" class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <label class="text-sm text-gray-700">Hora de check-in planeada
+            <input formControlName="horaCheckInPlaneada" type="time" (blur)="checkReservationAvailability()" class="mt-1 w-full rounded-lg border px-3 py-2" />
+          </label>
+          <label class="text-sm text-gray-700">Hora de check-out planeada
+            <input formControlName="horaCheckOutPlaneada" type="time" (blur)="checkReservationAvailability()" class="mt-1 w-full rounded-lg border px-3 py-2" />
+          </label>
+        </div>
+        <p *ngIf="getScheduleValidationError()" class="mt-2 text-xs text-red-600">{{ getScheduleValidationError() }}</p>
+      </div>
       <div class="md:col-span-3">
         <p *ngIf="success" class="text-emerald-500 text-sm bg-emerald-50 p-2 rounded mb-2">✅ {{ success }}</p>
         <div class="flex gap-2">
           <button type="button" (click)="onAutoFill()" class="flex-1 bg-amber-400 hover:bg-amber-500 text-amber-900 font-semibold py-2.5 lg:py-2 rounded-lg transition text-base lg:text-sm">🎲 Rellenar con ejemplo</button>
-          <button type="submit" [disabled]="createForm.invalid" class="flex-1 bg-emerald-500 hover:bg-emerald-600 disabled:bg-gray-400 text-white font-semibold py-2.5 lg:py-2 rounded-lg transition text-base lg:text-sm">
+          <button type="submit" [disabled]="createForm.invalid && !getScheduleValidationError()" class="flex-1 bg-emerald-500 hover:bg-emerald-600 disabled:bg-gray-400 text-white font-semibold py-2.5 lg:py-2 rounded-lg transition text-base lg:text-sm">
             Crear reserva
           </button>
         </div>
@@ -156,7 +219,7 @@
         </div>
         <div class="flex flex-wrap gap-2 text-xs text-gray-600">
           <span class="px-2 py-1 bg-purple-50 rounded text-purple-600">Departamento: {{ r.departmentName || 'No disponible' }}</span>
-          <span class="px-2 py-1 bg-gray-100 rounded">📅 {{ r.fechaCheckIn }} → {{ r.fechaCheckOut }}</span>
+          <span class="px-2 py-1 bg-gray-100 rounded">📅 {{ formatReservationDateTime(r.fechaCheckIn, r.horaCheckInPlaneada) }} → {{ formatReservationDateTime(r.fechaCheckOut, r.horaCheckOutPlaneada) }}</span>
           <span class="px-2 py-1 bg-emerald-50 rounded text-emerald-600">Total: $ {{ r.precioTotal }}</span>
           <span class="px-2 py-1 bg-blue-50 rounded text-blue-600">Pagado: $ {{ r.montoSenia || 0 }}</span>
         </div>
@@ -181,8 +244,8 @@
             <td class="py-2 px-3 text-sm">{{ r.departmentName || 'No disponible' }}</td>
             <td class="py-2 px-3 text-sm">{{ r.cantidadPersonas }} {{ r.cantidadPersonas === 1 ? 'persona' : 'personas' }}</td>
             <td class="py-2 px-3 text-sm">{{ r.documentNumber }}</td>
-            <td class="py-2 px-3 text-sm">{{ r.fechaCheckIn }}</td>
-            <td class="py-2 px-3 text-sm">{{ r.fechaCheckOut }}</td>
+            <td class="py-2 px-3 text-sm">{{ formatReservationDateTime(r.fechaCheckIn, r.horaCheckInPlaneada) }}</td>
+            <td class="py-2 px-3 text-sm">{{ formatReservationDateTime(r.fechaCheckOut, r.horaCheckOutPlaneada) }}</td>
             <td class="py-2 px-3">
               <span class="px-2 py-1 rounded text-xs font-semibold"
                 [class.bg-yellow-100]="r.estado==='PENDING'"

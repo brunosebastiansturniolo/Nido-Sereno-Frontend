@@ -53,6 +53,12 @@ export interface TutorialReservationStatusEvent {
   effectiveAt: string;
 }
 
+export interface TutorialReservationScheduleEvent {
+  effectiveAt: string;
+  horaCheckInPlaneada: string | null;
+  horaCheckOutPlaneada: string | null;
+}
+
 export interface TutorialReservation {
   id: number;
   firstName: string;
@@ -61,10 +67,13 @@ export interface TutorialReservation {
   cantidadPersonas: number;
   fechaCheckIn: string;
   fechaCheckOut: string;
+  horaCheckInPlaneada: string | null;
+  horaCheckOutPlaneada: string | null;
   cantidadVehiculos: number;
   phoneNumber: string;
   estado: 'PENDING' | 'CONFIRMED' | 'CHECKED_IN' | 'COMPLETED' | 'CANCELLED';
   statusHistory: TutorialReservationStatusEvent[];
+  scheduleHistory: TutorialReservationScheduleEvent[];
   precioTotal: number;
   montoSenia: number;
   paymentHistory: Array<{ amount: number; effectiveAt: string }>;
