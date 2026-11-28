@@ -14,7 +14,7 @@ import {
 } from '../../services/tutorial/tutorial.models';
 import { calculateNightCount } from '../../shared/pricing.utils';
 
-export type TutorialSection = 'welcome' | 'hierarchy' | 'flow' | 'dashboard' | 'complexes' | 'departments' | 'reservations' | 'stays' | 'tenants';
+export type TutorialSection = 'welcome' | 'hierarchy' | 'flow' | 'dashboard' | 'complexes' | 'departments' | 'reservations' | 'check-in' | 'stays' | 'tenants';
 type TutorialDepartmentFilter = 'AVAILABLE' | 'KITCHEN' | 'PAUSED';
 type TutorialReservationFilter = 'ARRIVING' | 'IN_STAY' | 'CANCELLED';
 type TutorialStayFilter = 'PROGRAMMED' | 'IN_PROGRESS' | 'COMPLETED';
@@ -374,6 +374,18 @@ export class TutorialComponent {
   navigate(section: TutorialSection): void {
     this.currentSection.set(section);
     this.mobileSidebarOpen.set(false);
+  }
+
+  openCheckInFlow(): void {
+    this.checkInMode.set('existing');
+    this.navigate('flow');
+    if (this.flowStep() === 3) this.prepareCheckIn();
+  }
+
+  navigateToCheckIn(): void {
+    this.checkInMode.set('existing');
+    this.navigate('check-in');
+    if (this.flowStep() === 3) this.prepareCheckIn();
   }
 
   toggleSidebar(): void {

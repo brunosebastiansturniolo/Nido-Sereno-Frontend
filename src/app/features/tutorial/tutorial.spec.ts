@@ -87,6 +87,16 @@ describe('TutorialComponent reservation pricing', () => {
     expect(component.reservationForm().montoSenia).toBe(0);
   });
 
+  it('opens the separate check-in tutorial section and closes the mobile menu', () => {
+    component.mobileSidebarOpen.set(true);
+
+    component.navigateToCheckIn();
+
+    expect(component.currentSection()).toBe('check-in');
+    expect(component.mobileSidebarOpen()).toBeFalse();
+    expect(component.checkInMode()).toBe('existing');
+  });
+
   it('passes the kitchen selection into the simulated department', () => {
     const tutorialService = TestBed.inject(TutorialService) as any;
     const createDepartment = jasmine.createSpy().and.returnValue({

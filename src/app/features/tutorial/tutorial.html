@@ -41,7 +41,7 @@
         <span *ngIf="isMobile() || sidebarExpanded()" class="ml-3 text-sm">Jerarquía</span>
       </a>
 
-      <a (click)="navigate('flow')" [class.bg-emerald-700]="currentSection() === 'flow'"
+      <a (click)="navigate('flow')" [class.bg-emerald-700]="currentSection() === 'flow' && flowStep() !== 3"
          class="flex items-center px-4 py-2.5 hover:bg-emerald-700 transition cursor-pointer" [class.justify-center]="!isMobile() && !sidebarExpanded()" title="Flujo Interactivo">
         <span class="text-lg" aria-hidden="true">🔄</span>
         <span *ngIf="isMobile() || sidebarExpanded()" class="ml-3 text-sm">Flujo Interactivo</span>
@@ -71,6 +71,12 @@
          class="flex items-center px-4 py-2.5 hover:bg-emerald-700 transition cursor-pointer" [class.justify-center]="!isMobile() && !sidebarExpanded()" title="Reservas">
         <span class="text-lg" aria-hidden="true">📋</span>
         <span *ngIf="isMobile() || sidebarExpanded()" class="ml-3 text-sm">Reservas</span>
+      </a>
+
+      <a (click)="navigateToCheckIn()" [class.bg-emerald-700]="currentSection() === 'check-in' || (currentSection() === 'flow' && flowStep() === 3)"
+         class="flex items-center px-4 py-2.5 hover:bg-emerald-700 transition cursor-pointer" [class.justify-center]="!isMobile() && !sidebarExpanded()" title="Check-in">
+        <span class="text-lg" aria-hidden="true">🛎️</span>
+        <span *ngIf="isMobile() || sidebarExpanded()" class="ml-3 text-sm">Check-in</span>
       </a>
 
       <a (click)="navigate('stays')" [class.bg-emerald-700]="currentSection() === 'stays'"
@@ -138,7 +144,7 @@
   </div>
 
   <!-- Main content -->
-  <main class="flex-1 overflow-auto lg:pt-0 pt-14">
+  <main class="min-w-0 flex-1 overflow-auto lg:pt-0 pt-14">
     <!-- WELCOME SECTION -->
     <div *ngIf="currentSection() === 'welcome'" class="p-4 lg:p-6">
       <div class="max-w-4xl mx-auto">
@@ -184,10 +190,17 @@
             </div>
             <div class="border rounded-lg p-4 hover:shadow-md transition">
               <div class="flex items-center gap-3 mb-2">
+                <span class="text-3xl">🛎️</span>
+                <h3 class="font-semibold text-gray-800">Check-in</h3>
+              </div>
+              <p class="text-sm text-gray-600">Registrá la llegada desde una reserva, de forma express o retroactiva. Se identifican las personas que efectivamente se alojan, aunque el reservante sea otra persona.</p>
+            </div>
+            <div class="border rounded-lg p-4 hover:shadow-md transition">
+              <div class="flex items-center gap-3 mb-2">
                 <span class="text-3xl">🛏️</span>
                 <h3 class="font-semibold text-gray-800">Estadías</h3>
               </div>
-              <p class="text-sm text-gray-600">Check-in, check-out y registro de inquilinos. <strong>Diferente a la reserva:</strong> se crea solo en el momento del check-in/check-out y tiene validadores de fechas.(puede incluir o no al reservante)</p>
+              <p class="text-sm text-gray-600">Consultá las estadías programadas, en curso y finalizadas; registrá el check-out, el estado del departamento y la clasificación opcional.</p>
             </div>
             <div class="border rounded-lg p-4 hover:shadow-md transition">
               <div class="flex items-center gap-3 mb-2">
@@ -234,8 +247,15 @@
             <div class="flex items-start gap-3 p-3 bg-green-50 rounded-lg">
               <span class="text-2xl">🔑</span>
               <div>
-                <h4 class="font-semibold text-gray-800">Check-In / Check-Out</h4>
-                <p class="text-sm text-gray-600">Registrar la llegada y salida de reservantes con 3 modos de check-in. <strong>Marca el departamento como ocupado</strong> al hacer check-in (si es que la reserva ya no lo había hecho antes).</p>
+                <h4 class="font-semibold text-gray-800">Registrar Check-In</h4>
+                <p class="text-sm text-gray-600">Registrá llegadas desde una reserva, express o retroactivas, con los datos de las personas que se alojan.</p>
+              </div>
+            </div>
+            <div class="flex items-start gap-3 p-3 bg-blue-50 rounded-lg">
+              <span class="text-2xl">🛏️</span>
+              <div>
+                <h4 class="font-semibold text-gray-800">Gestionar Estadías</h4>
+                <p class="text-sm text-gray-600">Consultá quién está alojado y registrá el check-out, la condición del departamento y una clasificación opcional.</p>
               </div>
             </div>
             <div class="flex items-start gap-3 p-3 bg-purple-50 rounded-lg">
@@ -377,13 +397,13 @@
     </div>
 
     <!-- FLOW SECTION - Interactive -->
-    <div *ngIf="currentSection() === 'flow'" class="p-4 lg:p-6">
+    <div *ngIf="currentSection() === 'flow' || currentSection() === 'check-in'" class="p-4 lg:p-6">
       <div class="max-w-4xl mx-auto">
-        <h1 class="text-xl lg:text-2xl font-bold text-gray-800 mb-2">🔄 Flujo Interactivo</h1>
-        <p class="text-gray-500 mb-6">Recorré todo el ciclo de vida de un alquiler paso a paso</p>
+        <h1 class="text-xl lg:text-2xl font-bold text-gray-800 mb-2">{{ currentSection() === 'check-in' ? '🛎️ Check-in' : '🔄 Flujo Interactivo' }}</h1>
+        <p *ngIf="currentSection() === 'flow'" class="text-gray-500 mb-6">Recorré todo el ciclo de vida de un alquiler paso a paso</p>
 
         <!-- Progress bar -->
-        <div class="bg-white rounded-xl shadow p-4 mb-6">
+        <div *ngIf="currentSection() === 'flow'" class="bg-white rounded-xl shadow p-4 mb-6">
           <div class="flex items-center justify-between mb-2">
             <span class="text-sm font-semibold text-gray-600">Progreso del tutorial</span>
             <span class="text-sm text-gray-400">{{ flowStep() }} / 5 pasos</span>
@@ -401,7 +421,7 @@
         </div>
 
         <!-- Step 1: Create Complex -->
-        <div *ngIf="flowStep() === 0" class="bg-white rounded-xl shadow p-6 mb-6">
+        <div *ngIf="currentSection() === 'flow' && flowStep() === 0" class="bg-white rounded-xl shadow p-6 mb-6">
           <div class="flex items-center gap-3 mb-4">
             <span class="bg-emerald-100 text-emerald-500 w-8 h-8 rounded-full flex items-center justify-center font-bold">1</span>
             <h2 class="text-xl font-bold text-gray-800">Crear un Complejo</h2>
@@ -446,7 +466,7 @@
         </div>
 
         <!-- Step 2: Create Department -->
-        <div *ngIf="flowStep() === 1" class="bg-white rounded-xl shadow p-6 mb-6">
+        <div *ngIf="currentSection() === 'flow' && flowStep() === 1" class="bg-white rounded-xl shadow p-6 mb-6">
           <div class="flex items-center gap-3 mb-4">
             <span class="bg-emerald-100 text-emerald-500 w-8 h-8 rounded-full flex items-center justify-center font-bold">2</span>
             <h2 class="text-xl font-bold text-gray-800">Crear un Departamento</h2>
@@ -546,7 +566,7 @@
         </div>
 
         <!-- Step 3: Create Reservation -->
-        <div *ngIf="flowStep() === 2" class="bg-white rounded-xl shadow p-6 mb-6">
+        <div *ngIf="currentSection() === 'flow' && flowStep() === 2" class="bg-white rounded-xl shadow p-6 mb-6">
           <div class="flex items-center gap-3 mb-4">
             <span class="bg-emerald-100 text-emerald-500 w-8 h-8 rounded-full flex items-center justify-center font-bold">3</span>
             <h2 class="text-xl font-bold text-gray-800">Crear una Reserva</h2>
@@ -657,7 +677,17 @@
         </div>
 
         <!-- Step 4: Check-In -->
-        <div *ngIf="flowStep() === 3" class="bg-white rounded-xl shadow p-6 mb-6">
+        <div *ngIf="currentSection() === 'check-in' && flowStep() !== 3" class="bg-white rounded-xl shadow p-4 sm:p-6 mb-6">
+          <h2 class="text-lg font-semibold text-gray-800 mb-2">Check-in del tutorial</h2>
+          <p *ngIf="flowStep() < 3" class="text-sm text-gray-600 mb-4">Para practicar el check-in desde una reserva, primero completá los pasos de creación del complejo, departamento y reserva en el Flujo Interactivo.</p>
+          <p *ngIf="flowStep() >= 4" class="text-sm text-gray-600 mb-4">El check-in de esta reserva ya se realizó. Podés revisar la estadía o continuar con el check-out desde el Flujo Interactivo.</p>
+          <div class="flex flex-col gap-2 sm:flex-row">
+            <button type="button" (click)="openCheckInFlow()" class="rounded-lg bg-emerald-600 px-4 py-2 font-semibold text-white">Ir al Flujo Interactivo</button>
+            <button *ngIf="flowStep() >= 4" type="button" (click)="navigate('stays')" class="rounded-lg bg-gray-100 px-4 py-2 text-gray-700">Ver Estadías</button>
+          </div>
+        </div>
+
+        <div *ngIf="flowStep() === 3" class="bg-white rounded-xl shadow p-4 sm:p-6 mb-6">
           <div class="flex items-center gap-3 mb-4">
             <span class="bg-emerald-100 text-emerald-500 w-8 h-8 rounded-full flex items-center justify-center font-bold">4</span>
             <h2 class="text-xl font-bold text-gray-800">Check-In</h2>
@@ -677,7 +707,7 @@
 
           <div *ngIf="getSelectedReservation() as reservation" class="mb-4 rounded-lg border border-blue-200 bg-blue-50 p-4">
             <h3 class="mb-2 text-sm font-semibold text-blue-800">📋 Reserva seleccionada</h3>
-            <div class="grid grid-cols-2 gap-3 text-sm md:grid-cols-4">
+            <div class="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2 md:grid-cols-4">
               <div><p class="text-gray-500">Reservante</p><p class="font-medium">{{ reservation.firstName }} {{ reservation.lastName }}</p></div>
               <div><p class="text-gray-500">DNI</p><p class="font-medium">{{ reservation.documentNumber }}</p></div>
               <div><p class="text-gray-500">Check-in</p><p class="font-medium">{{ reservation.fechaCheckIn }}</p></div>
@@ -752,7 +782,7 @@
         </div>
 
         <!-- Step 5: Check-Out -->
-        <div *ngIf="flowStep() === 4" class="bg-white rounded-xl shadow p-6 mb-6">
+        <div *ngIf="currentSection() === 'flow' && flowStep() === 4" class="bg-white rounded-xl shadow p-6 mb-6">
           <div class="flex items-center gap-3 mb-4">
             <span class="bg-emerald-100 text-emerald-500 w-8 h-8 rounded-full flex items-center justify-center font-bold">5</span>
             <h2 class="text-xl font-bold text-gray-800">Check-Out</h2>
@@ -827,7 +857,7 @@
         </div>
 
         <!-- Flow Complete -->
-        <div *ngIf="flowStep() === 5" class="bg-white rounded-xl shadow p-6 mb-6 text-center">
+        <div *ngIf="currentSection() === 'flow' && flowStep() === 5" class="bg-white rounded-xl shadow p-6 mb-6 text-center">
           <span class="text-6xl block mb-4">🎉</span>
           <h2 class="text-2xl font-bold text-gray-800 mb-2">¡Tutorial Completado!</h2>
           <p class="text-gray-600 mb-6">
