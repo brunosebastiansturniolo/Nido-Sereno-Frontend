@@ -16,12 +16,12 @@ export class DateControllerService {
   // Formateo útil
   simulatedDateStr = computed(() => {
     const d = this._simulatedDate();
-    return d.toISOString().slice(0, 10);
+    return this.formatLocalDate(d);
   });
 
   simulatedDateTimeStr = computed(() => {
     const d = this._simulatedDate();
-    return d.toISOString().slice(0, 16);
+    return `${this.formatLocalDate(d)}T${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
   });
 
   simulatedDateDisplay = computed(() => {
@@ -34,6 +34,11 @@ export class DateControllerService {
     });
   });
 
+  simulatedDateTimeDisplay = computed(() => this._simulatedDate().toLocaleString('es-AR', {
+    dateStyle: 'short',
+    timeStyle: 'short'
+  }));
+
   /** Establecer una fecha específica */
   setDate(date: Date): void {
     this._simulatedDate.set(new Date(date));
@@ -42,6 +47,13 @@ export class DateControllerService {
   /** Establecer desde string YYYY-MM-DD */
   setDateFromString(dateStr: string): void {
     this._simulatedDate.set(new Date(dateStr + 'T12:00:00'));
+  }
+
+  setDateTimeFromString(dateTimeStr: string): void {
+    if (!dateTimeStr) return;
+    const [date, time] = dateTimeStr.split('T');
+    if (!date || !time) return;
+    this._simulatedDate.set(new Date(`${date}T${time}:00`));
   }
 
   /** Avanzar N días */
@@ -79,7 +91,7 @@ export class DateControllerService {
 
   /** Obtener string YYYY-MM-DD con offset */
   getDateStrOffset(daysOffset: number): string {
-    return this.getDateOffset(daysOffset).toISOString().slice(0, 10);
+    return this.formatLocalDate(this.getDateOffset(daysOffset));
   }
 
   /** Si una fecha real está en el pasado relativo a la fecha simulada */
@@ -98,5 +110,9 @@ export class DateControllerService {
     return date.getDate() === sim.getDate() &&
            date.getMonth() === sim.getMonth() &&
            date.getFullYear() === sim.getFullYear();
+  }
+
+  private formatLocalDate(date: Date): string {
+    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
   }
 }

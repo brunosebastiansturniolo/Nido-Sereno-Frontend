@@ -3,7 +3,6 @@ import { FormBuilder } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import { of } from 'rxjs';
 import { DepartmentService } from '../../services/department.service';
-import { DateControllerService } from '../../services/date-controller.service';
 import { ReservationService } from '../../services/reservation.service';
 import { StayService } from '../../services/stay.service';
 import { TenantService } from '../../services/tenant.service';
@@ -24,13 +23,6 @@ describe('StaysComponent pricing', () => {
         { provide: ReservationService, useValue: { getMyReservations: () => of([]) } },
         { provide: DepartmentService, useValue: { getMyDepartments: () => of([]) } },
         { provide: TenantService, useValue: { searchTenantByDocumentNumber: () => of(null) } },
-        {
-          provide: DateControllerService,
-          useValue: {
-            getDateTimeStr: () => '2025-01-10T15:00',
-            getDateStr: () => '2025-01-10'
-          }
-        },
         { provide: AutoFillService, useValue: {} }
       ]
     });

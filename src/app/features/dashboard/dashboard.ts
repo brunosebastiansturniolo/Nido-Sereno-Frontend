@@ -1,15 +1,15 @@
-import { Component, effect, inject, OnInit } from '@angular/core';
+import { Component, inject, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { AuthService } from '../../services/auth.service';
 import { ComplexService } from '../../services/complex.service';
 import { ReservationService } from '../../services/reservation.service';
 import { StayService } from '../../services/stay.service';
 import { DepartmentService } from '../../services/department.service';
-import { DateControllerService } from '../../services/date-controller.service';
 import { ComplexResponse } from '../../models/complex.models';
 import { DepartmentResponse } from '../../models/department.models';
 import { ReservationResponse } from '../../models/reservation.models';
 import { StayResponse } from '../../models/stay.models';
+import { getCurrentLocalDateString } from '../../shared/pricing.utils';
 
 interface AvailabilityPeriod {
   start: string;
@@ -59,7 +59,6 @@ export class DashboardComponent implements OnInit {
   private reservationService = inject(ReservationService);
   private stayService = inject(StayService);
   private departmentService = inject(DepartmentService);
-  private dateController = inject(DateControllerService);
 
   user = this.auth.getUser();
 
@@ -74,11 +73,6 @@ export class DashboardComponent implements OnInit {
   private reservations: ReservationResponse[] = [];
   private stays: StayResponse[] = [];
 
-  private dateChangeEffect = effect(() => {
-    this.dateController.enabled();
-    this.dateController.simulatedDate();
-    this.updateComplexSummaries();
-  });
 
   ngOnInit(): void {
     this.loadDashboardData();
@@ -198,7 +192,7 @@ export class DashboardComponent implements OnInit {
   private updateComplexSummaries(): void {
     if (this.complexes.length === 0) return;
 
-    const today = this.dateController.getDateStr();
+    const today = getCurrentLocalDateString();
     this.complexSummaries = this.complexes.map(complex => {
       const departments = this.departments
         .filter(department => department.complexId === complex.id)

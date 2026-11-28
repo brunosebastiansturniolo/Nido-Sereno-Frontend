@@ -89,28 +89,30 @@
     <!-- Date Controller -->
     <div *ngIf="isMobile() || sidebarExpanded()" [class]="'p-3 mx-3 mb-2 rounded-lg transition-all duration-500 ' + (highlightDateController() ? 'bg-yellow-500/30 border-2 border-yellow-400 animate-pulse' : 'bg-emerald-700/50 border-2 border-transparent')">
       <div>
-        <p class="text-xs font-semibold text-emerald-200 mb-1">📅 Fecha simulada</p>
+        <p class="text-xs font-semibold text-emerald-200 mb-1">🕰️ Reloj del tutorial</p>
         <p class="text-xs text-emerald-300 capitalize">{{ simulatedDateDisplay() }}</p>
+        <p class="text-xs text-emerald-300">{{ simulatedDateTimeDisplay() }}</p>
         <input
-          type="date"
-          [ngModel]="simulatedDateStr()"
+          type="datetime-local"
+          [ngModel]="simulatedDateTimeStr()"
           (ngModelChange)="setDateFromString($event)"
           class="w-full mt-2 px-2 py-1 text-xs bg-emerald-600 text-white rounded border border-emerald-400 focus:outline-none focus:ring-1 focus:ring-emerald-400"
         />
         <div class="flex gap-1 mt-2">
           <button (click)="addDays(-1)" class="flex-1 px-1 py-0.5 text-xs bg-emerald-600 hover:bg-emerald-500 rounded" title="Ayer">-1d</button>
           <button (click)="addDays(1)" class="flex-1 px-1 py-0.5 text-xs bg-emerald-600 hover:bg-emerald-500 rounded" title="Mañana">+1d</button>
-          <button (click)="addDays(7)" class="flex-1 px-1 py-0.5 text-xs bg-emerald-600 hover:bg-emerald-500 rounded" title="Una semana">+7d</button>
+          <button (click)="addHours(-1)" class="flex-1 px-1 py-0.5 text-xs bg-emerald-600 hover:bg-emerald-500 rounded" title="Una hora antes">-1h</button>
+          <button (click)="addHours(1)" class="flex-1 px-1 py-0.5 text-xs bg-emerald-600 hover:bg-emerald-500 rounded" title="Una hora después">+1h</button>
           <button (click)="resetDate()" class="flex-1 px-1 py-0.5 text-xs bg-emerald-600 hover:bg-emerald-500 rounded" title="Fecha real">↺</button>
         </div>
         <!-- Date hint when highlighted -->
         <div *ngIf="highlightDateController() && dateControllerHint()" class="mt-2 p-2 bg-yellow-400/20 rounded text-xs text-yellow-200">
-          <p class="font-bold mb-1">💡 ¡Mové la fecha!</p>
+          <p class="font-bold mb-1">💡 ¡Mové el reloj!</p>
           <p [innerHTML]="dateControllerHint() | replaceNewlines"></p>
         </div>
       </div>
     </div>
-    <div *ngIf="!isMobile() && !sidebarExpanded()" class="px-3 py-2 text-center" title="Fecha simulada">📅</div>
+    <div *ngIf="!isMobile() && !sidebarExpanded()" class="px-3 py-2 text-center" title="Reloj del tutorial">🕰️</div>
 
     <!-- Reset -->
     <div class="p-3">
@@ -414,30 +416,31 @@
             <p class="text-xs text-gray-500 mt-1">💡 Apretá el botón amarillo para prellenar los campos con datos de ejemplo. Podés editarlos después.</p>
           </div>
 
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-3 lg:gap-4 mb-4">
             <div>
               <label class="block text-sm font-medium text-gray-700 mb-1">Nombre *</label>
               <input type="text" [ngModel]="complexForm().nombre" (ngModelChange)="setComplexNombre($event)"
-                     class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-400 focus:border-emerald-400 outline-none placeholder:text-gray-400 placeholder:italic"
+                     class="w-full px-3 lg:px-4 py-2.5 lg:py-2 border rounded-lg placeholder:text-gray-400 placeholder:italic text-base lg:text-sm"
                      placeholder="Ej: Los Arrayanes" />
             </div>
             <div>
               <label class="block text-sm font-medium text-gray-700 mb-1">Ubicación *</label>
               <input type="text" [ngModel]="complexForm().ubicacion" (ngModelChange)="setComplexUbicacion($event)"
-                     class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-400 focus:border-emerald-400 outline-none placeholder:text-gray-400 placeholder:italic"
+                     class="w-full px-3 lg:px-4 py-2.5 lg:py-2 border rounded-lg placeholder:text-gray-400 placeholder:italic text-base lg:text-sm"
                      placeholder="Ej: Av. San Martín, Bariloche" />
             </div>
           </div>
           <div class="mb-4">
             <label class="block text-sm font-medium text-gray-700 mb-1">Descripción</label>
             <textarea [ngModel]="complexForm().descripcion" (ngModelChange)="setComplexDescripcion($event)"
-                      class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-400 focus:border-emerald-400 outline-none placeholder:text-gray-400 placeholder:italic"
+                      class="w-full px-3 lg:px-4 py-2.5 lg:py-2 border rounded-lg placeholder:text-gray-400 placeholder:italic text-base lg:text-sm"
                       rows="2" placeholder="Descripción opcional..."></textarea>
           </div>
 
-          <div class="flex gap-3">
-            <button (click)="createComplex()" class="bg-emerald-500 hover:bg-emerald-600 text-white font-semibold py-2 px-6 rounded-lg transition">
-              Crear Complejo →
+          <div class="flex gap-2">
+            <button type="button" (click)="autoFillComplexForm()" class="flex-1 bg-amber-400 hover:bg-amber-500 text-amber-900 font-semibold py-2.5 lg:py-2 rounded-lg transition text-base lg:text-sm">🎲 Rellenar con ejemplo</button>
+            <button type="button" (click)="createComplex()" class="flex-1 bg-emerald-500 hover:bg-emerald-600 text-white font-semibold py-2.5 lg:py-2 rounded-lg transition text-base lg:text-sm">
+              Crear complejo
             </button>
           </div>
         </div>
@@ -458,7 +461,7 @@
             <p class="text-xs text-gray-500 mt-1">💡 Apretá el botón amarillo para prellenar los campos con datos de ejemplo. Podés editarlos después.</p>
           </div>
 
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-3 lg:gap-4 mb-4">
             <div>
               <label class="block text-sm font-medium text-gray-700 mb-1">Nombre *</label>
               <input type="text" [ngModel]="departmentForm().nombre" (ngModelChange)="setDeptNombre($event)"
@@ -468,7 +471,7 @@
             <div>
               <label class="block text-sm font-medium text-gray-700 mb-1">Complejo</label>
               <select [ngModel]="departmentForm().complexId" (ngModelChange)="setDeptComplexId($event)"
-                      class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-400 outline-none">
+                      class="w-full px-3 lg:px-4 py-2.5 lg:py-2 border rounded-lg text-base lg:text-sm">
                 <option [ngValue]="0">Seleccionar complejo...</option>
                 <option *ngFor="let c of complexes()" [ngValue]="c.id">{{ c.nombre }}</option>
               </select>
@@ -476,12 +479,33 @@
             <div>
               <label class="block text-sm font-medium text-gray-700 mb-1">Habitaciones</label>
               <input type="number" min="1" [ngModel]="departmentForm().numeroHabitaciones" (ngModelChange)="setDeptHabitaciones($event)"
-                     class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-400 outline-none placeholder:text-gray-400 placeholder:italic" />
+                     class="w-full px-3 lg:px-4 py-2.5 lg:py-2 border rounded-lg placeholder:text-gray-400 placeholder:italic text-base lg:text-sm" />
             </div>
             <div>
               <label class="block text-sm font-medium text-gray-700 mb-1">Precio por noche ($)</label>
               <input type="number" min="0" [ngModel]="departmentForm().precioPorNoche" (ngModelChange)="setDeptPrecio($event)"
-                     class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-400 outline-none placeholder:text-gray-400 placeholder:italic" />
+                     class="w-full px-3 lg:px-4 py-2.5 lg:py-2 border rounded-lg placeholder:text-gray-400 placeholder:italic text-base lg:text-sm" />
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-gray-700 mb-1">Base para calcular la seña mínima</label>
+              <select [ngModel]="departmentForm().baseCalculoSenia" (ngModelChange)="setDeptDepositBase($event)"
+                      class="w-full px-3 lg:px-4 py-2.5 lg:py-2 border rounded-lg text-base lg:text-sm">
+                <option value="RESERVATION_TOTAL">Porcentaje del total de la reserva</option>
+                <option value="NIGHT_PRICE">Porcentaje del precio de una noche</option>
+              </select>
+            </div>
+            <div>
+              <label *ngIf="departmentForm().baseCalculoSenia === 'RESERVATION_TOTAL'" class="block text-sm font-medium text-gray-700 mb-1">Porcentaje mínimo para confirmar (%)</label>
+              <input *ngIf="departmentForm().baseCalculoSenia === 'RESERVATION_TOTAL'" type="number" min="0" max="100" step="0.01"
+                     [ngModel]="departmentForm().porcentajeSeniaRequerida" (ngModelChange)="setDeptDepositPercentage($event)"
+                     class="w-full px-3 lg:px-4 py-2.5 lg:py-2 border rounded-lg text-base lg:text-sm" />
+              <label *ngIf="departmentForm().baseCalculoSenia === 'NIGHT_PRICE'" class="block text-sm font-medium text-gray-700 mb-1">Importe mínimo de seña ($)</label>
+              <input *ngIf="departmentForm().baseCalculoSenia === 'NIGHT_PRICE'" type="number" min="0" [max]="departmentForm().precioPorNoche"
+                     [ngModel]="departmentForm().montoSeniaRequerida" (ngModelChange)="setDeptDepositAmount($event)"
+                     class="w-full px-3 lg:px-4 py-2.5 lg:py-2 border rounded-lg text-base lg:text-sm" />
+              <p *ngIf="departmentForm().baseCalculoSenia === 'NIGHT_PRICE'" class="text-xs text-gray-400 mt-1">Ingresá un importe igual o menor al precio de una noche.</p>
+              <p *ngIf="departmentForm().baseCalculoSenia === 'NIGHT_PRICE'" class="text-xs text-blue-600 mt-1">Equivale al {{ departmentForm().porcentajeSeniaRequerida | number:'1.0-2' }}% de una noche.</p>
+              <p *ngIf="departmentForm().baseCalculoSenia === 'RESERVATION_TOTAL'" class="text-xs text-gray-400 mt-1">Se calcula sobre el precio total de cada reserva.</p>
             </div>
             <div>
               <label class="block text-sm font-medium text-gray-700 mb-1">Tamaño (m²)</label>
@@ -513,9 +537,10 @@
             </label>
           </div>
 
-          <div class="flex gap-3">
-            <button (click)="createDepartment()" class="bg-emerald-500 hover:bg-emerald-600 text-white font-semibold py-2 px-6 rounded-lg transition">
-              Siguiente: Crear Departamento →
+          <div class="flex gap-2">
+            <button type="button" (click)="autoFillDepartmentForm()" class="flex-1 bg-amber-400 hover:bg-amber-500 text-amber-900 font-semibold py-2.5 lg:py-2 rounded-lg transition text-base lg:text-sm">🎲 Rellenar con ejemplo</button>
+            <button type="button" (click)="createDepartment()" class="flex-1 bg-emerald-500 hover:bg-emerald-600 text-white font-semibold py-2.5 lg:py-2 rounded-lg transition text-base lg:text-sm">
+              Crear departamento
             </button>
           </div>
         </div>
@@ -536,72 +561,86 @@
             <p class="text-xs text-gray-500 mt-1">💡 Apretá el botón amarillo para prellenar los campos con datos de ejemplo. Podés editarlos después.</p>
           </div>
 
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-3 lg:gap-4 mb-4">
             <div>
               <label class="block text-sm font-medium text-gray-700 mb-1">Nombre *</label>
               <input type="text" [ngModel]="reservationForm().firstName" (ngModelChange)="setResFirstName($event)"
-                     class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-400 outline-none placeholder:text-gray-400 placeholder:italic"
+                     class="w-full px-3 lg:px-4 py-2.5 lg:py-2 border rounded-lg placeholder:text-gray-400 placeholder:italic text-base lg:text-sm"
                      placeholder="Ej: Juan" />
             </div>
             <div>
               <label class="block text-sm font-medium text-gray-700 mb-1">Apellido *</label>
               <input type="text" [ngModel]="reservationForm().lastName" (ngModelChange)="setResLastName($event)"
-                     class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-400 outline-none placeholder:text-gray-400 placeholder:italic"
+                     class="w-full px-3 lg:px-4 py-2.5 lg:py-2 border rounded-lg placeholder:text-gray-400 placeholder:italic text-base lg:text-sm"
                      placeholder="Ej: Pérez" />
             </div>
             <div>
               <label class="block text-sm font-medium text-gray-700 mb-1">DNI *</label>
               <input type="text" [ngModel]="reservationForm().documentNumber" (ngModelChange)="setResDNI($event)"
-                     class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-400 outline-none placeholder:text-gray-400 placeholder:italic"
+                     class="w-full px-3 lg:px-4 py-2.5 lg:py-2 border rounded-lg placeholder:text-gray-400 placeholder:italic text-base lg:text-sm"
                      placeholder="Ej: 30123456" />
             </div>
             <div>
-              <label class="block text-sm font-medium text-gray-700 mb-1">Teléfono</label>
+              <label class="block text-sm font-medium text-gray-700 mb-1">Teléfono *</label>
               <input type="text" [ngModel]="reservationForm().phoneNumber" (ngModelChange)="setResPhone($event)"
-                     class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-400 outline-none placeholder:text-gray-400 placeholder:italic"
+                     class="w-full px-3 lg:px-4 py-2.5 lg:py-2 border rounded-lg placeholder:text-gray-400 placeholder:italic text-base lg:text-sm"
                      placeholder="Ej: 2615555123" />
             </div>
             <div>
               <label class="block text-sm font-medium text-gray-700 mb-1">Check-in *</label>
               <input type="date" [ngModel]="reservationForm().fechaCheckIn" (ngModelChange)="setResCheckIn($event)"
-                     class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-400 outline-none" />
+                     class="w-full px-3 lg:px-4 py-2.5 lg:py-2 border rounded-lg text-base lg:text-sm" />
             </div>
             <div>
               <label class="block text-sm font-medium text-gray-700 mb-1">Check-out *</label>
               <input type="date" [ngModel]="reservationForm().fechaCheckOut" (ngModelChange)="setResCheckOut($event)"
-                     class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-400 outline-none" />
+                     class="w-full px-3 lg:px-4 py-2.5 lg:py-2 border rounded-lg text-base lg:text-sm" />
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-gray-700 mb-1">Cantidad de noches</label>
+              <input type="number" min="1" [ngModel]="reservationForm().cantidadNoches" (ngModelChange)="setResNights($event)"
+                     class="w-full px-3 lg:px-4 py-2.5 lg:py-2 border rounded-lg text-base lg:text-sm" />
+              <p class="text-xs text-gray-400 mt-1">Modificá las noches para ajustar el check-out</p>
             </div>
             <div>
               <label class="block text-sm font-medium text-gray-700 mb-1">Departamento *</label>
               <select [ngModel]="reservationForm().departmentId" (ngModelChange)="setResDeptId($event)"
-                      class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-400 outline-none">
+                      class="w-full px-3 lg:px-4 py-2.5 lg:py-2 border rounded-lg text-base lg:text-sm">
                 <option [ngValue]="0">Seleccionar...</option>
-                <option *ngFor="let d of departments()" [ngValue]="d.id">{{ d.complejoNombre }} - {{ d.nombre }}</option>
+                <option *ngFor="let d of departments()" [ngValue]="d.id" [disabled]="d.pausado">{{ d.complejoNombre }} - {{ d.nombre }}{{ d.pausado ? ' (Pausado)' : '' }}</option>
               </select>
             </div>
             <div>
-              <label class="block text-sm font-medium text-gray-700 mb-1">Personas</label>
+              <label class="block text-sm font-medium text-gray-700 mb-1">Cantidad de personas</label>
               <input type="number" min="1" [ngModel]="reservationForm().cantidadPersonas" (ngModelChange)="setResPersonas($event)"
-                     class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-400 outline-none placeholder:text-gray-400 placeholder:italic"
+                     class="w-full px-3 lg:px-4 py-2.5 lg:py-2 border rounded-lg placeholder:text-gray-400 placeholder:italic text-base lg:text-sm"
                      placeholder="Ej: 2" />
             </div>
             <div>
-              <label class="block text-sm font-medium text-gray-700 mb-1">Precio Total ($)</label>
-              <input type="number" min="0" [ngModel]="reservationForm().precioTotal" (ngModelChange)="setResPrecio($event)"
-                     class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-400 outline-none placeholder:text-gray-400 placeholder:italic"
-                     placeholder="Ej: 45000" />
+              <label class="block text-sm font-medium text-gray-700 mb-1">Cantidad de vehículos</label>
+              <input type="number" min="0" [ngModel]="reservationForm().cantidadVehiculos" (ngModelChange)="setResVehicles($event)"
+                     class="w-full px-3 lg:px-4 py-2.5 lg:py-2 border rounded-lg text-base lg:text-sm" />
             </div>
             <div>
-              <label class="block text-sm font-medium text-gray-700 mb-1">Señal ($)</label>
+              <label class="block text-sm font-medium text-gray-700 mb-1">Precio total ($)</label>
+              <input type="number" min="0" [ngModel]="reservationForm().precioTotal" (ngModelChange)="setResPrecio($event)"
+                     class="w-full px-3 lg:px-4 py-2.5 lg:py-2 border rounded-lg bg-gray-50 text-base lg:text-sm"
+                     placeholder="Ej: 45000" />
+              <p *ngIf="reservationForm().cantidadNoches > 0" class="text-xs text-emerald-600 mt-1">{{ reservationForm().cantidadNoches }} noches × {{ formatCurrency(getDepartmentPrice(reservationForm().departmentId)) }}</p>
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-gray-700 mb-1">Seña ($)</label>
               <input type="number" min="0" [ngModel]="reservationForm().montoSenia" (ngModelChange)="setResSenia($event)"
-                     class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-400 outline-none placeholder:text-gray-400 placeholder:italic"
+                     class="w-full px-3 lg:px-4 py-2.5 lg:py-2 border rounded-lg text-base lg:text-sm"
                      placeholder="Ej: 10000" />
+              <p *ngIf="getReservationMinimumDeposit() !== null" class="text-xs text-gray-400 mt-1">{{ getReservationDepositDescription() }}</p>
             </div>
           </div>
 
-          <div class="flex gap-3">
-            <button (click)="createReservation()" class="bg-emerald-500 hover:bg-emerald-600 text-white font-semibold py-2 px-6 rounded-lg transition">
-              Siguiente: Crear Reserva →
+          <div class="flex gap-2">
+            <button type="button" (click)="autoFillReservationForm()" class="flex-1 bg-amber-400 hover:bg-amber-500 text-amber-900 font-semibold py-2.5 lg:py-2 rounded-lg transition text-base lg:text-sm">🎲 Rellenar con ejemplo</button>
+            <button type="button" (click)="createReservation()" class="flex-1 bg-emerald-500 hover:bg-emerald-600 text-white font-semibold py-2.5 lg:py-2 rounded-lg transition text-base lg:text-sm">
+              Crear reserva
             </button>
           </div>
         </div>
@@ -612,7 +651,7 @@
             <span class="bg-emerald-100 text-emerald-500 w-8 h-8 rounded-full flex items-center justify-center font-bold">4</span>
             <h2 class="text-xl font-bold text-gray-800">Check-In</h2>
           </div>
-          <p class="text-gray-600 mb-4">El <strong>Check-In</strong> registra la llegada del reservante. Se crea la estadía activa y el departamento queda ocupado.</p>
+          <p class="text-gray-600 mb-4">El <strong>Check-In</strong> registra la llegada de quienes se alojan; el reservante puede ser otra persona. Se crea la estadía activa y el departamento queda ocupado.</p>
 
           <!-- Info box about three check-in types -->
           <div class="bg-blue-50 border border-blue-200 rounded-lg p-4 mb-4">
@@ -623,6 +662,24 @@
               <li>🔹 <strong>Cargar historial (retroactivo):</strong> Para digitalizar alquileres que tenías anotados en papel, con fechas del pasado.</li>
             </ul>
             <p class="text-xs text-blue-600 mt-2">💡 En la app real, estas tres opciones aparecen como pestañas. En el tutorial usamos directamente la opción "Desde Reserva existente" para seguir el flujo paso a paso.</p>
+          </div>
+
+          <div *ngIf="getSelectedReservation() as reservation" class="mb-4 rounded-lg border border-blue-200 bg-blue-50 p-4">
+            <h3 class="mb-2 text-sm font-semibold text-blue-800">📋 Reserva seleccionada</h3>
+            <div class="grid grid-cols-2 gap-3 text-sm md:grid-cols-4">
+              <div><p class="text-gray-500">Reservante</p><p class="font-medium">{{ reservation.firstName }} {{ reservation.lastName }}</p></div>
+              <div><p class="text-gray-500">DNI</p><p class="font-medium">{{ reservation.documentNumber }}</p></div>
+              <div><p class="text-gray-500">Check-in</p><p class="font-medium">{{ reservation.fechaCheckIn }}</p></div>
+              <div><p class="text-gray-500">Check-out</p><p class="font-medium">{{ reservation.fechaCheckOut }}</p></div>
+              <div><p class="text-gray-500">Precio total</p><p class="font-medium">{{ formatCurrency(reservation.precioTotal) }}</p></div>
+              <div><p class="text-gray-500">Pagado hasta ahora</p><p class="font-medium">{{ formatCurrency(reservation.montoSenia) }}</p></div>
+              <div><p class="text-gray-500">Saldo antes del check-in</p><p class="font-medium text-amber-700">{{ formatCurrency(getCheckInPaymentRemaining()) }}</p></div>
+              <div><p class="text-gray-500">Estado</p><span [class]="getEstadoBadgeClass(reservation.estado)" class="rounded px-2 py-1 text-xs">{{ getReservationStatusLabel(reservation.estado) }}</span></div>
+            </div>
+            <div class="mt-3 border-t border-blue-200 pt-3">
+              <label class="flex cursor-pointer items-center gap-2"><input type="checkbox" [checked]="useReservanteAsTenant()" (change)="onUseReservanteAsTenant()" class="h-4 w-4" /><span class="text-sm font-medium text-blue-800">Usar reservante como primer inquilino (autocompletar datos)</span></label>
+              <p class="ml-6 mt-1 text-xs text-blue-600">El reservante puede ser distinto de quien se aloja; esta opción solo copia sus datos al primer formulario.</p>
+            </div>
           </div>
 
           <!-- Auto-llenar arriba para que lo vean de entrada -->
@@ -649,43 +706,31 @@
             </p>
           </div>
 
-          <h3 class="font-semibold text-gray-700 mb-3">Datos del Inquilino</h3>
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
-            <div>
-              <label class="block text-sm font-medium text-gray-700 mb-1">DNI *</label>
-              <input type="text" [ngModel]="tenantForm().documentNumber" (ngModelChange)="setTenantDNI($event)"
-                     class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-400 outline-none placeholder:text-gray-400 placeholder:italic"
-                     placeholder="Ej: 30123456" />
+          <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div><h3 class="font-semibold text-gray-700">Inquilinos que ingresan</h3><p class="text-xs text-gray-500">La reserva indica {{ getReservedPersonCount() }} persona(s); completá un formulario por cada una.</p></div>
+            <button type="button" (click)="requestTenantCountChange(1)" class="rounded bg-blue-100 px-3 py-1.5 text-blue-800">+ Agregar inquilino</button>
+          </div>
+          <div *ngFor="let tenant of tenantForms(); let i = index" class="mb-4 rounded-lg border border-gray-200 p-4">
+            <div class="mb-3 flex items-center justify-between"><div class="flex items-center gap-2"><h4 class="font-semibold text-gray-700">Inquilino {{ i + 1 }}</h4><button *ngIf="tenantForms().length > 1" type="button" (click)="requestTenantRemoval(i)" class="text-xs text-red-600">Eliminar</button></div><button type="button" (click)="autoFillTenantForm(i)" class="text-sm font-medium text-amber-700">Rellenar ejemplo</button></div>
+            <div *ngIf="foundTenantForms()[i] as foundTenant" class="mb-3 rounded-lg border border-blue-200 bg-blue-50 p-3">
+              <div class="flex items-start justify-between gap-2"><div><p class="text-sm font-semibold text-blue-800">✅ Inquilino encontrado: {{ foundTenant.firstName }} {{ foundTenant.lastName }}</p><p class="mt-1 text-xs text-blue-700">Documento: {{ foundTenant.documentNumber }}<span *ngIf="foundTenant.email"> · {{ foundTenant.email }}</span></p><p class="mt-1 text-xs text-blue-700">Nota promedio: <strong>{{ foundTenant.averageScore === null ? '—' : getStarsSafe(foundTenant.averageScore) }}</strong></p><div *ngIf="getTenantHostedComplexes(foundTenant.id).length > 0" class="mt-2"><p class="text-xs font-medium text-blue-700">Se alojó en tus complejos:</p><ul class="mt-1 space-y-1 text-xs text-blue-600"><li *ngFor="let c of getTenantHostedComplexes(foundTenant.id)">📍 {{ c.nombre }}<span *ngIf="c.ubicacion" class="text-gray-500"> ({{ c.ubicacion }})</span></li></ul></div><p *ngIf="getTenantHostedComplexes(foundTenant.id).length === 0" class="mt-1 text-xs italic text-gray-500">No se ha alojado en tus complejos anteriormente.</p></div><button type="button" (click)="dismissFoundTenant(i)" class="ml-2 text-xs text-blue-500">✕</button></div>
+              <button type="button" (click)="useFoundTenant(i)" class="mt-2 rounded bg-blue-600 px-3 py-1 text-sm text-white">Usar este inquilino (autocompletar)</button>
             </div>
-            <div>
-              <label class="block text-sm font-medium text-gray-700 mb-1">Nombre *</label>
-              <input type="text" [ngModel]="tenantForm().firstName" (ngModelChange)="setTenantFirstName($event)"
-                     class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-400 outline-none placeholder:text-gray-400 placeholder:italic"
-                     placeholder="Ej: Juan" />
+            <div *ngIf="foundTenantForms()[i] && hasTenantDataMismatch(i)" class="mb-3 rounded-lg border border-red-200 bg-red-50 p-3"><p class="text-sm font-semibold text-red-800">⚠️ Posible suplantación de identidad</p><p class="mt-1 text-xs text-red-600">Los datos ingresados no coinciden con el inquilino encontrado para este DNI. Usá el botón “Usar este inquilino” o verificá el DNI físico antes de continuar.</p></div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <label class="block text-sm font-medium text-gray-700">DNI *<input type="text" [ngModel]="tenant.documentNumber" (ngModelChange)="setTenantFormField(i, 'documentNumber', $event)" class="mt-1 w-full rounded-lg border px-4 py-2" placeholder="Ej: 30123456" /></label>
+              <label class="block text-sm font-medium text-gray-700">Nombre *<input type="text" [ngModel]="tenant.firstName" (ngModelChange)="setTenantFormField(i, 'firstName', $event)" class="mt-1 w-full rounded-lg border px-4 py-2" placeholder="Ej: Juan" /></label>
+              <label class="block text-sm font-medium text-gray-700">Apellido<input type="text" [ngModel]="tenant.lastName" (ngModelChange)="setTenantFormField(i, 'lastName', $event)" class="mt-1 w-full rounded-lg border px-4 py-2" placeholder="Ej: Pérez" /></label>
+              <label class="block text-sm font-medium text-gray-700">Email<input type="email" [ngModel]="tenant.email" (ngModelChange)="setTenantFormField(i, 'email', $event)" class="mt-1 w-full rounded-lg border px-4 py-2" placeholder="Ej: juan@email.com" /></label>
+              <label class="block text-sm font-medium text-gray-700">Teléfono<input type="text" [ngModel]="tenant.phoneNumber" (ngModelChange)="setTenantFormField(i, 'phoneNumber', $event)" class="mt-1 w-full rounded-lg border px-4 py-2" placeholder="Ej: 2615555123" /></label>
+              <label class="block text-sm font-medium text-gray-700">Fecha de nacimiento<input type="date" [ngModel]="tenant.dateOfBirth" (ngModelChange)="setTenantFormField(i, 'dateOfBirth', $event)" class="mt-1 w-full rounded-lg border px-4 py-2" /></label>
             </div>
-            <div>
-              <label class="block text-sm font-medium text-gray-700 mb-1">Apellido *</label>
-              <input type="text" [ngModel]="tenantForm().lastName" (ngModelChange)="setTenantLastName($event)"
-                     class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-400 outline-none placeholder:text-gray-400 placeholder:italic"
-                     placeholder="Ej: Pérez" />
-            </div>
-            <div>
-              <label class="block text-sm font-medium text-gray-700 mb-1">Email</label>
-              <input type="email" [ngModel]="tenantForm().email" (ngModelChange)="setTenantEmail($event)"
-                     class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-400 outline-none placeholder:text-gray-400 placeholder:italic"
-                     placeholder="Ej: juan@email.com" />
-            </div>
-            <div>
-              <label class="block text-sm font-medium text-gray-700 mb-1">Teléfono</label>
-              <input type="text" [ngModel]="tenantForm().phoneNumber" (ngModelChange)="setTenantPhone($event)"
-                     class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-400 outline-none placeholder:text-gray-400 placeholder:italic"
-                     placeholder="Ej: 2615555123" />
-            </div>
-            <div>
-              <label class="block text-sm font-medium text-gray-700 mb-1">Fecha de nacimiento</label>
-              <input type="date" [ngModel]="tenantForm().dateOfBirth" (ngModelChange)="setTenantDOB($event)"
-                     class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-400 outline-none" />
-            </div>
+          </div>
+          <div class="mb-4 rounded-lg border border-emerald-200 bg-emerald-50 p-3">
+            <label class="block text-sm font-medium text-emerald-900">Pago recibido al hacer check-in ($)
+              <input type="number" min="0" [max]="getCheckInPaymentRemaining()" [ngModel]="checkInPaymentAmount()" (ngModelChange)="checkInPaymentAmount.set($event)" class="mt-1 w-full rounded-lg border px-3 py-2" />
+            </label>
+            <p class="mt-1 text-xs text-emerald-800">Saldo pendiente antes del check-in: {{ formatCurrency(getCheckInPaymentRemaining()) }}. Si pagó todo, la reserva queda “Completada” mientras la estadía sigue “En curso”.</p>
           </div>
 
           <div class="flex gap-3">
@@ -952,21 +997,34 @@
     <!-- COMPLEXES SECTION -->
     <div *ngIf="currentSection() === 'complexes'" class="p-4 lg:p-6">
       <h1 class="text-xl lg:text-2xl font-bold text-gray-800 mb-4 lg:mb-6">🏢 Complejos</h1>
-
-      <div *ngIf="complexes().length === 0" class="bg-white rounded-xl shadow p-6 text-center">
-        <span class="text-5xl mb-4 block">🏗️</span>
-        <p class="text-gray-500">No hay complejos creados aún.</p>
+      <div class="bg-white rounded-xl shadow p-4 lg:p-6 mb-6">
+        <h2 class="text-lg font-semibold text-gray-700 mb-4">Crear complejo</h2>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3 lg:gap-4">
+          <label class="text-sm font-medium text-gray-700">Nombre *
+            <input type="text" [ngModel]="complexForm().nombre" (ngModelChange)="setComplexNombre($event)" placeholder="Ej: Los Arrayanes" class="mt-1 w-full px-3 py-2.5 lg:py-2 border rounded-lg text-base lg:text-sm" />
+          </label>
+          <label class="text-sm font-medium text-gray-700">Ubicación *
+            <input type="text" [ngModel]="complexForm().ubicacion" (ngModelChange)="setComplexUbicacion($event)" placeholder="Ej: Bariloche, Río Negro" class="mt-1 w-full px-3 py-2.5 lg:py-2 border rounded-lg text-base lg:text-sm" />
+          </label>
+          <label class="text-sm font-medium text-gray-700">Descripción
+            <textarea [ngModel]="complexForm().descripcion" (ngModelChange)="setComplexDescripcion($event)" rows="1" placeholder="Opcional" class="mt-1 w-full px-3 py-2.5 lg:py-2 border rounded-lg text-base lg:text-sm"></textarea>
+          </label>
+        </div>
+        <p *ngIf="complexPanelSuccess()" class="mt-3 text-sm text-emerald-700">{{ complexPanelSuccess() }}</p>
+        <div class="mt-4 flex flex-wrap gap-2">
+          <button type="button" (click)="autoFillComplexPanel()" class="px-5 py-2.5 lg:py-2 bg-amber-400 hover:bg-amber-500 text-amber-900 rounded-lg font-semibold text-base lg:text-sm">🎲 Rellenar con ejemplo</button>
+          <button type="button" (click)="createComplexFromPanel()" class="px-5 py-2.5 lg:py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-semibold text-base lg:text-sm">Crear complejo</button>
+        </div>
       </div>
 
-      <div *ngIf="complexes().length > 0" class="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div *ngFor="let c of complexes()" class="bg-white rounded-xl shadow p-6">
-          <h3 class="font-semibold text-gray-800 text-lg">{{ c.nombre }}</h3>
-          <p class="text-sm text-gray-500">{{ c.ubicacion }}</p>
-          <p *ngIf="c.descripcion" class="text-sm text-gray-600 mt-2">{{ c.descripcion }}</p>
-          <div class="mt-3 text-sm">
-            <span class="text-gray-500">Departamentos: </span>
-            <span class="font-semibold">{{ getDeptCountForComplex(c.id) }}</span>
-          </div>
+      <div class="bg-white rounded-xl shadow overflow-hidden">
+        <h2 class="p-4 lg:p-6 text-lg font-semibold text-gray-700">Mis complejos</h2>
+        <div *ngIf="complexes().length === 0" class="px-4 pb-6 text-sm text-gray-500">No hay complejos creados aún.</div>
+        <div *ngIf="complexes().length > 0" class="overflow-x-auto">
+          <table class="w-full text-sm text-left">
+            <thead class="bg-gray-50 text-gray-600"><tr><th class="px-4 py-3">Nombre</th><th class="px-4 py-3">Ubicación</th><th class="px-4 py-3">Descripción</th><th class="px-4 py-3">Departamentos</th></tr></thead>
+            <tbody><tr *ngFor="let c of complexes()" class="border-t hover:bg-gray-50"><td class="px-4 py-3 font-semibold">{{ c.nombre }}</td><td class="px-4 py-3">{{ c.ubicacion }}</td><td class="px-4 py-3">{{ c.descripcion || '—' }}</td><td class="px-4 py-3">{{ getDeptCountForComplex(c.id) }}</td></tr></tbody>
+          </table>
         </div>
       </div>
     </div>
@@ -974,105 +1032,144 @@
     <!-- DEPARTMENTS SECTION -->
     <div *ngIf="currentSection() === 'departments'" class="p-4 lg:p-6">
       <h1 class="text-xl lg:text-2xl font-bold text-gray-800 mb-4 lg:mb-6">🚪 Departamentos</h1>
-
-      <div *ngIf="departments().length === 0" class="bg-white rounded-xl shadow p-6 text-center">
-        <span class="text-5xl mb-4 block">🚪</span>
-        <p class="text-gray-500">No hay departamentos creados aún.</p>
+      <div class="bg-white rounded-xl shadow p-4 lg:p-6 mb-6">
+        <h2 class="text-lg font-semibold text-gray-700 mb-4">{{ editingDepartmentId() === null ? 'Crear departamento' : 'Editar departamento' }}</h2>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3 lg:gap-4">
+          <label class="text-sm font-medium text-gray-700">Complejo *
+            <select [ngModel]="departmentForm().complexId" (ngModelChange)="setDeptComplexId($event)" class="mt-1 w-full px-3 py-2.5 lg:py-2 border rounded-lg text-base lg:text-sm"><option [ngValue]="0">Seleccionar complejo...</option><option *ngFor="let c of complexes()" [ngValue]="c.id">{{ c.nombre }}</option></select>
+          </label>
+          <label class="text-sm font-medium text-gray-700">Nombre *
+            <input type="text" [ngModel]="departmentForm().nombre" (ngModelChange)="setDeptNombre($event)" class="mt-1 w-full px-3 py-2.5 lg:py-2 border rounded-lg text-base lg:text-sm" />
+          </label>
+          <label class="text-sm font-medium text-gray-700">Habitaciones *
+            <input type="number" min="1" [ngModel]="departmentForm().numeroHabitaciones" (ngModelChange)="setDeptHabitaciones($event)" class="mt-1 w-full px-3 py-2.5 lg:py-2 border rounded-lg text-base lg:text-sm" />
+          </label>
+          <label class="text-sm font-medium text-gray-700">Precio por noche ($) *
+            <input type="number" min="1" [ngModel]="departmentForm().precioPorNoche" (ngModelChange)="setDeptPrecio($event)" class="mt-1 w-full px-3 py-2.5 lg:py-2 border rounded-lg text-base lg:text-sm" />
+          </label>
+          <label class="text-sm font-medium text-gray-700">Base de seña mínima
+            <select [ngModel]="departmentForm().baseCalculoSenia" (ngModelChange)="setDeptDepositBase($event)" class="mt-1 w-full px-3 py-2.5 lg:py-2 border rounded-lg text-base lg:text-sm"><option value="RESERVATION_TOTAL">Porcentaje del total</option><option value="NIGHT_PRICE">Importe de una noche</option></select>
+          </label>
+          <label class="text-sm font-medium text-gray-700">{{ departmentForm().baseCalculoSenia === 'NIGHT_PRICE' ? 'Seña mínima ($)' : 'Porcentaje mínimo (%)' }}
+            <input *ngIf="departmentForm().baseCalculoSenia === 'NIGHT_PRICE'" type="number" min="0" [max]="departmentForm().precioPorNoche" [ngModel]="departmentForm().montoSeniaRequerida" (ngModelChange)="setDeptDepositAmount($event)" class="mt-1 w-full px-3 py-2.5 lg:py-2 border rounded-lg text-base lg:text-sm" />
+            <input *ngIf="departmentForm().baseCalculoSenia === 'RESERVATION_TOTAL'" type="number" min="0" max="100" step="0.01" [ngModel]="departmentForm().porcentajeSeniaRequerida" (ngModelChange)="setDeptDepositPercentage($event)" class="mt-1 w-full px-3 py-2.5 lg:py-2 border rounded-lg text-base lg:text-sm" />
+          </label>
+          <label class="text-sm font-medium text-gray-700">Tamaño (m²) *
+            <input type="number" min="1" [ngModel]="departmentForm().tamanoM2" (ngModelChange)="setDeptTamano($event)" class="mt-1 w-full px-3 py-2.5 lg:py-2 border rounded-lg text-base lg:text-sm" />
+          </label>
+        </div>
+        <div class="mt-4 flex flex-wrap gap-4 text-sm"><label><input type="checkbox" [ngModel]="departmentForm().incluyeCochera" (ngModelChange)="setDeptCochera($event)" /> Cochera</label><label><input type="checkbox" [ngModel]="departmentForm().incluyeDesayuno" (ngModelChange)="setDeptDesayuno($event)" /> Desayuno</label><label><input type="checkbox" [ngModel]="departmentForm().tieneCocina" (ngModelChange)="setDeptCocina($event)" /> Cocina</label><label><input type="checkbox" [ngModel]="departmentForm().tieneWifi" (ngModelChange)="setDeptWifi($event)" /> WiFi</label><label><input type="checkbox" [ngModel]="departmentForm().tienePileta" (ngModelChange)="setDeptPileta($event)" /> Pileta</label></div>
+        <p *ngIf="departmentPanelSuccess()" class="mt-3 text-sm text-emerald-700">{{ departmentPanelSuccess() }}</p>
+        <p *ngIf="departmentPanelError()" class="mt-3 text-sm text-red-700">{{ departmentPanelError() }}</p>
+        <div class="mt-4 flex flex-wrap gap-2">
+          <button type="button" (click)="autoFillDepartmentPanel()" class="px-5 py-2.5 lg:py-2 bg-amber-400 hover:bg-amber-500 text-amber-900 rounded-lg font-semibold text-base lg:text-sm">🎲 Rellenar con ejemplo</button>
+          <button type="button" (click)="createDepartmentFromPanel()" class="px-5 py-2.5 lg:py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-semibold text-base lg:text-sm">{{ editingDepartmentId() === null ? 'Crear departamento' : 'Guardar cambios' }}</button>
+          <button *ngIf="editingDepartmentId() !== null" type="button" (click)="cancelDepartmentEdit()" class="px-5 py-2.5 lg:py-2 bg-gray-200 hover:bg-gray-300 text-gray-800 rounded-lg font-semibold text-base lg:text-sm">Cancelar edición</button>
+        </div>
       </div>
 
-      <div *ngIf="departments().length > 0" class="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div *ngFor="let d of departments()" class="bg-white rounded-xl shadow p-6">
-          <div class="flex items-center justify-between mb-2">
-            <h3 class="font-semibold text-gray-800 text-lg">{{ d.nombre }}</h3>
-            <span [class]="d.disponible ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'"
-                  class="px-2 py-0.5 rounded text-xs font-semibold">
-              {{ d.disponible ? 'Disponible' : 'Ocupado' }}
-            </span>
-          </div>
-          <p class="text-sm text-gray-500">{{ d.complejoNombre }}</p>
-          <div class="mt-3 grid grid-cols-2 gap-2 text-sm">
-            <div><span class="text-gray-500">Precio/noche:</span> <span class="font-semibold">{{ formatCurrency(d.precioPorNoche) }}</span></div>
-            <div><span class="text-gray-500">Habitaciones:</span> <span class="font-semibold">{{ d.numeroHabitaciones }}</span></div>
-            <div><span class="text-gray-500">Tamaño:</span> <span class="font-semibold">{{ d.tamanoM2 }}m²</span></div>
-          </div>
-          <div class="mt-3 flex flex-wrap gap-2">
-            <span *ngIf="d.tieneWifi" class="text-xs bg-blue-100 text-blue-800 px-2 py-0.5 rounded">📶 WiFi</span>
-            <span *ngIf="d.incluyeCochera" class="text-xs bg-green-100 text-green-800 px-2 py-0.5 rounded">🚗 Cochera</span>
-            <span *ngIf="d.incluyeDesayuno" class="text-xs bg-yellow-100 text-yellow-800 px-2 py-0.5 rounded">🍳 Desayuno</span>
-            <span *ngIf="d.tienePileta" class="text-xs bg-cyan-100 text-cyan-800 px-2 py-0.5 rounded">🏊 Pileta</span>
-          </div>
+      <div class="bg-white rounded-xl shadow overflow-hidden">
+        <h2 class="p-4 lg:p-6 text-lg font-semibold text-gray-700">Mis departamentos</h2>
+        <div *ngIf="departments().length === 0" class="px-4 pb-6 text-sm text-gray-500">No hay departamentos creados aún.</div>
+        <div *ngIf="departments().length > 0" class="px-4 lg:px-6 pb-4 flex flex-wrap items-center gap-2 text-sm">
+          <span class="font-medium text-gray-600">Filtrar:</span>
+          <button type="button" (click)="selectDepartmentFilter('ALL')" [class.bg-emerald-600]="departmentFilter() === 'ALL'" [class.text-white]="departmentFilter() === 'ALL'" class="px-3 py-1.5 rounded-full bg-gray-100">Todos</button>
+          <button type="button" (click)="selectDepartmentFilter('AVAILABLE')" [class.bg-emerald-600]="departmentFilter() === 'AVAILABLE'" [class.text-white]="departmentFilter() === 'AVAILABLE'" class="px-3 py-1.5 rounded-full bg-gray-100">Disponibles</button>
+          <button type="button" (click)="selectDepartmentFilter('KITCHEN')" [class.bg-emerald-600]="departmentFilter() === 'KITCHEN'" [class.text-white]="departmentFilter() === 'KITCHEN'" class="px-3 py-1.5 rounded-full bg-gray-100">Con cocina</button>
+          <button type="button" (click)="selectDepartmentFilter('PAUSED')" [class.bg-emerald-600]="departmentFilter() === 'PAUSED'" [class.text-white]="departmentFilter() === 'PAUSED'" class="px-3 py-1.5 rounded-full bg-gray-100">Pausados</button>
+          <label *ngFor="let c of complexes()" class="flex items-center gap-1 px-2 py-1 text-gray-600"><input type="checkbox" [checked]="selectedComplexIds().has(c.id)" (change)="toggleComplexFilter(c.id)" />{{ c.nombre }}</label>
         </div>
+        <div *ngIf="departments().length > 0" class="overflow-x-auto"><table class="w-full text-sm text-left">
+          <thead class="bg-gray-50 text-gray-600"><tr><th class="px-4 py-3">Departamento</th><th class="px-4 py-3">Complejo</th><th class="px-4 py-3">Habitaciones</th><th class="px-4 py-3">Precio/noche</th><th class="px-4 py-3">Seña mínima</th><th class="px-4 py-3">Cocina</th><th class="px-4 py-3">Estado</th><th class="px-4 py-3">Acciones</th></tr></thead>
+          <tbody><tr *ngFor="let d of filteredDepartments()" class="border-t hover:bg-gray-50"><td class="px-4 py-3 font-semibold">{{ d.nombre }}</td><td class="px-4 py-3">{{ d.complejoNombre || 'Sin complejo asignado' }}</td><td class="px-4 py-3">{{ d.numeroHabitaciones }}</td><td class="px-4 py-3">{{ formatCurrency(d.precioPorNoche) }}</td><td class="px-4 py-3">{{ d.porcentajeSeniaRequerida | number:'1.0-2' }}% {{ d.baseCalculoSenia === 'NIGHT_PRICE' ? 'de una noche' : 'del total' }}</td><td class="px-4 py-3">{{ d.tieneCocina ? 'Sí' : 'No' }}</td><td class="px-4 py-3"><span [class]="d.disponible ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'" class="px-2 py-1 rounded-full text-xs">{{ d.pausado ? 'Pausado' : d.disponible ? 'Disponible' : 'Ocupado' }}</span></td><td class="px-4 py-3"><div class="flex flex-wrap gap-1"><button type="button" (click)="editDepartment(d)" class="px-2 py-1 rounded bg-blue-100 text-blue-800">Editar</button><button *ngIf="!d.pausado" type="button" (click)="openPauseConfirmation(d)" [disabled]="isDepartmentOccupiedForPause(d)" [title]="isDepartmentOccupiedForPause(d) ? 'No se puede pausar: hay inquilinos en estadía.' : 'Pausar departamento'" class="px-2 py-1 rounded bg-amber-100 text-amber-800 disabled:opacity-50">Pausar</button><button *ngIf="d.pausado" type="button" (click)="resumeDepartment(d)" class="px-2 py-1 rounded bg-emerald-100 text-emerald-800">Reactivar</button><button type="button" (click)="requestDeleteDepartment(d)" class="px-2 py-1 rounded bg-red-100 text-red-800">Eliminar</button></div></td></tr>
+          <tr *ngIf="filteredDepartments().length === 0"><td colspan="8" class="px-4 py-5 text-center text-gray-500">No hay departamentos que coincidan con los filtros.</td></tr></tbody>
+        </table></div>
       </div>
     </div>
 
     <!-- RESERVATIONS SECTION -->
     <div *ngIf="currentSection() === 'reservations'" class="p-4 lg:p-6">
       <h1 class="text-xl lg:text-2xl font-bold text-gray-800 mb-4 lg:mb-6">📋 Reservas</h1>
-
-      <div *ngIf="reservations().length === 0" class="bg-white rounded-xl shadow p-6 text-center">
-        <span class="text-5xl mb-4 block">📋</span>
-        <p class="text-gray-500">No hay reservas creadas aún.</p>
+      <div class="bg-white rounded-xl shadow p-4 lg:p-6 mb-6">
+        <h2 class="text-lg font-semibold text-gray-700 mb-4">Crear reserva</h2>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3 lg:gap-4">
+          <label class="text-sm font-medium text-gray-700">Nombre del reservante *<input type="text" [ngModel]="reservationForm().firstName" (ngModelChange)="setResFirstName($event)" class="mt-1 w-full px-3 py-2.5 lg:py-2 border rounded-lg text-base lg:text-sm" /></label>
+          <label class="text-sm font-medium text-gray-700">Apellido *<input type="text" [ngModel]="reservationForm().lastName" (ngModelChange)="setResLastName($event)" class="mt-1 w-full px-3 py-2.5 lg:py-2 border rounded-lg text-base lg:text-sm" /></label>
+          <label class="text-sm font-medium text-gray-700">DNI *<input type="text" [ngModel]="reservationForm().documentNumber" (ngModelChange)="setResDNI($event)" class="mt-1 w-full px-3 py-2.5 lg:py-2 border rounded-lg text-base lg:text-sm" /></label>
+          <label class="text-sm font-medium text-gray-700">Teléfono *<input type="text" [ngModel]="reservationForm().phoneNumber" (ngModelChange)="setResPhone($event)" class="mt-1 w-full px-3 py-2.5 lg:py-2 border rounded-lg text-base lg:text-sm" /></label>
+          <label class="text-sm font-medium text-gray-700">Check-in *<input type="date" [ngModel]="reservationForm().fechaCheckIn" (ngModelChange)="setResCheckIn($event)" class="mt-1 w-full px-3 py-2.5 lg:py-2 border rounded-lg text-base lg:text-sm" /></label>
+          <label class="text-sm font-medium text-gray-700">Check-out *<input type="date" [ngModel]="reservationForm().fechaCheckOut" (ngModelChange)="setResCheckOut($event)" class="mt-1 w-full px-3 py-2.5 lg:py-2 border rounded-lg text-base lg:text-sm" /></label>
+          <label class="text-sm font-medium text-gray-700">Noches<input type="number" min="1" [ngModel]="reservationForm().cantidadNoches" (ngModelChange)="setResNights($event)" class="mt-1 w-full px-3 py-2.5 lg:py-2 border rounded-lg text-base lg:text-sm" /></label>
+          <label class="text-sm font-medium text-gray-700">Departamento *<select [ngModel]="reservationForm().departmentId" (ngModelChange)="setResDeptId($event)" class="mt-1 w-full px-3 py-2.5 lg:py-2 border rounded-lg text-base lg:text-sm"><option [ngValue]="0">Seleccionar departamento...</option><option *ngFor="let d of departments()" [ngValue]="d.id" [disabled]="d.pausado">{{ d.complejoNombre }} - {{ d.nombre }}{{ d.pausado ? ' (Pausado)' : '' }}</option></select></label>
+          <label class="text-sm font-medium text-gray-700">Personas<input type="number" min="1" [ngModel]="reservationForm().cantidadPersonas" (ngModelChange)="setResPersonas($event)" class="mt-1 w-full px-3 py-2.5 lg:py-2 border rounded-lg text-base lg:text-sm" /></label>
+          <label class="text-sm font-medium text-gray-700">Vehículos<input type="number" min="0" [ngModel]="reservationForm().cantidadVehiculos" (ngModelChange)="setResVehicles($event)" class="mt-1 w-full px-3 py-2.5 lg:py-2 border rounded-lg text-base lg:text-sm" /></label>
+          <label class="text-sm font-medium text-gray-700">Precio total ($)<input type="number" min="0" [ngModel]="reservationForm().precioTotal" (ngModelChange)="setResPrecio($event)" class="mt-1 w-full px-3 py-2.5 lg:py-2 border rounded-lg text-base lg:text-sm" /></label>
+          <label class="text-sm font-medium text-gray-700">Seña ($)<input type="number" min="0" [ngModel]="reservationForm().montoSenia" (ngModelChange)="setResSenia($event)" class="mt-1 w-full px-3 py-2.5 lg:py-2 border rounded-lg text-base lg:text-sm" /><span *ngIf="getReservationMinimumDeposit() !== null" class="block mt-1 text-xs text-gray-500">{{ getReservationDepositDescription() }}</span></label>
+        </div>
+        <p *ngIf="reservationPanelSuccess()" class="mt-3 text-sm text-emerald-700">{{ reservationPanelSuccess() }}</p>
+        <p *ngIf="reservationPanelError()" class="mt-3 text-sm text-red-700">{{ reservationPanelError() }}</p>
+        <div class="mt-4 flex flex-wrap gap-2">
+          <button type="button" (click)="autoFillReservationPanel()" class="px-5 py-2.5 lg:py-2 bg-amber-400 hover:bg-amber-500 text-amber-900 rounded-lg font-semibold text-base lg:text-sm">🎲 Rellenar con ejemplo</button>
+          <button type="button" (click)="createReservationFromPanel()" class="px-5 py-2.5 lg:py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-semibold text-base lg:text-sm">Crear reserva</button>
+        </div>
       </div>
 
-      <div *ngIf="reservations().length > 0" class="space-y-4">
-        <div *ngFor="let r of reservations()" class="bg-white rounded-xl shadow p-6">
-          <div class="flex items-center justify-between mb-3">
-            <h3 class="font-semibold text-gray-800">{{ r.firstName }} {{ r.lastName }}</h3>
-            <span [class]="getEstadoBadgeClass(r.estado)" class="px-3 py-1 rounded-full text-xs font-semibold">
-              {{ r.estado }}
-            </span>
-          </div>
-          <div class="grid grid-cols-2 md:grid-cols-4 gap-3 text-sm">
-            <div><span class="text-gray-500">DNI:</span> <span class="font-medium">{{ r.documentNumber }}</span></div>
-            <div><span class="text-gray-500">Tel:</span> <span class="font-medium">{{ r.phoneNumber }}</span></div>
-            <div><span class="text-gray-500">Check-in:</span> <span class="font-medium">{{ r.fechaCheckIn }}</span></div>
-            <div><span class="text-gray-500">Check-out:</span> <span class="font-medium">{{ r.fechaCheckOut }}</span></div>
-            <div><span class="text-gray-500">Noches:</span> <span class="font-medium">{{ r.cantidadNoches }}</span></div>
-            <div><span class="text-gray-500">Depto:</span> <span class="font-medium">{{ r.departamentoNombre }}</span></div>
-            <div><span class="text-gray-500">Total:</span> <span class="font-medium">{{ formatCurrency(r.precioTotal) }}</span></div>
-            <div><span class="text-gray-500">Señal:</span> <span class="font-medium">{{ formatCurrency(r.montoSenia) }}</span></div>
-          </div>
+      <div class="bg-white rounded-xl shadow overflow-hidden">
+        <h2 class="p-4 lg:p-6 text-lg font-semibold text-gray-700">Mis reservas</h2>
+        <div *ngIf="reservations().length === 0" class="px-4 pb-6 text-sm text-gray-500">No hay reservas creadas aún.</div>
+        <div *ngIf="reservations().length > 0" class="px-4 lg:px-6 pb-4 flex flex-wrap gap-2 text-sm">
+          <button type="button" (click)="showAllReservations()" class="px-3 py-1.5 rounded-full bg-gray-100">Todas</button>
+          <button type="button" (click)="toggleReservationFilter('ARRIVING')" class="px-3 py-1.5 rounded-full bg-blue-100 text-blue-800">Próximas</button>
+          <button type="button" (click)="toggleReservationFilter('IN_STAY')" class="px-3 py-1.5 rounded-full bg-emerald-100 text-emerald-800">Alojados</button>
+          <button type="button" (click)="toggleReservationFilter('CANCELLED')" class="px-3 py-1.5 rounded-full bg-red-100 text-red-800">Canceladas</button>
         </div>
+        <div *ngIf="reservations().length > 0" class="overflow-x-auto"><table class="w-full text-sm text-left">
+          <thead class="bg-gray-50 text-gray-600"><tr><th class="px-4 py-3">Reservante</th><th class="px-4 py-3">Departamento</th><th class="px-4 py-3">Personas</th><th class="px-4 py-3">DNI</th><th class="px-4 py-3">Check-in</th><th class="px-4 py-3">Check-out</th><th class="px-4 py-3">Estado</th><th class="px-4 py-3">Total</th><th class="px-4 py-3">Pagado</th><th class="px-4 py-3">Acciones</th></tr></thead>
+          <tbody><tr *ngFor="let r of filteredReservations()" [class.border-red-500]="isPausedFutureReservation(r)" [class.border-2]="isPausedFutureReservation(r)" [class.bg-red-50]="isPausedFutureReservation(r)" [title]="isPausedFutureReservation(r) ? 'Esta reserva debe respetarse aunque el departamento esté pausado.' : null" class="border-t hover:bg-gray-50"><td class="px-4 py-3 font-semibold">{{ r.firstName }} {{ r.lastName }}</td><td class="px-4 py-3">{{ r.departamentoNombre || 'No disponible' }}</td><td class="px-4 py-3">{{ r.cantidadPersonas }} {{ r.cantidadPersonas === 1 ? 'persona' : 'personas' }}</td><td class="px-4 py-3">{{ r.documentNumber }}</td><td class="px-4 py-3">{{ r.fechaCheckIn }}</td><td class="px-4 py-3">{{ r.fechaCheckOut }}</td><td class="px-4 py-3"><span [class]="getEstadoBadgeClass(r.estado)" class="px-2 py-1 rounded-full text-xs">{{ getReservationStatusLabel(r.estado) }}</span></td><td class="px-4 py-3">{{ formatCurrency(r.precioTotal) }}</td><td class="px-4 py-3">{{ formatCurrency(r.montoSenia || 0) }}</td><td class="px-4 py-3"><div class="flex flex-wrap gap-1"><button *ngIf="r.estado === 'PENDING'" type="button" (click)="openDepositModal(r)" class="px-2 py-1 rounded bg-emerald-100 text-emerald-800">Señar</button><button *ngIf="r.estado === 'PENDING' || r.estado === 'CONFIRMED'" type="button" (click)="openCancelReservationConfirmation(r)" class="px-2 py-1 rounded bg-red-100 text-red-800">Cancelar</button></div></td></tr>
+          <tr *ngIf="filteredReservations().length === 0"><td colspan="10" class="px-4 py-5 text-center text-gray-500">No hay reservas que coincidan con los filtros.</td></tr></tbody>
+        </table></div>
       </div>
     </div>
 
     <!-- STAYS SECTION -->
     <div *ngIf="currentSection() === 'stays'" class="p-4 lg:p-6">
       <h1 class="text-xl lg:text-2xl font-bold text-gray-800 mb-4 lg:mb-6">🛏️ Estadías</h1>
-
-      <div *ngIf="stays().length === 0" class="bg-white rounded-xl shadow p-6 text-center">
-        <span class="text-5xl mb-4 block">🛏️</span>
-        <p class="text-gray-500">No hay estadías registradas aún.</p>
-      </div>
-
-      <div *ngIf="stays().length > 0" class="space-y-4">
-        <div *ngFor="let s of stays()" class="bg-white rounded-xl shadow p-6">
-          <div class="flex items-center justify-between mb-3">
-            <h3 class="font-semibold text-gray-800">{{ s.departamentoNombre }}</h3>
-            <span [class]="getEstadoBadgeClassStay(s.status)" class="px-3 py-1 rounded-full text-xs font-semibold">
-              {{ s.status === 'ACTIVE' ? 'Activa' : 'Finalizada' }}
-            </span>
+      <div class="bg-white rounded-xl shadow overflow-hidden">
+        <div class="p-4 lg:p-6 border-b"><h2 class="text-lg font-semibold text-gray-700">Mis estadías</h2><p class="text-sm text-gray-500 mt-1">La lista refleja los registros visibles en la fecha y hora simuladas.</p></div>
+        <div *ngIf="stayRows().length === 0" class="p-6 text-sm text-gray-500">No hay estadías registradas aún.</div>
+        <div *ngIf="stayRows().length > 0" class="px-4 lg:px-6 pb-4 flex flex-wrap gap-2 text-sm" role="group" aria-label="Filtrar estadías por estado">
+          <button type="button" (click)="showAllStays()" class="px-3 py-1.5 rounded-full bg-gray-100">Todas</button>
+          <button type="button" (click)="toggleStayFilter('PROGRAMMED')" [attr.aria-pressed]="stayFilters().has('PROGRAMMED')" class="px-3 py-1.5 rounded-full bg-yellow-100 text-yellow-800">Por llegar / Programada</button>
+          <button type="button" (click)="toggleStayFilter('IN_PROGRESS')" [attr.aria-pressed]="stayFilters().has('IN_PROGRESS')" class="px-3 py-1.5 rounded-full bg-emerald-100 text-emerald-800">En curso</button>
+          <button type="button" (click)="toggleStayFilter('COMPLETED')" [attr.aria-pressed]="stayFilters().has('COMPLETED')" class="px-3 py-1.5 rounded-full bg-blue-100 text-blue-800">Completada / Finalizada</button>
+        </div>
+        <div *ngIf="stayRows().length > 0 && filteredStays().length === 0" class="px-4 pb-5 text-sm text-gray-500">No hay estadías con los estados seleccionados.</div>
+        <div *ngIf="filteredStays().length > 0" class="overflow-x-auto"><table class="w-full text-sm text-left">
+          <thead class="bg-gray-50 text-gray-600"><tr><th class="px-4 py-3">Departamento</th><th class="px-4 py-3">Inquilinos</th><th class="px-4 py-3">Check-in real</th><th class="px-4 py-3">Check-out real</th><th class="px-4 py-3">Noches</th><th class="px-4 py-3">Estado</th><th class="px-4 py-3">Clasificación</th><th class="px-4 py-3">Acciones</th></tr></thead>
+          <tbody><tr *ngFor="let s of filteredStays()" class="border-t hover:bg-gray-50"><td class="px-4 py-3 font-semibold">{{ s.departamentoNombre || '—' }}</td><td class="px-4 py-3"><span *ngIf="s.tenants.length > 0"><span *ngFor="let t of s.tenants; let last = last">{{ t.firstName }} {{ t.lastName }}<span *ngIf="!last">, </span></span></span><span *ngIf="s.tenants.length === 0">{{ s.reservanteFirstName }} {{ s.reservanteLastName }}</span></td><td class="px-4 py-3">{{ s.fechaHoraCheckInReal ? s.fechaHoraCheckInReal.slice(0, 16) : (s.fechaCheckInPlaneada || '—') }}</td><td class="px-4 py-3">{{ s.fechaHoraCheckOutReal ? s.fechaHoraCheckOutReal.slice(0, 16) : (s.status === 'PROGRAMMED' ? s.fechaCheckOutPlaneada : '—') }}</td><td class="px-4 py-3">{{ s.cantidadNoches }}</td><td class="px-4 py-3"><span [class]="getEstadoBadgeClassStay(s.status)" class="px-2 py-1 rounded-full text-xs">{{ getStayStatusLabel(s.status) }}</span></td><td class="px-4 py-3"><span *ngIf="s.classificationScore" class="text-yellow-500">{{ getStars(s.classificationScore) }}</span><span *ngIf="!s.classificationScore" class="text-gray-400">—</span></td><td class="px-4 py-3"><button *ngIf="s.status === 'IN_PROGRESS'" type="button" (click)="openStayCheckOut(s)" class="px-2 py-1 rounded bg-emerald-100 text-emerald-800">Hacer check-out</button></td></tr>
+          <tr *ngIf="filteredStays().length === 0"><td colspan="8" class="px-4 py-5 text-center text-gray-500">No hay estadías que coincidan con los filtros.</td></tr></tbody>
+        </table></div>
+        <div *ngIf="selectedStayId() > 0 && currentSection() === 'stays'" class="border-t bg-gray-50 p-4 lg:p-6">
+          <h3 class="font-semibold text-gray-800 mb-3">Finalizar estadía</h3>
+          <p class="text-sm text-gray-600 mb-4">La salida se registra con la hora simulada. Si la fecha difiere de la planeada, se solicitará un motivo.</p>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <label class="text-sm font-medium text-gray-700">Fecha y hora de salida
+              <input type="datetime-local" [ngModel]="checkoutForm().fechaHoraCheckOutReal" (ngModelChange)="setCheckoutFechaHora($event)" class="mt-1 w-full px-3 py-2 border rounded-lg" />
+            </label>
+            <label class="text-sm font-medium text-gray-700">Estado del departamento
+              <select [ngModel]="checkoutForm().estadoDepartamento" (ngModelChange)="setCheckoutEstado($event)" class="mt-1 w-full px-3 py-2 border rounded-lg"><option value="GOOD">Bueno</option><option value="MINOR_DAMAGE">Daño menor</option><option value="MAJOR_DAMAGE">Daño mayor</option><option value="CLEANING_REQUIRED">Limpieza requerida</option></select>
+            </label>
+            <label class="text-sm font-medium text-gray-700 md:col-span-2">Comentarios del check-out
+              <textarea [ngModel]="checkoutForm().comentariosCheckOut" (ngModelChange)="setCheckoutComentarios($event)" rows="2" class="mt-1 w-full px-3 py-2 border rounded-lg"></textarea>
+            </label>
+            <label class="text-sm font-medium text-gray-700">Puntuación opcional
+              <div class="flex gap-2"><button *ngFor="let i of [1,2,3,4,5]" type="button" (click)="setCheckoutScore(i)" [class.text-yellow-400]="i <= checkoutForm().classificationScore" [class.text-gray-300]="i > checkoutForm().classificationScore" class="text-2xl">★</button></div>
+            </label>
+            <label class="text-sm font-medium text-gray-700">Comentario de clasificación opcional
+              <input type="text" [ngModel]="checkoutForm().classificationReviewComment" (ngModelChange)="setCheckoutComment($event)" class="mt-1 w-full px-3 py-2 border rounded-lg" />
+            </label>
           </div>
-          <div class="grid grid-cols-2 md:grid-cols-3 gap-3 text-sm mb-3">
-            <div><span class="text-gray-500">Check-in:</span> <span class="font-medium">{{ s.fechaHoraCheckInReal?.slice(0, 16) }}</span></div>
-            <div><span class="text-gray-500">Check-out:</span> <span class="font-medium">{{ s.fechaHoraCheckOutReal?.slice(0, 16) || '—' }}</span></div>
-            <div><span class="text-gray-500">Noches:</span> <span class="font-medium">{{ s.cantidadNoches }}</span></div>
-          </div>
-          <div *ngIf="s.tenants && s.tenants.length > 0" class="mb-3">
-            <span class="text-gray-500 text-sm">Inquilinos: </span>
-            <span *ngFor="let t of s.tenants; let last = last" class="text-sm font-medium">
-              {{ t.firstName }} {{ t.lastName }}<span *ngIf="!last">, </span>
-            </span>
-          </div>
-          <div *ngIf="s.classificationScore" class="mb-2">
-            <span class="text-sm text-gray-500">Clasificación: </span>
-            <span class="text-yellow-400">{{ getStars(s.classificationScore) }}</span>
-            <span *ngIf="s.classificationReviewComment" class="text-sm text-gray-600 ml-2">"{{ s.classificationReviewComment }}"</span>
-          </div>
-          <div *ngIf="s.estadoDepartamento" class="text-sm">
-            <span class="text-gray-500">Estado depto: </span>
-            <span class="font-medium">{{ getEstadoDepartamentoLabel(s.estadoDepartamento) }}</span>
-          </div>
+          <div class="mt-4 flex gap-2"><button type="button" (click)="doCheckOut()" class="px-4 py-2 rounded-lg bg-emerald-600 text-white">Confirmar check-out</button><button type="button" (click)="cancelStayCheckOut()" class="px-4 py-2 rounded-lg bg-gray-200 text-gray-800">Cancelar</button></div>
         </div>
       </div>
     </div>
@@ -1080,29 +1177,116 @@
     <!-- TENANTS SECTION -->
     <div *ngIf="currentSection() === 'tenants'" class="p-4 lg:p-6">
       <h1 class="text-xl lg:text-2xl font-bold text-gray-800 mb-4 lg:mb-6">👥 Inquilinos</h1>
-
-      <div *ngIf="tenants().length === 0" class="bg-white rounded-xl shadow p-6 text-center">
-        <span class="text-5xl mb-4 block">👥</span>
-        <p class="text-gray-500">No hay inquilinos registrados aún.</p>
-      </div>
-
-      <div *ngIf="tenants().length > 0" class="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div *ngFor="let t of tenants()" class="bg-white rounded-xl shadow p-6">
-          <h3 class="font-semibold text-gray-800 text-lg">{{ t.firstName }} {{ t.lastName }}</h3>
-          <div class="mt-2 space-y-1 text-sm">
-            <div><span class="text-gray-500">DNI:</span> <span class="font-medium">{{ t.documentNumber }}</span></div>
-            <div><span class="text-gray-500">Email:</span> <span class="font-medium">{{ t.email }}</span></div>
-            <div><span class="text-gray-500">Tel:</span> <span class="font-medium">{{ t.phoneNumber }}</span></div>
-          </div>
-          <div *ngIf="t.averageScore !== null && t.averageScore !== undefined" class="mt-3">
-            <span class="text-sm text-gray-500">Nota promedio: </span>
-            <span class="text-yellow-400">{{ getStarsSafe(t.averageScore) }}</span>
-            <span class="text-sm text-gray-600 ml-1">({{ t.averageScore | number:'1.1-1' }})</span>
-          </div>
+      <div class="bg-white rounded-xl shadow overflow-hidden">
+        <h2 class="p-4 lg:p-6 text-lg font-semibold text-gray-700">Mis inquilinos</h2>
+        <div *ngIf="tenants().length === 0" class="px-4 pb-6 text-sm text-gray-500">No hay inquilinos registrados aún.</div>
+        <div *ngIf="tenants().length > 0" class="px-4 lg:px-6 pb-4 grid grid-cols-1 md:grid-cols-4 gap-3">
+          <label class="text-sm font-medium text-gray-700">Buscar por DNI<input type="search" [ngModel]="tenantDocumentSearch()" (ngModelChange)="tenantDocumentSearch.set($event)" class="mt-1 w-full rounded-lg border px-3 py-2" placeholder="Ingresá DNI" /></label>
+          <label class="text-sm font-medium text-gray-700">Buscar por nombre<input type="search" [ngModel]="tenantNameSearch()" (ngModelChange)="tenantNameSearch.set($event)" class="mt-1 w-full rounded-lg border px-3 py-2" placeholder="Nombre o apellido" /></label>
+          <button type="button" (click)="searchTenants()" class="self-end rounded-lg bg-emerald-600 px-4 py-2 text-sm text-white">Buscar</button>
+          <button type="button" (click)="clearTenantSearch()" class="self-end rounded-lg bg-gray-200 px-4 py-2 text-sm text-gray-800">Limpiar</button>
+        </div>
+        <div *ngIf="tenants().length > 0" class="overflow-x-auto"><table class="w-full text-sm text-left">
+          <thead class="bg-gray-50 text-gray-600"><tr><th class="px-4 py-3">Nombre</th><th class="px-4 py-3">DNI</th><th class="px-4 py-3">Email</th><th class="px-4 py-3">Teléfono</th><th class="px-4 py-3">Fecha de nacimiento</th><th class="px-4 py-3">Clasificación promedio</th><th class="px-4 py-3">Acciones</th></tr></thead>
+          <tbody><tr *ngFor="let t of filteredTenants()" class="border-t hover:bg-gray-50"><td class="px-4 py-3 font-semibold">{{ t.firstName }} {{ t.lastName }}</td><td class="px-4 py-3">{{ t.documentNumber }}</td><td class="px-4 py-3">{{ t.email || '—' }}</td><td class="px-4 py-3">{{ t.phoneNumber || '—' }}</td><td class="px-4 py-3">{{ t.dateOfBirth || '—' }}</td><td class="px-4 py-3"><span *ngIf="t.averageScore !== null && t.averageScore !== undefined" class="text-yellow-500">{{ getStarsSafe(t.averageScore) }} ({{ t.averageScore | number:'1.1-1' }})</span><span *ngIf="t.averageScore === null || t.averageScore === undefined" class="text-gray-400">—</span></td><td class="px-4 py-3"><button type="button" (click)="showTenantClassifications(t)" class="rounded bg-blue-100 px-2 py-1 text-blue-800">Ver clasificaciones</button></td></tr>
+          <tr *ngIf="filteredTenants().length === 0"><td colspan="7" class="px-4 py-5 text-center text-gray-500">No hay inquilinos que coincidan con la búsqueda.</td></tr></tbody>
+        </table></div>
+        <div *ngIf="selectedTenantId() !== null" class="border-t bg-gray-50 p-4 lg:p-6">
+          <div class="mb-3 flex items-center justify-between"><h3 class="font-semibold text-gray-800">Clasificaciones de {{ getSelectedTenantName() }}</h3><button type="button" (click)="closeTenantClassifications()" class="rounded bg-gray-200 px-3 py-1.5 text-sm text-gray-700">Cerrar</button></div>
+          <div *ngIf="selectedTenantClassifications().length === 0" class="text-sm text-gray-500">Este inquilino todavía no tiene clasificaciones.</div>
+          <ul *ngIf="selectedTenantClassifications().length > 0" class="space-y-2"><li *ngFor="let classification of selectedTenantClassifications()" class="rounded-lg border bg-white p-3"><p class="font-medium text-yellow-600">{{ getStars(classification.score) }} <span class="text-xs text-gray-500">{{ classification.date | date:'short' }}</span></p><p class="mt-1 text-sm text-gray-700">{{ classification.reviewComment || 'Sin comentario' }}</p></li></ul>
         </div>
       </div>
     </div>
   </main>
+
+  <!-- Confirmación de pausa de departamento -->
+  <div *ngIf="showPauseConfirmation()" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+    <div class="w-full max-w-xl rounded-xl bg-white p-6 shadow-2xl">
+      <h2 class="mb-3 text-lg font-bold text-gray-800">Pausar departamento</h2>
+      <p class="mb-4 text-sm text-gray-600">{{ pauseTarget()?.nombre }} dejará de aceptar nuevas reservas. Las reservas existentes no se cancelarán y seguirán vigentes.</p>
+      <div *ngIf="upcomingReservations().length > 0" class="mb-4 rounded-lg border border-amber-300 bg-amber-50 p-4">
+        <p class="text-sm font-semibold text-amber-900">⚠️ Hay {{ upcomingReservations().length }} {{ upcomingReservations().length === 1 ? 'reserva futura' : 'reservas futuras' }} que deberás respetar.</p>
+        <p class="mt-2 text-sm text-amber-800">La próxima es {{ upcomingReservations()[0].firstName }} {{ upcomingReservations()[0].lastName }}, con check-in el {{ upcomingReservations()[0].fechaCheckIn }}.</p>
+        <p class="mt-2 text-xs text-amber-800">Aunque pauses el departamento, mantenelo disponible para las reservas ya registradas. Estas reservas se marcarán con un borde rojo en “Mis reservas”.</p>
+      </div>
+      <p *ngIf="upcomingReservations().length === 0" class="mb-4 text-sm text-gray-500">No hay reservas futuras activas para este departamento.</p>
+      <div class="flex justify-end gap-2"><button type="button" (click)="closePauseConfirmation()" class="rounded-lg bg-gray-200 px-4 py-2 text-gray-800">Cancelar</button><button type="button" (click)="confirmPause()" class="rounded-lg bg-amber-600 px-4 py-2 font-semibold text-white">Pausar igualmente</button></div>
+    </div>
+  </div>
+
+  <!-- Confirmación de eliminación -->
+  <div *ngIf="deleteDepartmentTarget() as department" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+    <div class="w-full max-w-md rounded-xl bg-white p-6 shadow-2xl">
+      <h2 class="mb-3 text-lg font-bold text-gray-800">Eliminar departamento</h2>
+      <p class="mb-5 text-sm text-gray-600">¿Querés eliminar “{{ department.nombre }}”? Solo se puede eliminar si no tiene reservas ni estadías asociadas.</p>
+      <div class="flex justify-end gap-2"><button type="button" (click)="closeDeleteDepartmentConfirmation()" class="rounded-lg bg-gray-200 px-4 py-2 text-gray-800">Cancelar</button><button type="button" (click)="confirmDeleteDepartment()" class="rounded-lg bg-red-600 px-4 py-2 font-semibold text-white">Eliminar</button></div>
+    </div>
+  </div>
+
+  <!-- Registro de seña -->
+  <div *ngIf="showDepositModal() && depositReservation() as reservation" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+    <div class="w-full max-w-md rounded-xl bg-white p-6 shadow-2xl">
+      <h2 class="mb-3 text-lg font-bold text-gray-800">Registrar seña · {{ reservation.firstName }} {{ reservation.lastName }}</h2>
+      <div class="mb-4 rounded-lg bg-emerald-50 p-4 text-sm text-gray-700">
+        <p>Mínimo para confirmar: <strong>{{ formatCurrency(getReservationMinimumForRecord(reservation)) }}</strong></p>
+        <p>Pagado hasta ahora: <strong>{{ formatCurrency(reservation.montoSenia) }}</strong></p>
+        <p>Falta para confirmar: <strong>{{ formatCurrency(getReservationDepositRemaining(reservation)) }}</strong></p>
+        <p class="mt-2 text-xs text-gray-500">El pago se acumula al aceptar; si todavía no alcanza el mínimo, la reserva sigue pendiente. Cancelar no registra cambios.</p>
+      </div>
+      <label class="block text-sm font-medium text-gray-700">Importe recibido ($)<input type="number" min="1" [ngModel]="depositAmount()" (ngModelChange)="depositAmount.set($event)" class="mt-1 w-full rounded-lg border px-3 py-2" /></label>
+      <p *ngIf="depositError()" class="mt-2 text-sm text-red-600">{{ depositError() }}</p>
+      <div class="mt-5 flex justify-end gap-2"><button type="button" (click)="closeDepositModal()" class="rounded-lg bg-gray-200 px-4 py-2 text-gray-800">Cancelar</button><button type="button" (click)="confirmReservationDeposit()" class="rounded-lg bg-emerald-600 px-4 py-2 font-semibold text-white">Aceptar pago</button></div>
+    </div>
+  </div>
+
+  <!-- Confirmación de cancelación de reserva -->
+  <div *ngIf="showCancelReservationModal() && cancelReservationTarget() as reservation" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+    <div class="w-full max-w-md rounded-xl bg-white p-6 shadow-2xl">
+      <h2 class="mb-3 text-lg font-bold text-gray-800">Cancelar reserva</h2>
+      <p *ngIf="reservation.montoSenia > 0" class="mb-4 text-sm text-gray-700">La reserva de {{ reservation.firstName }} {{ reservation.lastName }} tiene {{ formatCurrency(reservation.montoSenia) }} abonados. Si continuás, se cancelará y el importe quedará como antecedente histórico; no se registra una devolución.</p>
+      <p *ngIf="reservation.montoSenia === 0" class="mb-4 text-sm text-gray-700">No hay pagos registrados. ¿Querés cancelar la reserva de {{ reservation.firstName }} {{ reservation.lastName }}?</p>
+      <div class="flex justify-end gap-2"><button type="button" (click)="closeCancelReservationConfirmation()" class="rounded-lg bg-gray-200 px-4 py-2 text-gray-800">Volver</button><button type="button" (click)="confirmCancelReservation()" class="rounded-lg bg-red-600 px-4 py-2 font-semibold text-white">Confirmar cancelación</button></div>
+    </div>
+  </div>
+
+  <!-- Recomendación de clasificación -->
+  <div *ngIf="showCheckoutPaymentReminder()" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+    <div role="dialog" aria-modal="true" aria-labelledby="tutorial-checkout-payment-title" class="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-xl bg-white p-6 shadow-2xl">
+      <h2 id="tutorial-checkout-payment-title" class="mb-3 text-lg font-bold text-gray-800">Registrar pago del check-out</h2>
+      <p class="mb-4 text-sm text-gray-600">Saldo pendiente antes de este pago: <strong>{{ formatCurrency(getCheckoutOutstandingAmount()) }}</strong>.</p>
+      <label class="block text-sm font-medium text-gray-700">¿Cuánto pagaron ahora? ($)
+        <input type="number" min="0" [max]="getCheckoutOutstandingAmount()" [ngModel]="checkoutPaymentAmount()" (ngModelChange)="checkoutPaymentAmount.set($event)" class="mt-1 w-full rounded-lg border px-3 py-2" />
+      </label>
+      <p class="my-3 text-sm font-semibold" [class.text-red-700]="getCheckoutRemainingAfterPayment() > 0.01" [class.text-emerald-700]="getCheckoutRemainingAfterPayment() <= 0.01">Saldo después del pago: {{ formatCurrency(getCheckoutRemainingAfterPayment()) }}</p>
+      <div *ngIf="getCheckoutRemainingAfterPayment() > 0.01" class="mb-3 rounded-lg border border-red-200 bg-red-50 p-3">
+        <p class="text-sm font-semibold text-red-800">⚠️ Se cerrará la estadía con saldo impago de {{ formatCurrency(getCheckoutRemainingAfterPayment()) }}.</p>
+        <p class="mt-1 text-xs text-red-700">Podés cancelar o cerrar de todas formas. Para dejar constancia, explicá por qué quedó ese saldo.</p>
+      </div>
+      <label *ngIf="getCheckoutRemainingAfterPayment() > 0.01" class="mb-3 block text-sm font-medium text-gray-700">Motivo del saldo impago *
+        <textarea [ngModel]="checkoutDebtComment()" (ngModelChange)="checkoutDebtComment.set($event)" rows="3" class="mt-1 w-full rounded-lg border px-3 py-2" placeholder="Contá por qué quedó saldo pendiente..."></textarea>
+      </label>
+      <p *ngIf="checkoutPaymentError()" class="mb-3 text-sm text-red-700">{{ checkoutPaymentError() }}</p>
+      <div class="flex flex-col gap-2 sm:flex-row"><button type="button" (click)="confirmCheckoutPaymentReminder()" class="flex-1 rounded-lg bg-amber-600 px-4 py-2 font-semibold text-white">{{ getCheckoutRemainingAfterPayment() > 0.01 ? 'Cerrar con saldo impago' : 'Registrar pago y finalizar' }}</button><button type="button" (click)="closeCheckoutPaymentReminder()" class="rounded-lg bg-gray-200 px-4 py-2 text-gray-800">Cancelar</button></div>
+    </div>
+  </div>
+
+  <div *ngIf="showCheckoutClassificationReminder()" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+    <div class="w-full max-w-md rounded-xl bg-white p-6 shadow-2xl">
+      <h2 class="mb-3 text-lg font-bold text-gray-800">¿Querés completar la clasificación?</h2>
+      <p class="mb-5 text-sm text-gray-600">Falta la puntuación o el comentario. Ambos son opcionales, pero se recomienda clasificarlos para futuras funcionalidades. Podés volver al formulario o finalizar igualmente.</p>
+      <div class="flex justify-end gap-2"><button type="button" (click)="cancelCheckOutWithoutClassification()" class="rounded-lg bg-gray-200 px-4 py-2 text-gray-800">Volver al formulario</button><button type="button" (click)="confirmCheckOutWithoutClassification()" class="rounded-lg bg-emerald-600 px-4 py-2 font-semibold text-white">Confirmar de todas formas</button></div>
+    </div>
+  </div>
+
+  <!-- Confirmación de ajuste de cantidad de inquilinos -->
+  <div *ngIf="showTenantCountModal()" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+    <div class="w-full max-w-md rounded-xl bg-white p-6 shadow-2xl">
+      <h2 class="mb-3 text-lg font-bold text-gray-800">Cambiar cantidad de inquilinos</h2>
+      <p class="mb-5 text-sm text-gray-600">La reserva es para {{ getReservedPersonCount() }} persona(s), pero el check-in tendrá {{ pendingTenantCount() }} formulario(s). ¿Querés aplicar este cambio? Si cancelás, se conserva la cantidad y los datos actuales.</p>
+      <div class="flex justify-end gap-2"><button type="button" (click)="cancelTenantCountChange()" class="rounded-lg bg-gray-200 px-4 py-2 text-gray-800">Cancelar acción</button><button type="button" (click)="confirmTenantCountChange()" class="rounded-lg bg-emerald-600 px-4 py-2 font-semibold text-white">Proceder</button></div>
+    </div>
+  </div>
 
   <!-- Tutorial Modal -->
   <div *ngIf="showTutorialModal()" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm">
@@ -1140,39 +1324,11 @@
         <p [innerHTML]="justificationMessage()" class="text-sm text-amber-700"></p>
       </div>
 
-      <p class="text-sm text-gray-600 mb-3">¿Qué querés hacer? El motivo se agregará automáticamente al campo de comentarios de {{ justificationContext() === 'checkout' ? 'check-out' : 'check-in' }}.</p>
-
-      <!-- Opción 1: Cargar con comentario de justificación -->
-      <div class="mb-4">
-        <label class="flex items-start gap-3 cursor-pointer">
-          <input type="radio" name="justificationOption" value="withComment"
-            [checked]="!justificationProceedWithoutComment()"
-            (change)="justificationProceedWithoutComment.set(false)"
-            class="mt-1 w-4 h-4 text-emerald-500 border-gray-300 focus:ring-emerald-400" />
-          <div>
-            <span class="text-sm font-medium text-gray-700">Cargar de todas formas con comentario</span>
-            <p class="text-xs text-gray-500" *ngIf="justificationContext() === 'checkIn'">Dejá un motivo (ej: se le averió el auto, necesitaba refugio, tenía una emergencia familiar...)</p>
-            <p class="text-xs text-gray-500" *ngIf="justificationContext() === 'checkout'">Dejá un motivo (ej: lo despaché por irrespetuoso, le surgió una emergencia, pagó una extensión, es un ocupa...)</p>
-            <textarea [ngModel]="justificationComment()" (ngModelChange)="justificationComment.set($event)" rows="2"
-              class="mt-2 w-full px-3 py-2 border rounded-lg text-sm placeholder:text-gray-400 placeholder:italic"
-              placeholder="Escribí el motivo de la diferencia de fecha..."></textarea>
-          </div>
-        </label>
-      </div>
-
-      <!-- Opción 2: Cargar sin comentario -->
-      <div class="mb-4">
-        <label class="flex items-start gap-3 cursor-pointer">
-          <input type="radio" name="justificationOption" value="withoutComment"
-            [checked]="justificationProceedWithoutComment()"
-            (change)="justificationProceedWithoutComment.set(true)"
-            class="mt-1 w-4 h-4 text-emerald-500 border-gray-300 focus:ring-emerald-400" />
-          <div>
-            <span class="text-sm font-medium text-gray-700">Cargar de todas formas sin comentario</span>
-            <p class="text-xs text-gray-500">Se registrará una nota genérica en los comentarios indicando la diferencia de fecha.</p>
-          </div>
-        </label>
-      </div>
+      <label class="block text-sm font-medium text-gray-700 mb-2">Motivo de la diferencia *</label>
+      <textarea [ngModel]="justificationComment()" (ngModelChange)="justificationComment.set($event); justificationError.set('')" rows="3"
+        class="mb-2 w-full px-3 py-2 border rounded-lg text-sm placeholder:text-gray-400 placeholder:italic"
+        placeholder="Explicá por qué la fecha real es distinta..."></textarea>
+      <p *ngIf="justificationError()" class="mb-3 text-sm text-red-600">{{ justificationError() }}</p>
 
       <!-- Botones de acción -->
       <div class="flex gap-2 mt-4">

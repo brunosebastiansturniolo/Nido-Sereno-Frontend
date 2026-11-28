@@ -6,10 +6,9 @@ import { ReservationService } from '../../services/reservation.service';
 import { ReservationRequest, ReservationResponse } from '../../models/reservation.models';
 import { DepartmentService } from '../../services/department.service';
 import { DepartmentResponse, DepositCalculationBase } from '../../models/department.models';
-import { DateControllerService } from '../../services/date-controller.service';
 import { AutoFillService } from '../../services/auto-fill.service';
 import { ErrorModalComponent } from '../../shared/error-modal/error-modal';
-import { addNightsToDate, calculateNightCount } from '../../shared/pricing.utils';
+import { addNightsToDate, calculateNightCount, getCurrentLocalDateString } from '../../shared/pricing.utils';
 
 type ReservationFilter = 'ARRIVING' | 'IN_STAY' | 'CANCELLED';
 
@@ -23,7 +22,6 @@ type ReservationFilter = 'ARRIVING' | 'IN_STAY' | 'CANCELLED';
 export class ReservationsComponent implements OnInit {
   private resService = inject(ReservationService);
   private deptService = inject(DepartmentService);
-  private dateCtrl = inject(DateControllerService);
   private autoFill = inject(AutoFillService);
   private fb = inject(FormBuilder);
 
@@ -73,8 +71,8 @@ export class ReservationsComponent implements OnInit {
       phoneNumber: ['', [Validators.required]],
       cantidadPersonas: [1, [Validators.required, Validators.min(1)]],
       cantidadVehiculos: [null, [Validators.min(0)]],
-      fechaCheckIn: [this.dateCtrl.getDateStr(), [Validators.required]],
-      fechaCheckOut: [this.dateCtrl.getDateStrOffset(1), [Validators.required]],
+      fechaCheckIn: [getCurrentLocalDateString(), [Validators.required]],
+      fechaCheckOut: [addNightsToDate(getCurrentLocalDateString(), 1), [Validators.required]],
       cantidadNoches: [null, [Validators.min(1)]],
       departmentId: [null, [Validators.required]],
       precioTotal: [null, [Validators.min(0)]],
@@ -130,14 +128,14 @@ export class ReservationsComponent implements OnInit {
   isPausedFutureReservation(reservation: ReservationResponse): boolean {
     const department = this.departments.find(item => item.id === reservation.departmentId);
     return !!department?.pausado
-      && reservation.fechaCheckIn >= this.dateCtrl.getDateStr()
+      && reservation.fechaCheckIn >= getCurrentLocalDateString()
       && !this.isCancelled(reservation)
       && !reservation.enEstadia;
   }
 
   private isArriving(reservation: ReservationResponse): boolean {
     return (reservation.estado === 'PENDING' || reservation.estado === 'CONFIRMED')
-      && reservation.fechaCheckIn >= this.dateCtrl.getDateStr();
+      && reservation.fechaCheckIn >= getCurrentLocalDateString();
   }
 
   private isCancelled(reservation: ReservationResponse): boolean {

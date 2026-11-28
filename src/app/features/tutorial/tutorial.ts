@@ -15,6 +15,35 @@ import {
 import { calculateNightCount } from '../../shared/pricing.utils';
 
 export type TutorialSection = 'welcome' | 'hierarchy' | 'flow' | 'dashboard' | 'complexes' | 'departments' | 'reservations' | 'stays' | 'tenants';
+type TutorialDepartmentFilter = 'AVAILABLE' | 'KITCHEN' | 'PAUSED';
+type TutorialReservationFilter = 'ARRIVING' | 'IN_STAY' | 'CANCELLED';
+type TutorialStayFilter = 'PROGRAMMED' | 'IN_PROGRESS' | 'COMPLETED';
+type TutorialStayRow = {
+  id: number;
+  actualStayId: number | null;
+  reservationId: number | null;
+  status: TutorialStayFilter;
+  tenants: TutorialTenant[];
+  reservanteFirstName: string;
+  reservanteLastName: string;
+  fechaHoraCheckInReal: string | null;
+  fechaCheckInPlaneada: string | null;
+  fechaHoraCheckOutReal: string | null;
+  fechaCheckOutPlaneada: string;
+  departamentoNombre: string;
+  cantidadNoches: number;
+  precioTotal: number;
+  montoPagado: number;
+  classificationScore: number | null;
+};
+type TutorialTenantForm = {
+  documentNumber: string;
+  firstName: string;
+  lastName: string;
+  email: string;
+  phoneNumber: string;
+  dateOfBirth: string;
+};
 
 @Component({
   selector: 'app-tutorial',
@@ -39,6 +68,7 @@ export class TutorialComponent {
   simulatedDateStr = this.dateController.simulatedDateStr;
   simulatedDateTimeStr = this.dateController.simulatedDateTimeStr;
   simulatedDateDisplay = this.dateController.simulatedDateDisplay;
+  simulatedDateTimeDisplay = this.dateController.simulatedDateTimeDisplay;
 
   // Tutorial data (proxied from service)
   complexes = this.tutorialService.complexes;
@@ -47,9 +77,133 @@ export class TutorialComponent {
   tenants = this.tutorialService.tenants;
   stays = this.tutorialService.stays;
   classifications = this.tutorialService.classifications;
+  tenantDocumentSearch = signal('');
+  tenantNameSearch = signal('');
+  private tenantDocumentFilter = signal('');
+  private tenantNameFilter = signal('');
+  filteredTenants = computed(() => {
+    const document = this.tenantDocumentFilter().trim().toLowerCase();
+    const name = this.tenantNameFilter().trim().toLowerCase();
+    return this.tenants().filter(tenant =>
+      tenant.documentNumber.toLowerCase().includes(document)
+      && `${tenant.firstName} ${tenant.lastName}`.toLowerCase().includes(name)
+    );
+  });
+  selectedTenantId = signal<number | null>(null);
+  selectedTenantClassifications = computed(() => this.classifications()
+    .filter(classification => classification.tenantId === this.selectedTenantId())
+    .sort((first, second) => second.date.localeCompare(first.date)));
   reservationSummary = this.tutorialService.reservationSummary;
   staySummary = this.tutorialService.staySummary;
   complexSummaries = this.tutorialService.complexSummaries;
+  complexPanelSuccess = signal('');
+  departmentPanelSuccess = signal('');
+  departmentPanelError = signal('');
+  reservationPanelSuccess = signal('');
+  reservationPanelError = signal('');
+
+  departmentFilter = signal<'ALL' | TutorialDepartmentFilter>('ALL');
+  selectedComplexIds = signal<Set<number>>(new Set());
+  filteredDepartments = computed(() => this.departments().filter(department => {
+    const filter = this.departmentFilter();
+    const matchesStatus = filter === 'ALL'
+      || (filter === 'AVAILABLE' && department.disponible && !department.pausado)
+      || (filter === 'KITCHEN' && department.tieneCocina)
+      || (filter === 'PAUSED' && department.pausado);
+    const selectedComplexIds = this.selectedComplexIds();
+    return matchesStatus && (selectedComplexIds.size === 0 || selectedComplexIds.has(department.complexId));
+  }));
+  editingDepartmentId = signal<number | null>(null);
+  showPauseConfirmation = signal(false);
+  pauseTarget = signal<TutorialDepartment | null>(null);
+  upcomingReservations = computed(() => {
+    const departmentId = this.pauseTarget()?.id;
+    if (!departmentId) return [];
+    return this.reservations()
+      .filter(reservation => reservation.departmentId === departmentId
+        && reservation.fechaCheckIn >= this.simulatedDateStr()
+        && (reservation.estado === 'PENDING' || reservation.estado === 'CONFIRMED'))
+      .sort((first, second) => first.fechaCheckIn.localeCompare(second.fechaCheckIn));
+  });
+  deleteDepartmentTarget = signal<TutorialDepartment | null>(null);
+
+  reservationFilters = signal<Set<TutorialReservationFilter>>(new Set());
+  filteredReservations = computed(() => {
+    const filters = this.reservationFilters();
+    if (filters.size === 0) return this.reservations();
+    return this.reservations().filter(reservation =>
+      (filters.has('ARRIVING') && this.isReservationArriving(reservation))
+      || (filters.has('IN_STAY') && this.isReservationInStay(reservation))
+      || (filters.has('CANCELLED') && reservation.estado === 'CANCELLED')
+    );
+  });
+  showDepositModal = signal(false);
+  depositReservation = signal<TutorialReservation | null>(null);
+  depositAmount = signal<number | null>(null);
+  depositError = signal('');
+  showCancelReservationModal = signal(false);
+  cancelReservationTarget = signal<TutorialReservation | null>(null);
+
+  stayFilters = signal<Set<TutorialStayFilter>>(new Set());
+  stayRows = computed<TutorialStayRow[]>(() => {
+    const stays = this.stays();
+    const actualRows: TutorialStayRow[] = stays.map(stay => ({
+      id: stay.id,
+      actualStayId: stay.id,
+      reservationId: stay.reservationId,
+      status: stay.status === 'ACTIVE' ? 'IN_PROGRESS' : 'COMPLETED',
+      tenants: stay.tenants,
+      reservanteFirstName: '',
+      reservanteLastName: '',
+      fechaHoraCheckInReal: stay.fechaHoraCheckInReal,
+      fechaCheckInPlaneada: null,
+      fechaHoraCheckOutReal: stay.fechaHoraCheckOutReal,
+      fechaCheckOutPlaneada: stay.fechaCheckOutPlaneada,
+      departamentoNombre: stay.departamentoNombre,
+      cantidadNoches: stay.cantidadNoches,
+      precioTotal: stay.precioTotal,
+      montoPagado: stay.montoPagado,
+      classificationScore: stay.classificationScore
+    }));
+    const activeReservationIds = new Set(stays.map(stay => stay.reservationId).filter((id): id is number => id !== null));
+    const programmedRows: TutorialStayRow[] = this.reservations()
+      .filter(reservation => ['PENDING', 'CONFIRMED', 'COMPLETED'].includes(reservation.estado)
+        && reservation.fechaCheckIn >= this.simulatedDateStr()
+        && !activeReservationIds.has(reservation.id))
+      .map(reservation => ({
+        id: -reservation.id,
+        actualStayId: null,
+        reservationId: reservation.id,
+        status: 'PROGRAMMED',
+        tenants: [],
+        reservanteFirstName: reservation.firstName,
+        reservanteLastName: reservation.lastName,
+        fechaHoraCheckInReal: null,
+        fechaCheckInPlaneada: reservation.fechaCheckIn,
+        fechaHoraCheckOutReal: null,
+        fechaCheckOutPlaneada: reservation.fechaCheckOut,
+        departamentoNombre: reservation.departamentoNombre,
+        cantidadNoches: reservation.cantidadNoches,
+        precioTotal: reservation.precioTotal,
+        montoPagado: reservation.montoSenia,
+        classificationScore: null
+      }));
+    return [...programmedRows, ...actualRows].sort((first, second) => {
+      const firstDate = first.fechaHoraCheckInReal || first.fechaCheckInPlaneada || '';
+      const secondDate = second.fechaHoraCheckInReal || second.fechaCheckInPlaneada || '';
+      return firstDate.localeCompare(secondDate);
+    });
+  });
+  filteredStays = computed(() => {
+    const filters = this.stayFilters();
+    if (filters.size === 0) return this.stayRows();
+    return this.stayRows().filter(stay => filters.has(stay.status));
+  });
+  showCheckoutClassificationReminder = signal(false);
+  showCheckoutPaymentReminder = signal(false);
+  checkoutPaymentAmount = signal<number | null>(0);
+  checkoutDebtComment = signal('');
+  checkoutPaymentError = signal('');
 
   // Tutorial modal system
   showTutorialModal = signal(false);
@@ -70,16 +224,24 @@ export class TutorialComponent {
   justificationContext = signal<'checkIn' | 'checkout'>('checkIn');
   justificationMessage = signal('');
   justificationComment = signal('');
+  justificationError = signal('');
   justificationProceedWithoutComment = signal(false);
   // Pending data for check-in after justification
-  pendingCheckInTenant = signal({
+  pendingCheckInTenants = signal<TutorialTenantForm[]>([]);
+  tenantForms = signal<TutorialTenantForm[]>([{
     documentNumber: '',
     firstName: '',
     lastName: '',
     email: '',
     phoneNumber: '',
     dateOfBirth: ''
-  });
+  }]);
+  foundTenantForms = signal<Record<number, TutorialTenant | null>>({});
+  showTenantCountModal = signal(false);
+  pendingTenantCount = signal(1);
+  pendingTenantRemovalIndex = signal<number | null>(null);
+  checkInPaymentAmount = signal<number | null>(0);
+  useReservanteAsTenant = signal(false);
 
   // Form data for interactive flow
   complexForm = signal({ nombre: '', ubicacion: '', descripcion: '' });
@@ -87,6 +249,9 @@ export class TutorialComponent {
     nombre: '',
     numeroHabitaciones: 1,
     precioPorNoche: 10000,
+    baseCalculoSenia: 'RESERVATION_TOTAL' as 'RESERVATION_TOTAL' | 'NIGHT_PRICE',
+    porcentajeSeniaRequerida: 20,
+    montoSeniaRequerida: 0,
     tamanoM2: 50,
     incluyeCochera: true,
     incluyeDesayuno: false,
@@ -104,20 +269,13 @@ export class TutorialComponent {
     cantidadVehiculos: 0,
     fechaCheckIn: '',
     fechaCheckOut: '',
+    cantidadNoches: 1,
     departmentId: 0,
     precioTotal: 0,
     montoSenia: 0
   });
   private reservationPriceManuallyModified = false;
   private reservationDepositManuallyModified = false;
-  tenantForm = signal({
-    documentNumber: '',
-    firstName: '',
-    lastName: '',
-    email: '',
-    phoneNumber: '',
-    dateOfBirth: ''
-  });
 
   // Flow step tracking
   flowStep = signal(0); // 0=none, 1=complex created, 2=dept created, 3=reservation created, 4=checkin, 5=checkout
@@ -128,6 +286,7 @@ export class TutorialComponent {
 
   // Checkout form
   checkoutForm = signal({
+    fechaHoraCheckOutReal: this.dateController.simulatedDateTimeStr(),
     comentariosCheckOut: '',
     estadoDepartamento: 'GOOD' as 'GOOD' | 'MINOR_DAMAGE' | 'MAJOR_DAMAGE' | 'CLEANING_REQUIRED',
     classificationScore: 0,
@@ -148,8 +307,9 @@ export class TutorialComponent {
     // Set default dates for reservation form
     this.reservationForm.set({
       ...this.reservationForm(),
-      fechaCheckIn: this.dateController.getDateStrOffset(1),
-      fechaCheckOut: this.dateController.getDateStrOffset(4)
+      fechaCheckIn: this.dateController.getDateStrOffset(0),
+      fechaCheckOut: this.dateController.getDateStrOffset(1),
+      cantidadNoches: 1
     });
   }
 
@@ -176,34 +336,23 @@ export class TutorialComponent {
   // ==========================================
 
   setDateFromString(dateStr: string): void {
-    this.dateController.setDateFromString(dateStr);
-    // Update reservation form dates
-    this.reservationForm.update(f => ({
-      ...f,
-      fechaCheckIn: this.dateController.getDateStrOffset(1),
-      fechaCheckOut: this.dateController.getDateStrOffset(4)
-    }));
-    this.calculateReservationPricing();
+    this.dateController.setDateTimeFromString(dateStr);
+    this.checkoutForm.update(form => ({ ...form, fechaHoraCheckOutReal: this.dateController.simulatedDateTimeStr() }));
+  }
+
+  addHours(hours: number): void {
+    this.dateController.addHours(hours);
+    this.checkoutForm.update(form => ({ ...form, fechaHoraCheckOutReal: this.dateController.simulatedDateTimeStr() }));
   }
 
   addDays(days: number): void {
     this.dateController.addDays(days);
-    this.reservationForm.update(f => ({
-      ...f,
-      fechaCheckIn: this.dateController.getDateStrOffset(1),
-      fechaCheckOut: this.dateController.getDateStrOffset(4)
-    }));
-    this.calculateReservationPricing();
+    this.checkoutForm.update(form => ({ ...form, fechaHoraCheckOutReal: this.dateController.simulatedDateTimeStr() }));
   }
 
   resetDate(): void {
     this.dateController.resetToReal();
-    this.reservationForm.update(f => ({
-      ...f,
-      fechaCheckIn: this.dateController.getDateStrOffset(1),
-      fechaCheckOut: this.dateController.getDateStrOffset(4)
-    }));
-    this.calculateReservationPricing();
+    this.checkoutForm.update(form => ({ ...form, fechaHoraCheckOutReal: this.dateController.simulatedDateTimeStr() }));
   }
 
   // ==========================================
@@ -228,6 +377,55 @@ export class TutorialComponent {
 
   startInteractiveFlow(): void {
     this.tutorialService.resetAll();
+    this.dateController.resetToReal();
+    this.complexForm.set({ nombre: '', ubicacion: '', descripcion: '' });
+    this.departmentForm.set({
+      nombre: '', numeroHabitaciones: 1, precioPorNoche: 10000,
+      baseCalculoSenia: 'RESERVATION_TOTAL', porcentajeSeniaRequerida: 20,
+      montoSeniaRequerida: 0, tamanoM2: 50, incluyeCochera: true,
+      incluyeDesayuno: false, tieneCocina: false, tieneWifi: true,
+      tienePileta: false, complexId: 0
+    });
+    this.reservationForm.set({
+      firstName: '', lastName: '', documentNumber: '', phoneNumber: '',
+      cantidadPersonas: 1, cantidadVehiculos: 0,
+      fechaCheckIn: this.dateController.getDateStrOffset(0),
+      fechaCheckOut: this.dateController.getDateStrOffset(1),
+      cantidadNoches: 1, departmentId: 0, precioTotal: 0, montoSenia: 0
+    });
+    this.tenantForms.set([this.emptyTenantForm()]);
+    this.foundTenantForms.set({});
+    this.useReservanteAsTenant.set(false);
+    this.checkoutForm.set({
+      fechaHoraCheckOutReal: this.dateController.simulatedDateTimeStr(),
+      comentariosCheckOut: '', estadoDepartamento: 'GOOD',
+      classificationScore: 0, classificationReviewComment: ''
+    });
+    this.selectedComplexId.set(0);
+    this.selectedDepartmentId.set(0);
+    this.selectedReservationId.set(0);
+    this.selectedStayId.set(0);
+    this.reservationFilters.set(new Set());
+    this.stayFilters.set(new Set());
+    this.tenantDocumentSearch.set('');
+    this.tenantNameSearch.set('');
+    this.tenantDocumentFilter.set('');
+    this.tenantNameFilter.set('');
+    this.selectedTenantId.set(null);
+    this.complexPanelSuccess.set('');
+    this.departmentPanelSuccess.set('');
+    this.departmentPanelError.set('');
+    this.reservationPanelSuccess.set('');
+    this.reservationPanelError.set('');
+    this.editingDepartmentId.set(null);
+    this.showPauseConfirmation.set(false);
+    this.deleteDepartmentTarget.set(null);
+    this.showDepositModal.set(false);
+    this.showCancelReservationModal.set(false);
+    this.showCheckoutPaymentReminder.set(false);
+    this.showCheckoutClassificationReminder.set(false);
+    this.showTenantCountModal.set(false);
+    this.checkInPaymentAmount.set(0);
     this.reservationPriceManuallyModified = false;
     this.reservationDepositManuallyModified = false;
     this.calculateReservationPricing();
@@ -255,6 +453,11 @@ export class TutorialComponent {
     this.complexForm.set(filled);
   }
 
+  autoFillComplexPanel(): void {
+    this.autoFillComplexForm();
+    this.complexPanelSuccess.set('');
+  }
+
   createComplex(): void {
     const form = this.complexForm();
     if (!form.nombre || !form.ubicacion) {
@@ -274,6 +477,186 @@ export class TutorialComponent {
     );
   }
 
+  createComplexFromPanel(): void {
+    const form = this.complexForm();
+    if (!form.nombre.trim() || !form.ubicacion.trim()) {
+      this.complexPanelSuccess.set('Completá el nombre y la ubicación del complejo.');
+      return;
+    }
+    this.tutorialService.createComplex(form.nombre.trim(), form.ubicacion.trim(), form.descripcion.trim());
+    this.complexForm.set({ nombre: '', ubicacion: '', descripcion: '' });
+    this.complexPanelSuccess.set('Complejo creado correctamente.');
+  }
+
+  selectDepartmentFilter(filter: 'ALL' | TutorialDepartmentFilter): void {
+    this.departmentFilter.set(filter);
+    if (filter === 'ALL') this.selectedComplexIds.set(new Set());
+  }
+
+  toggleComplexFilter(complexId: number): void {
+    const selected = new Set(this.selectedComplexIds());
+    if (selected.has(complexId)) selected.delete(complexId);
+    else selected.add(complexId);
+    this.selectedComplexIds.set(selected);
+  }
+
+  autoFillDepartmentPanel(): void {
+    const complexId = this.departmentForm().complexId || this.complexes()[0]?.id || 0;
+    const filled = this.tutorialService.autoFillDepartment(complexId);
+    this.departmentForm.set({
+      ...filled,
+      montoSeniaRequerida: Math.round(filled.precioPorNoche * filled.porcentajeSeniaRequerida / 100),
+      complexId
+    });
+    this.departmentPanelError.set('');
+  }
+
+  editDepartment(department: TutorialDepartment): void {
+    this.editingDepartmentId.set(department.id);
+    this.departmentPanelError.set('');
+    this.departmentPanelSuccess.set('');
+    this.departmentForm.set({
+      nombre: department.nombre,
+      numeroHabitaciones: department.numeroHabitaciones,
+      precioPorNoche: department.precioPorNoche,
+      baseCalculoSenia: department.baseCalculoSenia,
+      porcentajeSeniaRequerida: department.porcentajeSeniaRequerida,
+      montoSeniaRequerida: department.baseCalculoSenia === 'NIGHT_PRICE'
+        ? department.precioPorNoche * department.porcentajeSeniaRequerida / 100
+        : 0,
+      tamanoM2: department.tamanoM2,
+      incluyeCochera: department.incluyeCochera,
+      incluyeDesayuno: department.incluyeDesayuno,
+      tieneCocina: department.tieneCocina,
+      tieneWifi: department.tieneWifi,
+      tienePileta: department.tienePileta,
+      complexId: department.complexId
+    });
+  }
+
+  cancelDepartmentEdit(): void {
+    this.editingDepartmentId.set(null);
+    this.departmentPanelError.set('');
+    this.departmentPanelSuccess.set('');
+    this.departmentForm.set({
+      nombre: '',
+      numeroHabitaciones: 1,
+      precioPorNoche: 10000,
+      baseCalculoSenia: 'RESERVATION_TOTAL',
+      porcentajeSeniaRequerida: 20,
+      montoSeniaRequerida: 0,
+      tamanoM2: 50,
+      incluyeCochera: true,
+      incluyeDesayuno: false,
+      tieneCocina: false,
+      tieneWifi: true,
+      tienePileta: false,
+      complexId: 0
+    });
+  }
+
+  createDepartmentFromPanel(): void {
+    const form = this.departmentForm();
+    if (!form.nombre.trim() || form.complexId === 0 || form.precioPorNoche <= 0
+      || form.numeroHabitaciones < 1 || form.tamanoM2 <= 0) {
+      this.departmentPanelError.set('Completá los datos requeridos y seleccioná un complejo.');
+      return;
+    }
+    if (form.baseCalculoSenia === 'NIGHT_PRICE'
+      && (form.montoSeniaRequerida < 0 || form.montoSeniaRequerida > form.precioPorNoche)) {
+      this.departmentPanelError.set('El importe de seña no puede superar el precio de una noche.');
+      return;
+    }
+
+    const request = {
+      nombre: form.nombre.trim(),
+      numeroHabitaciones: form.numeroHabitaciones,
+      precioPorNoche: form.precioPorNoche,
+      porcentajeSeniaRequerida: form.baseCalculoSenia === 'NIGHT_PRICE'
+        ? form.montoSeniaRequerida / form.precioPorNoche * 100
+        : form.porcentajeSeniaRequerida,
+      baseCalculoSenia: form.baseCalculoSenia,
+      tamanoM2: form.tamanoM2,
+      incluyeCochera: form.incluyeCochera,
+      incluyeDesayuno: form.incluyeDesayuno,
+      tieneCocina: form.tieneCocina,
+      tieneWifi: form.tieneWifi,
+      tienePileta: form.tienePileta,
+      complexId: form.complexId
+    };
+
+    const editingId = this.editingDepartmentId();
+    if (editingId !== null) {
+      if (!this.tutorialService.updateDepartment(editingId, request)) {
+        this.departmentPanelError.set('No se pudo actualizar el departamento.');
+        return;
+      }
+      this.cancelDepartmentEdit();
+      this.departmentPanelSuccess.set('Departamento actualizado correctamente.');
+      return;
+    }
+    this.tutorialService.createDepartment(request);
+    this.departmentPanelSuccess.set('Departamento creado correctamente.');
+    this.departmentPanelError.set('');
+  }
+
+  openPauseConfirmation(department: TutorialDepartment): void {
+    if (department.pausado) return;
+    if (this.tutorialService.hasActiveStay(department.id)) {
+      this.departmentPanelError.set('No se puede pausar: hay una estadía ocupando el departamento.');
+      return;
+    }
+    this.pauseTarget.set(department);
+    this.showPauseConfirmation.set(true);
+  }
+
+  closePauseConfirmation(): void {
+    this.showPauseConfirmation.set(false);
+    this.pauseTarget.set(null);
+  }
+
+  confirmPause(): void {
+    const department = this.pauseTarget();
+    if (!department) return;
+    if (!this.tutorialService.setDepartmentPaused(department.id, true)) {
+      this.departmentPanelError.set('No se pudo pausar el departamento.');
+      this.closePauseConfirmation();
+      return;
+    }
+    this.departmentPanelSuccess.set(`Departamento "${department.nombre}" pausado.`);
+    this.closePauseConfirmation();
+  }
+
+  resumeDepartment(department: TutorialDepartment): void {
+    if (this.tutorialService.setDepartmentPaused(department.id, false)) {
+      this.departmentPanelSuccess.set(`Departamento "${department.nombre}" reactivado.`);
+      this.departmentPanelError.set('');
+    }
+  }
+
+
+  requestDeleteDepartment(department: TutorialDepartment): void {
+    this.deleteDepartmentTarget.set(department);
+  }
+
+  closeDeleteDepartmentConfirmation(): void {
+    this.deleteDepartmentTarget.set(null);
+  }
+
+  confirmDeleteDepartment(): void {
+    const department = this.deleteDepartmentTarget();
+    if (!department) return;
+    if (!this.tutorialService.deleteDepartment(department.id)) {
+      this.departmentPanelError.set('No se puede eliminar: el departamento tiene reservas o estadías asociadas.');
+      this.closeDeleteDepartmentConfirmation();
+      return;
+    }
+    if (this.editingDepartmentId() === department.id) this.cancelDepartmentEdit();
+    this.departmentPanelSuccess.set(`Departamento "${department.nombre}" eliminado.`);
+    this.departmentPanelError.set('');
+    this.closeDeleteDepartmentConfirmation();
+  }
+
   // ==========================================
   // FLOW: CREATE DEPARTMENT
   // ==========================================
@@ -282,17 +665,27 @@ export class TutorialComponent {
     const filled = this.tutorialService.autoFillDepartment(this.selectedComplexId());
     this.departmentForm.set({
       ...filled,
+      montoSeniaRequerida: Math.round(filled.precioPorNoche * filled.porcentajeSeniaRequerida / 100),
       complexId: this.selectedComplexId()
     });
   }
 
   createDepartment(): void {
     const form = this.departmentForm();
-    if (!form.nombre || form.complexId === 0) {
-      this.showInfoModal('⚠️ Campos requeridos', 'Completá el nombre del departamento y seleccioná un complejo.');
+    if (!form.nombre || form.complexId === 0 || form.precioPorNoche <= 0 || form.numeroHabitaciones < 1 || form.tamanoM2 <= 0) {
+      this.showInfoModal('⚠️ Campos requeridos', 'Completá el nombre, las habitaciones, el precio, el tamaño y seleccioná un complejo.');
       return;
     }
-    const dept = this.tutorialService.createDepartment(form);
+    if (form.baseCalculoSenia === 'NIGHT_PRICE' && (form.montoSeniaRequerida < 0 || form.montoSeniaRequerida > form.precioPorNoche)) {
+      this.showInfoModal('⚠️ Seña mínima inválida', 'El importe mínimo de seña debe ser igual o menor al precio de una noche.');
+      return;
+    }
+    const dept = this.tutorialService.createDepartment({
+      ...form,
+      porcentajeSeniaRequerida: form.baseCalculoSenia === 'NIGHT_PRICE'
+        ? form.montoSeniaRequerida / form.precioPorNoche * 100
+        : form.porcentajeSeniaRequerida
+    });
     this.selectedDepartmentId.set(dept.id);
     this.flowStep.set(2);
 
@@ -314,8 +707,8 @@ export class TutorialComponent {
 
   autoFillReservationForm(): void {
     const filled = this.tutorialService.autoFillReservation();
-    const checkIn = this.dateController.getDateStrOffset(1);
-    const checkOut = this.dateController.getDateStrOffset(4);
+    const checkIn = this.dateController.getDateStrOffset(0);
+    const checkOut = this.dateController.getDateStrOffset(1);
     this.reservationPriceManuallyModified = false;
     this.reservationDepositManuallyModified = false;
 
@@ -323,6 +716,7 @@ export class TutorialComponent {
       ...filled,
       fechaCheckIn: checkIn,
       fechaCheckOut: checkOut,
+      cantidadNoches: 1,
       departmentId: this.selectedDepartmentId(),
       precioTotal: 0,
       montoSenia: 0
@@ -332,8 +726,16 @@ export class TutorialComponent {
 
   createReservation(): void {
     const form = this.reservationForm();
-    if (!form.firstName || !form.fechaCheckIn || !form.fechaCheckOut || form.departmentId === 0) {
-      this.showInfoModal('⚠️ Campos requeridos', 'Completá los datos del reservante, las fechas y seleccioná un departamento.');
+    if (!form.firstName || !form.lastName || !form.documentNumber || !form.phoneNumber || !form.fechaCheckIn || !form.fechaCheckOut || form.departmentId === 0 || form.cantidadPersonas < 1 || form.cantidadVehiculos < 0) {
+      this.showInfoModal('⚠️ Campos requeridos', 'Completá los datos obligatorios del reservante, fechas, personas y departamento.');
+      return;
+    }
+    if (this.departments().find(department => department.id === form.departmentId)?.pausado) {
+      this.showInfoModal('Departamento pausado', 'No se pueden crear nuevas reservas mientras el departamento esté pausado. Las reservas existentes siguen vigentes.');
+      return;
+    }
+    if (!calculateNightCount(form.fechaCheckIn, form.fechaCheckOut)) {
+      this.showInfoModal('⚠️ Fechas inválidas', 'El check-out debe ser posterior al check-in; las reservas anticipadas requieren al menos una noche.');
       return;
     }
     const reservation = this.tutorialService.createReservation(form);
@@ -347,7 +749,7 @@ export class TutorialComponent {
       `Check-out: ${form.fechaCheckOut}\n` +
       `Precio total: $${form.precioTotal.toLocaleString('es-AR')}\n` +
       `Señal: $${form.montoSenia.toLocaleString('es-AR')}\n\n` +
-      'Una RESERVA es la solicitud de alquiler. Tiene estado PENDING hasta que se hace una seña (confirmada) o un check-in.\n\n' +
+      'Una RESERVA es la solicitud de alquiler. Su estado depende de la seña mínima configurada para el departamento.\n\n' +
       'Ahora simularemos el CHECK-IN cuando el reservante llega.\n\n' +
       '👉 Hacé clic en "Siguiente: Check-In"'
     );
@@ -356,33 +758,423 @@ export class TutorialComponent {
     this.prepareCheckIn();
   }
 
+  createReservationFromPanel(): void {
+    const form = this.reservationForm();
+    if (!form.firstName.trim() || !form.lastName.trim() || !form.documentNumber.trim() || !form.phoneNumber.trim()
+      || !form.fechaCheckIn || !form.fechaCheckOut || form.departmentId === 0
+      || form.cantidadPersonas < 1 || form.cantidadVehiculos < 0
+      || !calculateNightCount(form.fechaCheckIn, form.fechaCheckOut)) {
+      this.reservationPanelError.set('Revisá los datos obligatorios y las fechas de la reserva.');
+      return;
+    }
+    if (this.departments().find(department => department.id === form.departmentId)?.pausado) {
+      this.reservationPanelError.set('No se pueden crear nuevas reservas mientras el departamento esté pausado.');
+      return;
+    }
+    this.tutorialService.createReservation(form);
+    this.reservationPanelSuccess.set('Reserva creada correctamente.');
+    this.reservationPanelError.set('');
+  }
+
+  autoFillReservationPanel(): void {
+    const department = this.departments().find(item => !item.pausado);
+    if (!department) {
+      this.reservationPanelError.set('No hay departamentos activos para reservar; creá uno o reactivá uno pausado.');
+      return;
+    }
+    const filled = this.tutorialService.autoFillReservation();
+    this.reservationPriceManuallyModified = false;
+    this.reservationDepositManuallyModified = false;
+    this.reservationForm.set({
+      ...filled,
+      fechaCheckIn: this.dateController.getDateStrOffset(0),
+      fechaCheckOut: this.dateController.getDateStrOffset(1),
+      cantidadNoches: 1,
+      departmentId: department.id,
+      precioTotal: 0,
+      montoSenia: 0
+    });
+    this.calculateReservationPricing();
+    this.reservationPanelError.set('');
+  }
+
+  isReservationArriving(reservation: TutorialReservation): boolean {
+    return (reservation.estado === 'PENDING' || reservation.estado === 'CONFIRMED')
+      && reservation.fechaCheckIn >= this.simulatedDateStr();
+  }
+
+  isReservationInStay(reservation: TutorialReservation): boolean {
+    return this.stays().some(stay => stay.reservationId === reservation.id && stay.status === 'ACTIVE');
+  }
+
+  isDepartmentOccupiedForPause(department: TutorialDepartment): boolean {
+    return this.tutorialService.hasActiveStay(department.id);
+  }
+
+  isPausedFutureReservation(reservation: TutorialReservation): boolean {
+    const department = this.departments().find(item => item.id === reservation.departmentId);
+    return !!department?.pausado
+      && reservation.fechaCheckIn >= this.simulatedDateStr()
+      && reservation.estado !== 'CANCELLED'
+      && !this.isReservationInStay(reservation);
+  }
+
+  toggleReservationFilter(filter: TutorialReservationFilter): void {
+    const selected = new Set(this.reservationFilters());
+    if (selected.has(filter)) selected.delete(filter);
+    else selected.add(filter);
+    this.reservationFilters.set(selected);
+  }
+
+  showAllReservations(): void {
+    this.reservationFilters.set(new Set());
+  }
+
+  getReservationMinimumForRecord(reservation: TutorialReservation): number {
+    const department = this.departments().find(item => item.id === reservation.departmentId);
+    if (!department) return 0;
+    const base = department.baseCalculoSenia === 'NIGHT_PRICE'
+      ? department.precioPorNoche
+      : reservation.precioTotal;
+    return Math.round(base * department.porcentajeSeniaRequerida / 100);
+  }
+
+  getReservationDepositRemaining(reservation: TutorialReservation): number {
+    return Math.max(this.getReservationMinimumForRecord(reservation) - reservation.montoSenia, 0);
+  }
+
+  openDepositModal(reservation: TutorialReservation): void {
+    if (reservation.estado !== 'PENDING') return;
+    this.depositReservation.set(reservation);
+    this.depositAmount.set(null);
+    this.depositError.set('');
+    this.showDepositModal.set(true);
+  }
+
+  closeDepositModal(): void {
+    this.showDepositModal.set(false);
+    this.depositReservation.set(null);
+    this.depositAmount.set(null);
+    this.depositError.set('');
+  }
+
+  confirmReservationDeposit(): void {
+    const reservation = this.depositReservation();
+    const amount = Number(this.depositAmount());
+    if (!reservation || !Number.isFinite(amount) || amount <= 0) {
+      this.depositError.set('Ingresá un importe mayor que cero.');
+      return;
+    }
+    if (!this.tutorialService.registerReservationDeposit(reservation.id, amount)) {
+      this.depositError.set('No se pudo registrar el pago. Revisá el estado y el saldo pendiente.');
+      return;
+    }
+    this.reservationPanelSuccess.set('Pago de seña registrado correctamente.');
+    this.reservationPanelError.set('');
+    this.closeDepositModal();
+  }
+
+  openCancelReservationConfirmation(reservation: TutorialReservation): void {
+    if (reservation.estado !== 'PENDING' && reservation.estado !== 'CONFIRMED') return;
+    this.cancelReservationTarget.set(reservation);
+    this.showCancelReservationModal.set(true);
+  }
+
+  closeCancelReservationConfirmation(): void {
+    this.showCancelReservationModal.set(false);
+    this.cancelReservationTarget.set(null);
+  }
+
+  confirmCancelReservation(): void {
+    const reservation = this.cancelReservationTarget();
+    if (!reservation || !this.tutorialService.cancelReservation(reservation.id)) return;
+    this.reservationPanelSuccess.set('Reserva cancelada. El monto abonado queda en el historial.');
+    this.reservationPanelError.set('');
+    this.closeCancelReservationConfirmation();
+  }
+
+  toggleStayFilter(filter: TutorialStayFilter): void {
+    const selected = new Set(this.stayFilters());
+    if (selected.has(filter)) selected.delete(filter);
+    else selected.add(filter);
+    this.stayFilters.set(selected);
+  }
+
+  showAllStays(): void {
+    this.stayFilters.set(new Set());
+  }
+
+  clearTenantSearch(): void {
+    this.tenantDocumentSearch.set('');
+    this.tenantNameSearch.set('');
+    this.tenantDocumentFilter.set('');
+    this.tenantNameFilter.set('');
+    this.selectedTenantId.set(null);
+  }
+
+  searchTenants(): void {
+    this.tenantDocumentFilter.set(this.tenantDocumentSearch());
+    this.tenantNameFilter.set(this.tenantNameSearch());
+  }
+
+  showTenantClassifications(tenant: TutorialTenant): void {
+    this.selectedTenantId.set(tenant.id);
+  }
+
+  getSelectedTenantName(): string {
+    const tenant = this.tenants().find(item => item.id === this.selectedTenantId());
+    return tenant ? `${tenant.firstName} ${tenant.lastName}` : '';
+  }
+
+  closeTenantClassifications(): void {
+    this.selectedTenantId.set(null);
+  }
+
+  openStayCheckOut(stayOrRow: TutorialStay | TutorialStayRow): void {
+    const actualStay = 'actualStayId' in stayOrRow
+      ? this.stays().find(item => item.id === stayOrRow.actualStayId)
+      : stayOrRow;
+    if (!actualStay || actualStay.status !== 'ACTIVE') return;
+    this.selectedStayId.set(actualStay.id);
+    this.checkoutPaymentAmount.set(0);
+    this.checkoutDebtComment.set('');
+    this.checkoutPaymentError.set('');
+    this.checkoutForm.update(form => ({
+      ...form,
+      fechaHoraCheckOutReal: this.dateController.simulatedDateTimeStr(),
+      comentariosCheckOut: '',
+      estadoDepartamento: 'GOOD',
+      classificationScore: 0,
+      classificationReviewComment: ''
+    }));
+  }
+
+  cancelStayCheckOut(): void {
+    this.selectedStayId.set(0);
+    this.showCheckoutClassificationReminder.set(false);
+    this.showCheckoutPaymentReminder.set(false);
+  }
+
+  getSelectedCheckoutStay(): TutorialStay | null {
+    return this.stays().find(stay => stay.id === this.selectedStayId()) || null;
+  }
+
+  getCheckoutOutstandingAmount(): number {
+    const stay = this.getSelectedCheckoutStay();
+    return stay ? Math.max(stay.precioTotal - stay.montoPagado, 0) : 0;
+  }
+
+  getCheckoutRemainingAfterPayment(): number {
+    return Math.max(this.getCheckoutOutstandingAmount() - Number(this.checkoutPaymentAmount() || 0), 0);
+  }
+
+  closeCheckoutPaymentReminder(): void {
+    this.showCheckoutPaymentReminder.set(false);
+    this.checkoutPaymentError.set('');
+  }
+
+  confirmCheckoutPaymentReminder(): void {
+    const stay = this.getSelectedCheckoutStay();
+    const amount = Number(this.checkoutPaymentAmount() || 0);
+    const outstanding = this.getCheckoutOutstandingAmount();
+    if (!stay || !Number.isFinite(amount) || amount < 0 || amount > outstanding) {
+      this.checkoutPaymentError.set('El pago debe estar entre cero y el saldo pendiente.');
+      return;
+    }
+    if (this.getCheckoutRemainingAfterPayment() > 0.01 && !this.checkoutDebtComment().trim()) {
+      this.checkoutPaymentError.set('Explicá por qué queda un saldo impago antes de cerrar la estadía.');
+      return;
+    }
+    const remaining = this.getCheckoutRemainingAfterPayment();
+    if (amount > 0 && !this.tutorialService.registerStayPayment(stay.id, amount)) {
+      this.checkoutPaymentError.set('No se pudo registrar el pago. Revisá el saldo pendiente.');
+      return;
+    }
+    if (remaining > 0.01 && this.checkoutDebtComment().trim()) {
+      const debtNote = `Motivo del saldo impago: ${this.checkoutDebtComment().trim()}`;
+      this.checkoutForm.update(form => ({
+        ...form,
+        comentariosCheckOut: form.comentariosCheckOut.trim()
+          ? `${form.comentariosCheckOut.trim()}\n${debtNote}`
+          : debtNote
+      }));
+      this.checkoutDebtComment.set('');
+    }
+    this.closeCheckoutPaymentReminder();
+    this.requestCheckOutClassification();
+  }
+
+
+  requestTenantCountChange(change: -1 | 1): void {
+    const currentCount = this.tenantForms().length;
+    const nextCount = currentCount + change;
+    if (nextCount < 1) return;
+    this.pendingTenantRemovalIndex.set(change < 0 ? currentCount - 1 : null);
+    this.pendingTenantCount.set(nextCount);
+    this.showTenantCountModal.set(true);
+  }
+
+  requestTenantRemoval(index: number): void {
+    if (this.tenantForms().length <= 1) return;
+    this.pendingTenantRemovalIndex.set(index);
+    this.pendingTenantCount.set(this.tenantForms().length - 1);
+    this.showTenantCountModal.set(true);
+  }
+
+  confirmTenantCountChange(): void {
+    const targetCount = this.pendingTenantCount();
+    const current = this.tenantForms();
+    if (targetCount > current.length) {
+      const additions = Array.from({ length: targetCount - current.length }, () => this.emptyTenantForm());
+      this.tenantForms.set([...current, ...additions]);
+    } else {
+      const removalIndex = this.pendingTenantRemovalIndex();
+      this.tenantForms.set(removalIndex === null
+        ? current.slice(0, targetCount)
+        : current.filter((_, index) => index !== removalIndex));
+    }
+    this.foundTenantForms.update(found => Object.fromEntries(
+      Object.entries(found).filter(([index]) => Number(index) < targetCount)
+    ));
+    this.pendingTenantRemovalIndex.set(null);
+    this.showTenantCountModal.set(false);
+  }
+
+  cancelTenantCountChange(): void {
+    this.pendingTenantRemovalIndex.set(null);
+    this.showTenantCountModal.set(false);
+  }
+
+  getReservedPersonCount(): number {
+    return this.reservations().find(reservation => reservation.id === this.selectedReservationId())?.cantidadPersonas || 0;
+  }
+
+  getSelectedReservation(): TutorialReservation | null {
+    return this.reservations().find(reservation => reservation.id === this.selectedReservationId()) || null;
+  }
+
+  onUseReservanteAsTenant(): void {
+    const reservation = this.getSelectedReservation();
+    if (!reservation) return;
+    const useReservante = !this.useReservanteAsTenant();
+    this.useReservanteAsTenant.set(useReservante);
+    const forms = [...this.tenantForms()];
+    if (useReservante) {
+      forms[0] = {
+        documentNumber: reservation.documentNumber || '',
+        firstName: reservation.firstName || '',
+        lastName: reservation.lastName || '',
+        email: '',
+        phoneNumber: reservation.phoneNumber || '',
+        dateOfBirth: ''
+      };
+    } else {
+      forms[0] = this.emptyTenantForm();
+    }
+    this.tenantForms.set(forms);
+    const foundTenant = this.tenants().find(tenant => tenant.documentNumber === reservation.documentNumber) || null;
+    this.foundTenantForms.update(found => ({ ...found, 0: foundTenant }));
+  }
+
+  getTenantHostedComplexes(tenantId: number): Array<{ nombre: string; ubicacion: string }> {
+    const visitedComplexIds = new Set(this.stays()
+      .filter(stay => stay.tenants.some(tenant => tenant.id === tenantId))
+      .map(stay => this.departments().find(department => department.id === stay.departmentId)?.complexId)
+      .filter((id): id is number => id !== undefined));
+    return this.complexes().filter(complex => visitedComplexIds.has(complex.id))
+      .map(complex => ({ nombre: complex.nombre, ubicacion: complex.ubicacion }));
+  }
+
+  getCheckInPaymentRemaining(): number {
+    const reservation = this.reservations().find(item => item.id === this.selectedReservationId());
+    return reservation ? Math.max(reservation.precioTotal - reservation.montoSenia, 0) : 0;
+  }
+
   // ==========================================
   // FLOW: CHECK-IN
   // ==========================================
 
-  autoFillTenantForm(): void {
+  autoFillTenantForm(index = 0): void {
     const filled = this.tutorialService.autoFillTenant();
-    this.tenantForm.set(filled);
+    const forms = [...this.tenantForms()];
+    forms[index] = filled;
+    this.tenantForms.set(forms);
+    this.foundTenantForms.update(found => ({ ...found, [index]: null }));
+  }
+
+  setTenantFormField(index: number, field: keyof TutorialTenantForm, value: string): void {
+    this.tenantForms.update(forms => forms.map((form, formIndex) => formIndex === index
+      ? { ...form, [field]: value }
+      : form));
+    if (field === 'documentNumber') {
+      const tenant = this.tenants().find(item => item.documentNumber === value.trim()) || null;
+      this.foundTenantForms.update(found => ({ ...found, [index]: tenant }));
+    }
+  }
+
+  useFoundTenant(index: number): void {
+    const tenant = this.foundTenantForms()[index];
+    if (!tenant) return;
+    const forms = [...this.tenantForms()];
+    forms[index] = {
+      documentNumber: tenant.documentNumber,
+      firstName: tenant.firstName,
+      lastName: tenant.lastName,
+      email: tenant.email,
+      phoneNumber: tenant.phoneNumber,
+      dateOfBirth: tenant.dateOfBirth
+    };
+    this.tenantForms.set(forms);
+  }
+
+  dismissFoundTenant(index: number): void {
+    this.foundTenantForms.update(found => ({ ...found, [index]: null }));
+  }
+
+  hasTenantDataMismatch(index: number): boolean {
+    const tenant = this.foundTenantForms()[index];
+    const form = this.tenantForms()[index];
+    if (!tenant || !form) return false;
+    return (form.firstName !== '' && form.firstName !== tenant.firstName)
+      || (form.lastName !== '' && form.lastName !== tenant.lastName)
+      || (form.email !== '' && form.email !== tenant.email)
+      || (form.phoneNumber !== '' && form.phoneNumber !== tenant.phoneNumber)
+      || (form.dateOfBirth !== '' && form.dateOfBirth !== tenant.dateOfBirth);
   }
 
   // Prepare for check-in step - guide user to set the date manually
   prepareCheckIn(): void {
     const res = this.tutorialService.reservations().find(r => r.id === this.selectedReservationId());
     if (res) {
+      this.checkInPaymentAmount.set(0);
+      this.useReservanteAsTenant.set(false);
+      const forms = [...this.tenantForms()];
+      const targetCount = Math.max(1, res.cantidadPersonas);
+      if (targetCount > forms.length) {
+        forms.push(...Array.from({ length: targetCount - forms.length }, () => this.emptyTenantForm()));
+      } else if (targetCount < forms.length) {
+        forms.length = targetCount;
+      }
+      this.tenantForms.set(forms);
       this.dateControllerHint.set(
         `📅 La reserva tiene fecha de check-in: ${res.fechaCheckIn}. \n\n` +
-        `⚠️ El check-in SOLO se puede hacer el día exacto de la reserva.\n\n` +
+        `Si la llegada ocurre en otra fecha, se puede registrar con una justificación obligatoria.\n\n` +
         `👇 Mové la fecha simulada a ${res.fechaCheckIn} usando el calendario, los botones +/- o escribiendo la fecha.\n\n` +
-        `Si intentás hacer check-in con otra fecha, el sistema te lo impedirá.`
+        `El aviso permite dejar constancia del motivo antes de confirmar.`
       );
       this.highlightDateController.set(true);
     }
   }
 
   doCheckIn(): void {
-    const tenantForm = this.tenantForm();
-    if (!tenantForm.firstName || !tenantForm.documentNumber) {
-      this.showInfoModal('⚠️ Campos requeridos', 'Completá al menos el nombre y DNI del inquilino.');
+    const tenantForms = this.tenantForms();
+    if (tenantForms.some(tenant => !tenant.firstName.trim() || !tenant.documentNumber.trim())) {
+      this.showInfoModal('⚠️ Campos requeridos', 'Completá al menos el nombre y DNI de cada inquilino.');
+      return;
+    }
+    const paymentAmount = Number(this.checkInPaymentAmount() || 0);
+    if (!Number.isFinite(paymentAmount) || paymentAmount < 0 || paymentAmount > this.getCheckInPaymentRemaining()) {
+      this.showInfoModal('⚠️ Pago inválido', 'El importe ingresado no puede ser negativo ni superar el saldo pendiente de la reserva.');
       return;
     }
 
@@ -399,28 +1191,32 @@ export class TutorialComponent {
         `El reservante llegó <strong>${direction}</strong> del día planeado (fecha simulada: <strong>${simDate}</strong>).`
       );
       this.justificationComment.set('');
+      this.justificationError.set('');
       this.justificationProceedWithoutComment.set(false);
-      this.pendingCheckInTenant.set({...tenantForm});
+      this.pendingCheckInTenants.set(tenantForms.map(tenant => ({ ...tenant })));
       this.showJustificationModal.set(true);
       return;
     }
 
     // Date matches — proceed normally
-    this.executeCheckIn(tenantForm);
+    this.executeCheckIn(tenantForms);
   }
 
-  executeCheckIn(tenantForm: any): void {
+  executeCheckIn(tenantForms: TutorialTenantForm[]): void {
     const res = this.tutorialService.reservations().find(r => r.id === this.selectedReservationId());
     // Create or find tenant
-    const tenant = this.tutorialService.createOrUpdateTenant(tenantForm);
+    const tenants = tenantForms.map(tenant => this.tutorialService.createOrUpdateTenant(tenant));
 
     const stay = this.tutorialService.checkIn({
       reservationId: this.selectedReservationId(),
       departmentId: this.selectedDepartmentId(),
       fechaHoraCheckInReal: this.dateController.simulatedDateTimeStr(),
       fechaCheckOutPlaneada: res?.fechaCheckOut || this.dateController.getDateStrOffset(3),
-      comentariosCheckIn: 'Check-in desde tutorial',
-      tenants: [tenant]
+      comentariosCheckIn: this.justificationComment().trim()
+        ? `Check-in desde tutorial. [FECHA JUSTIFICADA] Motivo: ${this.justificationComment().trim()}`
+        : 'Check-in desde tutorial',
+      tenants,
+      montoPagadoEnCheckIn: Number(this.checkInPaymentAmount() || 0)
     });
 
     this.selectedStayId.set(stay.id);
@@ -429,7 +1225,7 @@ export class TutorialComponent {
 
     this.showInfoModal(
       '🛏️ ¡Check-In realizado!',
-      `El reservante ${tenant.firstName} ${tenant.lastName} se registró en el sistema.\n\n` +
+      `Inquilinos registrados: ${tenants.map(tenant => `${tenant.firstName} ${tenant.lastName}`).join(', ')}.\n\n` +
       `Estadía ID: ${stay.id}\n` +
       `Departamento: ${stay.departamentoNombre}\n` +
       `Noches: ${stay.cantidadNoches}\n` +
@@ -448,19 +1244,27 @@ export class TutorialComponent {
 
   // Justification modal handlers
   confirmJustification(): void {
+    if (!this.justificationComment().trim()) {
+      this.justificationError.set('La justificación es obligatoria para continuar.');
+      return;
+    }
     if (this.justificationContext() === 'checkIn') {
-      const tenantForm = this.pendingCheckInTenant();
-      this.executeCheckIn(tenantForm);
+      this.executeCheckIn(this.pendingCheckInTenants());
     } else if (this.justificationContext() === 'checkout') {
-      this.executeCheckOut();
+      this.requestCheckOutFinalization();
     }
     this.closeJustificationModal();
+  }
+
+  private emptyTenantForm(): TutorialTenantForm {
+    return { documentNumber: '', firstName: '', lastName: '', email: '', phoneNumber: '', dateOfBirth: '' };
   }
 
   closeJustificationModal(): void {
     this.showJustificationModal.set(false);
     this.justificationMessage.set('');
     this.justificationComment.set('');
+    this.justificationError.set('');
     this.justificationProceedWithoutComment.set(false);
   }
 
@@ -470,7 +1274,7 @@ export class TutorialComponent {
 
   autoFillCheckoutForm(): void {
     const filled = this.tutorialService.autoFillCheckout();
-    this.checkoutForm.set(filled);
+    this.checkoutForm.update(current => ({ ...current, ...filled }));
   }
 
   // Prepare for check-out step - guide user to set the date manually
@@ -480,9 +1284,9 @@ export class TutorialComponent {
       const checkOutDate = stay.fechaCheckOutPlaneada;
       this.dateControllerHint.set(
         `📅 La estadía tiene fecha de check-out planeada: ${checkOutDate}. \n\n` +
-        `⚠️ El check-out SOLO se puede hacer en el día de salida o después.\n\n` +
+        `Si la fecha real difiere de la planeada, se solicita una justificación.\n\n` +
         `👇 Mové la fecha simulada a ${checkOutDate} o posterior usando el calendario, los botones +/- o escribiendo la fecha.\n\n` +
-        `Si intentás hacer check-out antes de esa fecha, el sistema te lo impedirá.`
+        `El registro de salida permite aclarar el motivo de esa diferencia.`
       );
       this.highlightDateController.set(true);
     }
@@ -492,6 +1296,7 @@ export class TutorialComponent {
     const checkout = this.checkoutForm();
     const stayId = this.selectedStayId();
     const stay = this.tutorialService.stays().find(s => s.id === stayId);
+    if (!stay || stay.status !== 'ACTIVE') return;
 
     if (stay && stay.fechaCheckOutPlaneada) {
       const simDate = this.dateController.simulatedDateStr();
@@ -511,7 +1316,36 @@ export class TutorialComponent {
     }
 
     // Date matches — proceed normally
+    this.requestCheckOutFinalization();
+  }
+
+  requestCheckOutFinalization(): void {
+    if (this.getCheckoutOutstandingAmount() <= 0.01) {
+      this.requestCheckOutClassification();
+      return;
+    }
+    this.checkoutPaymentAmount.set(0);
+    this.checkoutDebtComment.set('');
+    this.checkoutPaymentError.set('');
+    this.showCheckoutPaymentReminder.set(true);
+  }
+
+  private requestCheckOutClassification(): void {
+    const checkout = this.checkoutForm();
+    if (!checkout.classificationScore || !checkout.classificationReviewComment.trim()) {
+      this.showCheckoutClassificationReminder.set(true);
+      return;
+    }
     this.executeCheckOut();
+  }
+
+  confirmCheckOutWithoutClassification(): void {
+    this.showCheckoutClassificationReminder.set(false);
+    this.executeCheckOut();
+  }
+
+  cancelCheckOutWithoutClassification(): void {
+    this.showCheckoutClassificationReminder.set(false);
   }
 
   executeCheckOut(): void {
@@ -520,14 +1354,14 @@ export class TutorialComponent {
 
     // Use the current simulated date (user should have set it manually)
     const updatedStay = this.tutorialService.checkOut(stayId, {
-      fechaHoraCheckOutReal: this.dateController.simulatedDateTimeStr(),
+      fechaHoraCheckOutReal: checkout.fechaHoraCheckOutReal || this.dateController.simulatedDateTimeStr(),
       comentariosCheckOut: checkout.comentariosCheckOut || 'Check-out desde tutorial',
       estadoDepartamento: checkout.estadoDepartamento,
       classificationScore: checkout.classificationScore || undefined,
       classificationReviewComment: checkout.classificationReviewComment || undefined
     });
 
-    this.flowStep.set(5);
+    if (this.currentSection() === 'flow') this.flowStep.set(5);
     this.highlightDateController.set(false);
 
     const scoreText = checkout.classificationScore
@@ -546,6 +1380,7 @@ export class TutorialComponent {
       '🎉 ¡Felicitaciones! Recorriste todo el flujo básico.\n\n' +
       '👉 Ahora explorá el DASHBOARD y los otros paneles para ver cómo se reflejan los datos.'
     );
+    if (this.currentSection() === 'stays') this.selectedStayId.set(0);
   }
 
   // ==========================================
@@ -568,6 +1403,12 @@ export class TutorialComponent {
     this.selectedReservationId.set(0);
     this.selectedStayId.set(0);
     this.dateController.resetToReal();
+    this.reservationForm.update(form => ({
+      ...form,
+      fechaCheckIn: this.dateController.getDateStrOffset(0),
+      fechaCheckOut: this.dateController.getDateStrOffset(1),
+      cantidadNoches: 1
+    }));
     this.navigate('welcome');
   }
 
@@ -590,8 +1431,27 @@ export class TutorialComponent {
     }
   }
 
+  getReservationStatusLabel(estado: string): string {
+    switch (estado) {
+      case 'PENDING': return 'Pendiente';
+      case 'CONFIRMED': return 'Confirmada';
+      case 'CHECKED_IN': return 'Alojado';
+      case 'COMPLETED': return 'Completada';
+      case 'CANCELLED': return 'Cancelada';
+      default: return estado;
+    }
+  }
+
+  getStayStatusLabel(status: string): string {
+    return status === 'PROGRAMMED' ? 'Por llegar / Programada'
+      : status === 'IN_PROGRESS' || status === 'ACTIVE' ? 'En curso'
+        : status === 'COMPLETED' ? 'Completada' : status;
+  }
+
   getEstadoBadgeClassStay(status: string): string {
     switch (status) {
+      case 'PROGRAMMED': return 'bg-yellow-100 text-yellow-800';
+      case 'IN_PROGRESS':
       case 'ACTIVE': return 'bg-green-100 text-green-800';
       case 'COMPLETED': return 'bg-blue-100 text-blue-800';
       default: return 'bg-gray-100 text-gray-800';
@@ -636,7 +1496,36 @@ export class TutorialComponent {
   setDeptNombre(v: string): void { this.departmentForm.update(f => ({...f, nombre: v})); }
   setDeptComplexId(v: number): void { this.departmentForm.update(f => ({...f, complexId: v})); }
   setDeptHabitaciones(v: number): void { this.departmentForm.update(f => ({...f, numeroHabitaciones: v})); }
-  setDeptPrecio(v: number): void { this.departmentForm.update(f => ({...f, precioPorNoche: v})); }
+  setDeptPrecio(v: number): void {
+    this.departmentForm.update(form => ({
+      ...form,
+      precioPorNoche: v,
+      montoSeniaRequerida: form.baseCalculoSenia === 'NIGHT_PRICE'
+        ? Math.round(v * form.porcentajeSeniaRequerida / 100)
+        : form.montoSeniaRequerida
+    }));
+  }
+  setDeptDepositBase(v: 'RESERVATION_TOTAL' | 'NIGHT_PRICE'): void {
+    this.departmentForm.update(form => ({
+      ...form,
+      baseCalculoSenia: v,
+      montoSeniaRequerida: Math.round(form.precioPorNoche * form.porcentajeSeniaRequerida / 100)
+    }));
+  }
+  setDeptDepositPercentage(v: number): void {
+    this.departmentForm.update(form => ({
+      ...form,
+      porcentajeSeniaRequerida: v,
+      montoSeniaRequerida: Math.round(form.precioPorNoche * v / 100)
+    }));
+  }
+  setDeptDepositAmount(v: number): void {
+    this.departmentForm.update(form => ({
+      ...form,
+      montoSeniaRequerida: v,
+      porcentajeSeniaRequerida: form.precioPorNoche > 0 ? v / form.precioPorNoche * 100 : 0
+    }));
+  }
   setDeptTamano(v: number): void { this.departmentForm.update(f => ({...f, tamanoM2: v})); }
   setDeptWifi(v: boolean): void { this.departmentForm.update(f => ({...f, tieneWifi: v})); }
   setDeptCochera(v: boolean): void { this.departmentForm.update(f => ({...f, incluyeCochera: v})); }
@@ -650,11 +1539,21 @@ export class TutorialComponent {
   setResDNI(v: string): void { this.reservationForm.update(f => ({...f, documentNumber: v})); }
   setResPhone(v: string): void { this.reservationForm.update(f => ({...f, phoneNumber: v})); }
   setResCheckIn(v: string): void {
-    this.reservationForm.update(f => ({...f, fechaCheckIn: v}));
+    this.reservationForm.update(f => ({...f, fechaCheckIn: v, cantidadNoches: calculateNightCount(v, f.fechaCheckOut) || 0}));
     this.calculateReservationPricing();
   }
   setResCheckOut(v: string): void {
-    this.reservationForm.update(f => ({...f, fechaCheckOut: v}));
+    this.reservationForm.update(f => ({...f, fechaCheckOut: v, cantidadNoches: calculateNightCount(f.fechaCheckIn, v) || 0}));
+    this.calculateReservationPricing();
+  }
+  setResNights(v: number): void {
+    const nights = Math.max(1, Math.floor(Number(v) || 1));
+    const checkIn = this.reservationForm().fechaCheckIn;
+    if (!checkIn) return;
+    const checkout = new Date(`${checkIn}T00:00:00`);
+    checkout.setDate(checkout.getDate() + nights);
+    const fechaCheckOut = `${checkout.getFullYear()}-${String(checkout.getMonth() + 1).padStart(2, '0')}-${String(checkout.getDate()).padStart(2, '0')}`;
+    this.reservationForm.update(form => ({...form, cantidadNoches: nights, fechaCheckOut}));
     this.calculateReservationPricing();
   }
   setResDeptId(v: number): void {
@@ -662,6 +1561,7 @@ export class TutorialComponent {
     this.calculateReservationPricing();
   }
   setResPersonas(v: number): void { this.reservationForm.update(f => ({...f, cantidadPersonas: v})); }
+  setResVehicles(v: number): void { this.reservationForm.update(f => ({...f, cantidadVehiculos: v})); }
   setResPrecio(v: number): void {
     this.reservationPriceManuallyModified = true;
     this.reservationForm.update(f => ({...f, precioTotal: v}));
@@ -669,6 +1569,27 @@ export class TutorialComponent {
   setResSenia(v: number): void {
     this.reservationDepositManuallyModified = true;
     this.reservationForm.update(f => ({...f, montoSenia: v}));
+  }
+
+  getReservationMinimumDeposit(): number | null {
+    const form = this.reservationForm();
+    const department = this.departments().find(item => item.id === Number(form.departmentId));
+    if (!department) return null;
+    const base = department.baseCalculoSenia === 'NIGHT_PRICE' ? department.precioPorNoche : form.precioTotal;
+    return Math.round(base * department.porcentajeSeniaRequerida / 100);
+  }
+
+  getDepartmentPrice(departmentId: number): number {
+    return this.departments().find(department => department.id === Number(departmentId))?.precioPorNoche || 0;
+  }
+
+  getReservationDepositDescription(): string {
+    const department = this.departments().find(item => item.id === Number(this.reservationForm().departmentId));
+    if (!department) return '';
+    const baseDescription = department.baseCalculoSenia === 'NIGHT_PRICE'
+      ? 'del precio de una noche'
+      : 'del total de la reserva';
+    return `Mínimo para confirmar: ${department.porcentajeSeniaRequerida}% ${baseDescription} (${this.formatCurrency(this.getReservationMinimumDeposit() || 0)}). Dejalo en 0 para crearla pendiente.`;
   }
 
   private calculateReservationPricing(): void {
@@ -680,20 +1601,14 @@ export class TutorialComponent {
     this.reservationForm.update(current => ({
       ...current,
       precioTotal: this.reservationPriceManuallyModified ? current.precioTotal : total,
-      montoSenia: this.reservationDepositManuallyModified ? current.montoSenia : Math.floor(total * 0.3)
+      montoSenia: current.montoSenia
     }));
   }
 
-  // Tenant form
-  setTenantDNI(v: string): void { this.tenantForm.update(f => ({...f, documentNumber: v})); }
-  setTenantFirstName(v: string): void { this.tenantForm.update(f => ({...f, firstName: v})); }
-  setTenantLastName(v: string): void { this.tenantForm.update(f => ({...f, lastName: v})); }
-  setTenantEmail(v: string): void { this.tenantForm.update(f => ({...f, email: v})); }
-  setTenantPhone(v: string): void { this.tenantForm.update(f => ({...f, phoneNumber: v})); }
-  setTenantDOB(v: string): void { this.tenantForm.update(f => ({...f, dateOfBirth: v})); }
 
   // Checkout form
   setCheckoutComentarios(v: string): void { this.checkoutForm.update(f => ({...f, comentariosCheckOut: v})); }
+  setCheckoutFechaHora(v: string): void { this.checkoutForm.update(f => ({...f, fechaHoraCheckOutReal: v})); }
   setCheckoutEstado(v: string): void { this.checkoutForm.update(f => ({...f, estadoDepartamento: v as any})); }
   setCheckoutScore(v: number): void { this.checkoutForm.update(f => ({...f, classificationScore: v})); }
   setCheckoutComment(v: string): void { this.checkoutForm.update(f => ({...f, classificationReviewComment: v})); }
@@ -710,4 +1625,5 @@ export class TutorialComponent {
     const res = this.tutorialService.reservations().find(r => r.id === reservationId);
     return res?.fechaCheckIn;
   }
+
 }

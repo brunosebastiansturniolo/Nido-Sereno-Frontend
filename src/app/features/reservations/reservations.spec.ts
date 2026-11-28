@@ -3,12 +3,18 @@ import { FormBuilder } from '@angular/forms';
 import { provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 import { DepartmentService } from '../../services/department.service';
-import { DateControllerService } from '../../services/date-controller.service';
 import { ReservationService } from '../../services/reservation.service';
 import { AutoFillService } from '../../services/auto-fill.service';
 import { DepartmentResponse } from '../../models/department.models';
 import { ReservationResponse } from '../../models/reservation.models';
 import { ReservationsComponent } from './reservations';
+import { addNightsToDate, getCurrentLocalDateString } from '../../shared/pricing.utils';
+
+function offsetDate(dateValue: string, days: number): string {
+  const date = new Date(`${dateValue}T00:00:00`);
+  date.setDate(date.getDate() + days);
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+}
 
 describe('ReservationsComponent', () => {
   let component: ReservationsComponent;
@@ -21,13 +27,6 @@ describe('ReservationsComponent', () => {
         FormBuilder,
         { provide: ReservationService, useValue: { getMyReservations: () => of([]) } },
         { provide: DepartmentService, useValue: { getMyDepartments: () => of([]) } },
-        {
-          provide: DateControllerService,
-          useValue: {
-            getDateStr: () => '2025-01-10',
-            getDateStrOffset: (days: number) => `2025-01-${String(10 + days).padStart(2, '0')}`
-          }
-        },
         { provide: AutoFillService, useValue: {} }
       ]
     });
@@ -83,12 +82,15 @@ describe('ReservationsComponent', () => {
   });
 
   it('filters arrivals from today by pending or confirmed status', () => {
+    const today = getCurrentLocalDateString();
+    const tomorrow = addNightsToDate(today, 1);
+    const yesterday = offsetDate(today, -1);
     component.reservations = [
-      { id: 1, estado: 'PENDING', fechaCheckIn: '2025-01-10' } as ReservationResponse,
-      { id: 2, estado: 'CONFIRMED', fechaCheckIn: '2025-01-11' } as ReservationResponse,
-      { id: 3, estado: 'PENDING', fechaCheckIn: '2025-01-09' } as ReservationResponse,
-      { id: 4, estado: 'CANCELED', fechaCheckIn: '2025-01-11' } as ReservationResponse,
-      { id: 5, estado: 'COMPLETED', fechaCheckIn: '2025-01-12' } as ReservationResponse
+      { id: 1, estado: 'PENDING', fechaCheckIn: today } as ReservationResponse,
+      { id: 2, estado: 'CONFIRMED', fechaCheckIn: tomorrow } as ReservationResponse,
+      { id: 3, estado: 'PENDING', fechaCheckIn: yesterday } as ReservationResponse,
+      { id: 4, estado: 'CANCELED', fechaCheckIn: tomorrow } as ReservationResponse,
+      { id: 5, estado: 'COMPLETED', fechaCheckIn: addNightsToDate(today, 2) } as ReservationResponse
     ];
 
     component.toggleReservationFilter('ARRIVING');
@@ -97,10 +99,11 @@ describe('ReservationsComponent', () => {
   });
 
   it('unites the selected reservation tags and clears them with Todas', () => {
+    const today = getCurrentLocalDateString();
     component.reservations = [
-      { id: 1, estado: 'PENDING', fechaCheckIn: '2025-01-10' } as ReservationResponse,
-      { id: 2, estado: 'CANCELED', fechaCheckIn: '2025-01-11' } as ReservationResponse,
-      { id: 3, estado: 'COMPLETED', fechaCheckIn: '2025-01-12' } as ReservationResponse
+      { id: 1, estado: 'PENDING', fechaCheckIn: today } as ReservationResponse,
+      { id: 2, estado: 'CANCELED', fechaCheckIn: addNightsToDate(today, 1) } as ReservationResponse,
+      { id: 3, estado: 'COMPLETED', fechaCheckIn: addNightsToDate(today, 2) } as ReservationResponse
     ];
     component.toggleReservationFilter('ARRIVING');
     component.toggleReservationFilter('CANCELLED');
@@ -137,9 +140,10 @@ describe('ReservationsComponent', () => {
   });
 
   it('filters active stays independently from payment status', () => {
+    const today = getCurrentLocalDateString();
     component.reservations = [
-      { id: 1, estado: 'PENDING', enEstadia: true } as ReservationResponse,
-      { id: 2, estado: 'COMPLETED', enEstadia: false } as ReservationResponse
+      { id: 1, estado: 'PENDING', fechaCheckIn: today, enEstadia: true } as ReservationResponse,
+      { id: 2, estado: 'COMPLETED', fechaCheckIn: today, enEstadia: false } as ReservationResponse
     ];
 
     component.toggleReservationFilter('IN_STAY');
@@ -148,17 +152,18 @@ describe('ReservationsComponent', () => {
   });
 
   it('highlights future non-cancelled reservations of paused departments', () => {
+    const today = getCurrentLocalDateString();
     component.departments = [{ id: 5, pausado: true } as DepartmentResponse];
     const futureReservation = {
       id: 1,
       estado: 'COMPLETED',
-      fechaCheckIn: '2025-01-11',
+      fechaCheckIn: addNightsToDate(today, 1),
       departmentId: 5,
       enEstadia: false
     } as ReservationResponse;
     const cancelledReservation = { ...futureReservation, id: 2, estado: 'CANCELED' };
     const activeStay = { ...futureReservation, id: 3, enEstadia: true };
-    const pastReservation = { ...futureReservation, id: 4, fechaCheckIn: '2025-01-09' };
+    const pastReservation = { ...futureReservation, id: 4, fechaCheckIn: addNightsToDate(today, -1) };
 
     expect(component.isPausedFutureReservation(futureReservation)).toBeTrue();
     expect(component.isPausedFutureReservation(cancelledReservation)).toBeFalse();

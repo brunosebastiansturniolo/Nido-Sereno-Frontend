@@ -11,10 +11,9 @@ import { ReservationResponse } from '../../models/reservation.models';
 import { DepartmentService } from '../../services/department.service';
 import { DepartmentResponse } from '../../models/department.models';
 import { TenantService } from '../../services/tenant.service';
-import { DateControllerService } from '../../services/date-controller.service';
 import { AutoFillService } from '../../services/auto-fill.service';
 import { ErrorModalComponent } from '../../shared/error-modal/error-modal';
-import { addNightsToDate, calculateNightCount } from '../../shared/pricing.utils';
+import { addNightsToDate, calculateNightCount, getCurrentLocalDateString, getCurrentLocalDateTimeString } from '../../shared/pricing.utils';
 import { debounceTime, distinctUntilChanged, switchMap, tap, catchError } from 'rxjs/operators';
 import { of } from 'rxjs';
 
@@ -32,7 +31,6 @@ export class StaysComponent implements OnInit {
   private resService = inject(ReservationService);
   private deptService = inject(DepartmentService);
   private tenantService = inject(TenantService);
-  private dateCtrl = inject(DateControllerService);
   private autoFill = inject(AutoFillService);
   private fb = inject(FormBuilder);
   private route = inject(ActivatedRoute);
@@ -143,7 +141,7 @@ export class StaysComponent implements OnInit {
 
     this.expressForm = this.fb.group({
       departmentId: [null, [Validators.required]],
-      fechaHoraCheckInReal: [this.dateCtrl.getDateTimeStr()],
+      fechaHoraCheckInReal: [getCurrentLocalDateTimeString()],
       fechaCheckOutPlaneada: ['', [Validators.required]],
       horaCheckOutPlaneada: [''],
       cantidadPersonas: [1, [Validators.required, Validators.min(1)]],
@@ -163,7 +161,7 @@ export class StaysComponent implements OnInit {
 
     this.existingForm = this.fb.group({
       reservationId: [null, [Validators.required]],
-      fechaHoraCheckInReal: [this.dateCtrl.getDateTimeStr()],
+      fechaHoraCheckInReal: [getCurrentLocalDateTimeString()],
       comentariosCheckIn: [''],
       montoPagadoEnCheckIn: [0, [Validators.min(0)]],
       tenants: this.fb.array([this.createTenant()])
@@ -210,7 +208,7 @@ export class StaysComponent implements OnInit {
     this.calculateRetroactivePricing();
 
     this.checkoutForm = this.fb.group({
-      fechaHoraCheckOutReal: [this.dateCtrl.getDateTimeStr()],
+      fechaHoraCheckOutReal: [getCurrentLocalDateTimeString()],
       comentariosCheckOut: [''],
       estadoDepartamento: ['GOOD', [Validators.required]],
       classificationScore: [null, [Validators.min(1), Validators.max(5)]],
@@ -481,7 +479,7 @@ export class StaysComponent implements OnInit {
       next: () => {
         this.success = 'Check-in express realizado exitosamente.';
         this.expressForm.reset({
-          fechaHoraCheckInReal: this.dateCtrl.getDateTimeStr(),
+          fechaHoraCheckInReal: getCurrentLocalDateTimeString(),
           horaCheckOutPlaneada: '',
           cantidadPersonas: 1,
           cantidadVehiculos: 0
@@ -549,7 +547,7 @@ export class StaysComponent implements OnInit {
     // Así, si la fecha simulada no coincide con la fecha de la reserva, la validación
     // en onCheckInFromReservation() detectará la diferencia y mostrará el modal de justificación.
     this.existingForm.get('fechaHoraCheckInReal')?.setValue(
-      this.dateCtrl.getDateTimeStr(),
+      getCurrentLocalDateTimeString(),
       { emitEvent: false }
     );
 
@@ -605,7 +603,7 @@ export class StaysComponent implements OnInit {
     // igual que el tutorial, para que la validación funcione correctamente
     // incluso si el usuario editó manualmente el campo datetime-local.
     if (this.selectedReservation) {
-      const simDate = this.dateCtrl.getDateStr(); // YYYY-MM-DD (simulada o real según switch)
+      const simDate = getCurrentLocalDateString();
       if (simDate !== this.selectedReservation.fechaCheckIn) {
         // Show justification modal instead of blocking
         const direction = simDate < this.selectedReservation.fechaCheckIn ? 'antes' : 'después';
@@ -727,7 +725,7 @@ export class StaysComponent implements OnInit {
         this.success = 'Check-in realizado exitosamente.';
         this.selectedReservation = null;
         this.existingForm.reset({
-          fechaHoraCheckInReal: this.dateCtrl.getDateTimeStr(),
+          fechaHoraCheckInReal: getCurrentLocalDateTimeString(),
           montoPagadoEnCheckIn: 0
         });
         while (this.existingTenants.length > 1) this.existingTenants.removeAt(1);
@@ -898,7 +896,7 @@ export class StaysComponent implements OnInit {
     // igual que el tutorial, para que la validación funcione correctamente.
     const stay = this.stays.find(s => s.id === stayId);
     if (stay && stay.fechaCheckOutPlaneada) {
-      const simDate = this.dateCtrl.getDateStr(); // YYYY-MM-DD (simulada o real según switch)
+      const simDate = getCurrentLocalDateString();
       if (simDate !== stay.fechaCheckOutPlaneada) {
         // Show justification modal instead of blocking
         const direction = simDate < stay.fechaCheckOutPlaneada ? 'antes' : 'después';
@@ -993,7 +991,7 @@ export class StaysComponent implements OnInit {
       next: () => {
         this.success = 'Check-out realizado exitosamente.';
         this.checkoutForm.reset({
-          fechaHoraCheckOutReal: this.dateCtrl.getDateTimeStr(),
+          fechaHoraCheckOutReal: getCurrentLocalDateTimeString(),
           estadoDepartamento: 'GOOD'
         });
         this.loadStays();

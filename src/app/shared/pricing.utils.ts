@@ -15,6 +15,19 @@ export function addNightsToDate(dateValue: string, nights: number): string {
   return date.toISOString().slice(0, 10);
 }
 
+export function getCurrentLocalDateString(): string {
+  return formatLocalDate(new Date());
+}
+
+export function getCurrentLocalDateTimeString(): string {
+  const now = new Date();
+  return `${formatLocalDate(now)}T${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+}
+
+function formatLocalDate(date: Date): string {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+}
+
 function parseDate(dateValue: string | null | undefined): number | null {
   if (!dateValue) return null;
   const datePart = dateValue.slice(0, 10);

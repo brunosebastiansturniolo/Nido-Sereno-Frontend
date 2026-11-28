@@ -11,7 +11,7 @@ import { ReservationResponse } from '../../models/reservation.models';
 import { ErrorModalComponent } from '../../shared/error-modal/error-modal';
 import { ReservationService } from '../../services/reservation.service';
 import { StayService } from '../../services/stay.service';
-import { DateControllerService } from '../../services/date-controller.service';
+import { getCurrentLocalDateString } from '../../shared/pricing.utils';
 
 type DepartmentFilter = 'AVAILABLE' | 'KITCHEN' | 'PAUSED';
 
@@ -29,7 +29,6 @@ export class DepartmentsComponent implements OnInit {
   private autoFill = inject(AutoFillService);
   private reservationService = inject(ReservationService);
   private stayService = inject(StayService);
-  private dateCtrl = inject(DateControllerService);
 
   departments: DepartmentResponse[] = [];
   complexes: ComplexResponse[] = [];
@@ -168,7 +167,7 @@ export class DepartmentsComponent implements OnInit {
     this.pauseTarget = department;
     this.upcomingReservations = this.reservations
       .filter(reservation => reservation.departmentId === department.id
-        && reservation.fechaCheckIn >= this.dateCtrl.getDateStr()
+        && reservation.fechaCheckIn >= getCurrentLocalDateString()
         && !this.isCancelled(reservation)
         && !reservation.enEstadia)
       .sort((first, second) => first.fechaCheckIn.localeCompare(second.fechaCheckIn));

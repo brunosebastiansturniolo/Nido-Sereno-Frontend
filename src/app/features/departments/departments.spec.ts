@@ -6,11 +6,11 @@ import { ComplexService } from '../../services/complex.service';
 import { DepartmentService } from '../../services/department.service';
 import { ReservationService } from '../../services/reservation.service';
 import { StayService } from '../../services/stay.service';
-import { DateControllerService } from '../../services/date-controller.service';
 import { AutoFillService } from '../../services/auto-fill.service';
 import { DepartmentResponse } from '../../models/department.models';
 import { ReservationResponse } from '../../models/reservation.models';
 import { DepartmentsComponent } from './departments';
+import { addNightsToDate, getCurrentLocalDateString } from '../../shared/pricing.utils';
 
 describe('DepartmentsComponent filters and pause confirmation', () => {
   let component: DepartmentsComponent;
@@ -51,7 +51,6 @@ describe('DepartmentsComponent filters and pause confirmation', () => {
         { provide: ComplexService, useValue: { getMyComplexs: () => of([]) } },
         { provide: ReservationService, useValue: { getMyReservations: () => of([]) } },
         { provide: StayService, useValue: { getMyStays: () => of([]) } },
-        { provide: DateControllerService, useValue: { getDateStr: () => '2025-01-10' } },
         { provide: AutoFillService, useValue: {} }
       ]
     });
@@ -119,12 +118,13 @@ describe('DepartmentsComponent filters and pause confirmation', () => {
   });
 
   it('warns about the nearest future booking and excludes cancelled or ongoing stays', () => {
+    const today = getCurrentLocalDateString();
     const target = department(1, 1, false);
     component.reservations = [
-      reservation(1, '2025-01-15'),
-      reservation(2, '2025-01-11', 'CANCELED'),
-      reservation(3, '2025-01-12', 'PENDING', true),
-      reservation(4, '2025-01-13', 'COMPLETED')
+      reservation(1, addNightsToDate(today, 5)),
+      reservation(2, addNightsToDate(today, 1), 'CANCELED'),
+      reservation(3, addNightsToDate(today, 2), 'PENDING', true),
+      reservation(4, addNightsToDate(today, 3), 'COMPLETED')
     ];
 
     component.openPauseConfirmation(target);

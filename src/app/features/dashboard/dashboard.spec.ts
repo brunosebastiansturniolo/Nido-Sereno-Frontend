@@ -1,10 +1,8 @@
 import { TestBed } from '@angular/core/testing';
-import { signal } from '@angular/core';
 import { of } from 'rxjs';
 import { AuthService } from '../../services/auth.service';
 import { ComplexService } from '../../services/complex.service';
 import { DepartmentService } from '../../services/department.service';
-import { DateControllerService } from '../../services/date-controller.service';
 import { ReservationService } from '../../services/reservation.service';
 import { StayService } from '../../services/stay.service';
 import { ComplexResponse } from '../../models/complex.models';
@@ -15,11 +13,12 @@ import { DashboardComponent } from './dashboard';
 
 describe('DashboardComponent department availability', () => {
   let fixture: ReturnType<typeof TestBed.createComponent<DashboardComponent>>;
-  let updateSimulatedDate: (date: Date) => void;
+  let updateSystemDate: (date: Date) => void;
 
   beforeEach(async () => {
-    const simulatedDate = signal(new Date('2025-01-10T12:00:00Z'));
-    updateSimulatedDate = date => simulatedDate.set(date);
+    jasmine.clock().install();
+    jasmine.clock().mockDate(new Date('2025-01-10T12:00:00'));
+    updateSystemDate = date => jasmine.clock().mockDate(date);
     const complex = { id: 1, nombre: 'El Mirador', ubicacion: 'Rosario' } as ComplexResponse;
     const departments = [
       { id: 1, nombre: 'D1', complexId: 1 } as DepartmentResponse,
@@ -47,15 +46,7 @@ describe('DashboardComponent department availability', () => {
         { provide: ComplexService, useValue: { getMyComplexs: () => of([complex]) } },
         { provide: DepartmentService, useValue: { getMyDepartments: () => of(departments) } },
         { provide: ReservationService, useValue: { getMyReservations: () => of(reservations) } },
-        { provide: StayService, useValue: { getMyStays: () => of(stays) } },
-        {
-          provide: DateControllerService,
-          useValue: {
-            getDateStr: () => simulatedDate().toISOString().slice(0, 10),
-            enabled: signal(true),
-            simulatedDate
-          }
-        }
+        { provide: StayService, useValue: { getMyStays: () => of(stays) } }
       ]
     }).compileComponents();
 
@@ -64,6 +55,8 @@ describe('DashboardComponent department availability', () => {
     fixture.componentInstance.loading = false;
     fixture.detectChanges();
   });
+
+  afterEach(() => jasmine.clock().uninstall());
 
   it('opens the selected complex and shows occupied, upcoming, and indefinite availability', () => {
     const complexCard = fixture.nativeElement.querySelector(
@@ -91,11 +84,15 @@ describe('DashboardComponent department availability', () => {
     expect(details).toContain('D4');
     expect(details).toContain('13 de ene de 2025');
 
-    updateSimulatedDate(new Date('2025-01-12T12:00:00Z'));
+    updateSystemDate(new Date('2025-01-12T12:00:00'));
+    fixture.componentInstance.loadDashboardData();
+    fixture.componentInstance.loading = false;
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('D1 Libre indefinidamente');
 
-    updateSimulatedDate(new Date('2025-01-14T12:00:00Z'));
+    updateSystemDate(new Date('2025-01-14T12:00:00'));
+    fixture.componentInstance.loadDashboardData();
+    fixture.componentInstance.loading = false;
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('D4 Ocupado · salida sin fecha prevista');
   });
