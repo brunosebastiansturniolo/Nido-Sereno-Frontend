@@ -112,7 +112,7 @@
     <h2 class="text-lg font-semibold text-gray-700 mb-4">Detalle por complejo</h2>
     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
       <button *ngFor="let cs of complexSummaries" type="button"
-        class="w-full text-left border rounded-lg p-4 cursor-pointer hover:border-emerald-500 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 transition"
+        class="w-full text-left border rounded-lg p-4 cursor-pointer hover:-translate-y-1 hover:scale-[1.01] hover:border-emerald-700 hover:bg-emerald-50 hover:shadow-xl hover:ring-2 hover:ring-emerald-600/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2 transition-all duration-200"
         [class.border-emerald-500]="selectedComplexId === cs.complex.id"
         [attr.aria-label]="'Ver detalle de ' + cs.complex.nombre"
         [attr.aria-expanded]="selectedComplexId === cs.complex.id"

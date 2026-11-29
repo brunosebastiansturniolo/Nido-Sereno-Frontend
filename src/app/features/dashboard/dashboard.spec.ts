@@ -96,4 +96,22 @@ describe('DashboardComponent department availability', () => {
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('D4 Ocupado · salida sin fecha prevista');
   });
+
+  it('gives complex summary cards a clearly visible hover treatment', () => {
+    const complexCard = fixture.nativeElement.querySelector(
+      'button[aria-label="Ver detalle de El Mirador"]'
+    ) as HTMLButtonElement | null;
+
+    expect(complexCard).not.toBeNull();
+    if (!complexCard) return;
+
+    expect(Array.from(complexCard.classList)).toEqual(jasmine.arrayContaining([
+      'hover:border-emerald-700',
+      'hover:bg-emerald-50',
+      'hover:shadow-xl',
+      'hover:-translate-y-1',
+      'hover:scale-[1.01]',
+      'hover:ring-2'
+    ]));
+  });
 });
