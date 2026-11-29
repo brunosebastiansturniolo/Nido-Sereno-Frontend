@@ -6,9 +6,9 @@
 
 ## Resumen
 
-No están automatizados todos los casos que definimos. Playwright lista **37 pruebas en 6 archivos**: 3 de autenticación, 1 de marca/imagen, 31 de complejos, departamentos, reservas y estadías, y 2 del tutorial avanzado. Se amplió la cobertura de edición de reservas, cancelación, disponibilidad y cantidad de personas en Express; siguen pendientes funciones como cambios auditados de perfiles de inquilinos, pagos durante la estadía y alertas operativas.
+No están automatizados todos los casos que definimos. Playwright lista **40 pruebas en 7 archivos**: 3 de autenticación, 1 de marca/imagen, 2 de iconos, 31 de complejos, departamentos, reservas y estadías, y 3 del tutorial avanzado. Se amplió la cobertura de edición de reservas, cancelación, disponibilidad, cantidad de personas en Express y recorrido temporal del Dashboard; siguen pendientes funciones como cambios auditados de perfiles de inquilinos, pagos durante la estadía y alertas operativas.
 
-La lista se obtuvo con `PLAYWRIGHT_LOCAL_STACK=true npx playwright test --list` desde `Nido-Sereno-Frontend`. La última suite local completa ejecutada el 29 de noviembre tuvo **37/37 pruebas aprobadas**. También pasaron las 47 pruebas unitarias de Angular y las pruebas Java dirigidas de reservas/estadías.
+La lista se obtuvo con `PLAYWRIGHT_LOCAL_STACK=true npx playwright test --list` desde `Nido-Sereno-Frontend`; listar pruebas no implica que todas se hayan ejecutado. La última suite local completa anterior a estos cambios tuvo **37/37 aprobadas** el 29 de noviembre. En esta actualización pasaron las 3 pruebas de `tutorial-advanced.spec.ts`, las 51 pruebas unitarias de Angular y el build de producción.
 
 ### Cómo leer el estado
 
@@ -32,6 +32,12 @@ La lista se obtuvo con `PLAYWRIGHT_LOCAL_STACK=true npx playwright test --list` 
 | Archivo | Qué comprueba |
 |---|---|
 | `e2e/branding.spec.ts` | Muestra el logo de Nido Sereno y verifica que la imagen se cargue. |
+
+### Iconos — 2 pruebas
+
+| Archivo | Qué comprueba |
+|---|---|
+| `e2e/icons.spec.ts` | Comprueba que la interfaz use iconos SVG locales en vez de emojis y que el sprite se cargue en el tutorial. |
 
 ### Complejos, departamentos, reservas y estadías — 31 pruebas
 
@@ -59,11 +65,11 @@ La lista se obtuvo con `PLAYWRIGHT_LOCAL_STACK=true npx playwright test --list` 
 
 **Nota sobre fixtures:** el `beforeAll` prepara la cuenta e inserta el complejo/departamento base mediante API. Hay pruebas separadas de creación por interfaz, pero no todos los escenarios recrean esas entidades por la pantalla.
 
-### Tutorial avanzado — 2 pruebas
+### Tutorial avanzado — 3 pruebas
 
 | Archivo | Qué comprueba |
 |---|---|
-| `e2e/tutorial-advanced.spec.ts` | Recorre las seis demostraciones interactivas: ocupación del panel, margen/solapamiento, mínimo de seña, reservante e inquilinos, ajustes por llegada en otra fecha y cierre con condición/clasificación. También valida que los ejemplos quepan en un viewport móvil de 390 px. |
+| `e2e/tutorial-advanced.spec.ts` | Recorre las seis demostraciones interactivas; carga cuatro reservas y tres estadías ficticias en la memoria del tutorial y permite avanzar por hitos para observar estados y disponibilidad en el Dashboard; también valida la vista móvil de 390 px. |
 
 ## Casos conversados que todavía faltan o tienen cobertura parcial
 
@@ -122,8 +128,8 @@ No hay prueba de editar el total acumulado pagado durante una estadía en curso,
 
 ### Tutorial avanzado — Cubierto en sus ejemplos
 
-- Las pruebas recorren las seis demostraciones y comprueban resultados representativos, además de medir el desbordamiento horizontal en móvil.
-- Las demostraciones son ejemplos locales y ficticios; no crean registros ni reemplazan las pruebas E2E contra la aplicación real.
+- Las pruebas recorren las seis demostraciones y el nuevo itinerario temporal del Dashboard, además de medir el desbordamiento horizontal en móvil.
+- El itinerario crea registros ficticios únicamente en la memoria del tutorial; no se envían al backend ni reemplazan las pruebas E2E contra la aplicación real.
 
 ### Estado operativo del departamento — Parcial / Pendiente
 

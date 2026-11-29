@@ -95,23 +95,23 @@
       <button type="button" (click)="selectDepartmentFilter('ALL')" [attr.aria-pressed]="isAllDepartmentsSelected"
         [class.bg-emerald-600]="isAllDepartmentsSelected" [class.text-white]="isAllDepartmentsSelected"
         [class.bg-gray-100]="!isAllDepartmentsSelected" [class.text-gray-700]="!isAllDepartmentsSelected"
-        class="px-3 py-1.5 rounded-full text-sm font-medium">Todos</button>
+        class="filter-tag px-3 py-1.5 rounded-full text-sm font-medium">Todos</button>
       <button type="button" (click)="selectDepartmentFilter('AVAILABLE')" [attr.aria-pressed]="selectedDepartmentFilter === 'AVAILABLE'"
         [class.bg-emerald-600]="selectedDepartmentFilter === 'AVAILABLE'" [class.text-white]="selectedDepartmentFilter === 'AVAILABLE'"
         [class.bg-gray-100]="selectedDepartmentFilter !== 'AVAILABLE'" [class.text-gray-700]="selectedDepartmentFilter !== 'AVAILABLE'"
-        class="px-3 py-1.5 rounded-full text-sm font-medium">Disponibles</button>
+        class="filter-tag px-3 py-1.5 rounded-full text-sm font-medium">Disponibles</button>
       <button *ngFor="let c of complexes" type="button" (click)="toggleComplexFilter(c.id)" [attr.aria-pressed]="selectedComplexIds.has(c.id)"
         [class.bg-purple-600]="selectedComplexIds.has(c.id)" [class.text-white]="selectedComplexIds.has(c.id)"
         [class.bg-gray-100]="!selectedComplexIds.has(c.id)" [class.text-gray-700]="!selectedComplexIds.has(c.id)"
-        class="px-3 py-1.5 rounded-full text-sm font-medium">{{ c.nombre }}</button>
+        class="filter-tag px-3 py-1.5 rounded-full text-sm font-medium">{{ c.nombre }}</button>
       <button type="button" (click)="selectDepartmentFilter('KITCHEN')" [attr.aria-pressed]="selectedDepartmentFilter === 'KITCHEN'"
         [class.bg-amber-500]="selectedDepartmentFilter === 'KITCHEN'" [class.text-white]="selectedDepartmentFilter === 'KITCHEN'"
         [class.bg-gray-100]="selectedDepartmentFilter !== 'KITCHEN'" [class.text-gray-700]="selectedDepartmentFilter !== 'KITCHEN'"
-        class="px-3 py-1.5 rounded-full text-sm font-medium">Cocina</button>
+        class="filter-tag px-3 py-1.5 rounded-full text-sm font-medium">Cocina</button>
       <button type="button" (click)="selectDepartmentFilter('PAUSED')" [attr.aria-pressed]="selectedDepartmentFilter === 'PAUSED'"
         [class.bg-red-600]="selectedDepartmentFilter === 'PAUSED'" [class.text-white]="selectedDepartmentFilter === 'PAUSED'"
         [class.bg-gray-100]="selectedDepartmentFilter !== 'PAUSED'" [class.text-gray-700]="selectedDepartmentFilter !== 'PAUSED'"
-        class="px-3 py-1.5 rounded-full text-sm font-medium">Pausados</button>
+        class="filter-tag px-3 py-1.5 rounded-full text-sm font-medium">Pausados</button>
     </div>
     <div *ngIf="loading" class="text-gray-500">Cargando...</div>
     <div *ngIf="!loading && departments.length === 0" class="text-gray-400 text-sm">No tenés departamentos aún.</div>

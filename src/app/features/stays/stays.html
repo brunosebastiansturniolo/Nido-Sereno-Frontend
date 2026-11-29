@@ -764,15 +764,15 @@
       <button type="button" (click)="toggleStayFilter('PROGRAMMED')" [attr.aria-pressed]="isStayFilterSelected('PROGRAMMED')"
         [class.bg-emerald-600]="isStayFilterSelected('PROGRAMMED')" [class.text-white]="isStayFilterSelected('PROGRAMMED')"
         [class.bg-gray-100]="!isStayFilterSelected('PROGRAMMED')" [class.text-gray-700]="!isStayFilterSelected('PROGRAMMED')"
-        class="rounded-full px-3 py-1.5 text-sm font-medium hover:bg-emerald-100">Por llegar / Programada</button>
+        class="filter-tag rounded-full px-3 py-1.5 text-sm font-medium hover:bg-emerald-100">Por llegar / Programada</button>
       <button type="button" (click)="toggleStayFilter('IN_PROGRESS')" [attr.aria-pressed]="isStayFilterSelected('IN_PROGRESS')"
         [class.bg-emerald-600]="isStayFilterSelected('IN_PROGRESS')" [class.text-white]="isStayFilterSelected('IN_PROGRESS')"
         [class.bg-gray-100]="!isStayFilterSelected('IN_PROGRESS')" [class.text-gray-700]="!isStayFilterSelected('IN_PROGRESS')"
-        class="rounded-full px-3 py-1.5 text-sm font-medium hover:bg-emerald-100">En curso</button>
+        class="filter-tag rounded-full px-3 py-1.5 text-sm font-medium hover:bg-emerald-100">En curso</button>
       <button type="button" (click)="toggleStayFilter('COMPLETED')" [attr.aria-pressed]="isStayFilterSelected('COMPLETED')"
         [class.bg-emerald-600]="isStayFilterSelected('COMPLETED')" [class.text-white]="isStayFilterSelected('COMPLETED')"
         [class.bg-gray-100]="!isStayFilterSelected('COMPLETED')" [class.text-gray-700]="!isStayFilterSelected('COMPLETED')"
-        class="rounded-full px-3 py-1.5 text-sm font-medium hover:bg-emerald-100">Completada / Finalizada</button>
+        class="filter-tag rounded-full px-3 py-1.5 text-sm font-medium hover:bg-emerald-100">Completada / Finalizada</button>
     </div>
     <div *ngIf="loading" class="text-gray-500">Cargando...</div>
     <div *ngIf="!loading && stays.length === 0" class="text-gray-400 text-sm">No tenés estadías aún.</div>

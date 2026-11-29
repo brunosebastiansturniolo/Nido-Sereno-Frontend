@@ -2,10 +2,10 @@ import { expect, test } from '@playwright/test';
 
 test('guía interactivamente los ejemplos avanzados sin salir del recorrido', async ({ page }) => {
   await page.goto('/#/tutorial');
-  await page.getByRole('button', { name: '✨ Explorar ejemplos avanzados' }).click();
+  await page.getByRole('button', { name: 'Explorar ejemplos avanzados' }).click();
 
   const dialog = page.getByRole('dialog');
-  await expect(dialog.getByRole('heading', { name: '📊 La agenda cambia con lo que ocurre' })).toBeVisible();
+  await expect(dialog.getByRole('heading', { name: 'La agenda cambia con lo que ocurre' })).toBeVisible();
   await expect(dialog).toContainText('Antes del check-in');
   await dialog.getByRole('button', { name: 'Simular check-in' }).click();
   await expect(dialog.getByTestId('advanced-dashboard-occupancy')).toContainText('Ocupada');
@@ -49,15 +49,45 @@ test('guía interactivamente los ejemplos avanzados sin salir del recorrido', as
   await dialog.getByRole('button', { name: 'Simular check-out' }).click();
   await expect(dialog.getByTestId('advanced-stay-status')).toContainText('Completada');
   await expect(dialog.getByTestId('advanced-checkout-result')).toContainText('Limpieza requerida');
-  await expect(dialog.getByTestId('advanced-checkout-result')).toContainText('★★★★');
+  await expect(dialog.getByTestId('advanced-checkout-result')).toContainText('(4.0/5)');
   await dialog.getByRole('button', { name: 'Finalizar recorrido' }).click();
   await expect(dialog).toHaveCount(0);
+});
+
+test('recorre la máquina del tiempo del dashboard con varias reservas y estadías', async ({ page }) => {
+  await page.goto('/#/tutorial');
+  await page.getByRole('button', { name: 'Explorar ejemplos avanzados' }).click();
+  await page.getByTestId('start-dashboard-time-travel-demo').click();
+
+  const guide = page.getByTestId('dashboard-time-travel-guide');
+  await expect(guide).toBeVisible();
+  await expect(guide.getByTestId('dashboard-time-travel-reservations')).toContainText('Reservas: 4');
+  await expect(guide.getByTestId('dashboard-time-travel-stays')).toContainText('Estadías: 0');
+
+  const cabana = page.getByTestId('tutorial-dashboard-department').filter({ hasText: 'Cabaña Norte' });
+  await expect(cabana).toHaveAttribute('data-state', 'FREE');
+  await guide.getByRole('button', { name: 'Primer ingreso' }).click();
+  await expect(guide.getByTestId('dashboard-time-travel-stays')).toContainText('Estadías: 1 · En curso: 1');
+  await expect(cabana).toHaveAttribute('data-state', 'OCCUPIED');
+
+  await guide.getByRole('button', { name: 'Segundo ingreso' }).click();
+  await expect(guide.getByTestId('dashboard-time-travel-stays')).toContainText('Estadías: 2 · En curso: 2');
+  await guide.getByRole('button', { name: 'Primera salida' }).click();
+  await expect(guide.getByTestId('dashboard-time-travel-stays')).toContainText('Finalizadas: 1');
+  await expect(cabana).toHaveAttribute('data-state', 'FREE');
+
+  await guide.getByRole('button', { name: 'Última salida' }).click();
+  await expect(guide.getByTestId('dashboard-time-travel-stays')).toContainText('Estadías: 3 · En curso: 0 · Finalizadas: 3');
+  await guide.getByRole('button', { name: 'Reserva pendiente' }).click();
+  await expect(guide.getByTestId('dashboard-time-travel-reservations')).toContainText('Pendientes: 1');
+  await expect(cabana).toHaveAttribute('data-state', 'OCCUPIED');
+  await expect(guide).toContainText('aunque todavía no haya un check-in');
 });
 
 test('mantiene los ejemplos avanzados dentro del viewport móvil', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/#/tutorial');
-  await page.getByRole('button', { name: '✨ Explorar ejemplos avanzados' }).click();
+  await page.getByRole('button', { name: 'Explorar ejemplos avanzados' }).click();
 
   const dialog = page.getByRole('dialog');
   for (let step = 0; step < 6; step++) {

@@ -49,6 +49,7 @@ export class TutorialService {
   private _tenantId = 0;
   private _stayId = 0;
   private _classId = 0;
+  private dashboardTimeTravelDemoBaseTime: string | null = null;
 
   // Data stores (signals)
   private _complexes = signal<TutorialComplex[]>([]);
@@ -662,6 +663,109 @@ export class TutorialService {
   // DASHBOARD DATA
   // ==========================================
 
+  loadDashboardTimeTravelDemo(): string {
+    if (this.dashboardTimeTravelDemoBaseTime) return this.dashboardTimeTravelDemoBaseTime;
+
+    const baseTime = this.currentTime();
+    this.dashboardTimeTravelDemoBaseTime = baseTime;
+    const dateOffset = (days: number) => this.dateController.getDateStrOffset(days);
+    const complex = this.createComplex('Los Arrayanes · demo temporal', 'Bariloche, Río Negro', 'Datos ficticios para recorrer el dashboard con el reloj del tutorial.');
+    const createDemoDepartment = (nombre: string, precioPorNoche: number) => this.createDepartment({
+      nombre,
+      numeroHabitaciones: 2,
+      precioPorNoche,
+      porcentajeSeniaRequerida: 80,
+      baseCalculoSenia: 'NIGHT_PRICE',
+      tamanoM2: 65,
+      incluyeCochera: false,
+      incluyeDesayuno: true,
+      tieneCocina: false,
+      tieneWifi: true,
+      tienePileta: false,
+      complexId: complex.id
+    });
+    const cabana = createDemoDepartment('Cabaña Norte', 80000);
+    const suite = createDemoDepartment('Suite Lago', 100000);
+    const monoambiente = createDemoDepartment('Monoambiente', 60000);
+    const createDemoReservation = (details: {
+      firstName: string;
+      lastName: string;
+      documentNumber: string;
+      phoneNumber: string;
+      departmentId: number;
+      pricePerNight: number;
+      checkInOffset: number;
+      checkOutOffset: number;
+      paid: number;
+    }) => {
+      const nights = details.checkOutOffset - details.checkInOffset;
+      return this.createReservation({
+        firstName: details.firstName,
+        lastName: details.lastName,
+        documentNumber: details.documentNumber,
+        cantidadPersonas: 2,
+        fechaCheckIn: dateOffset(details.checkInOffset),
+        fechaCheckOut: dateOffset(details.checkOutOffset),
+        horaCheckInPlaneada: '13:00',
+        horaCheckOutPlaneada: '10:00',
+        cantidadVehiculos: 0,
+        phoneNumber: details.phoneNumber,
+        departmentId: details.departmentId,
+        precioTotal: details.pricePerNight * nights,
+        montoSenia: details.paid
+      });
+    };
+
+    const createCompletedDemoStay = (reservation: TutorialReservation, tenantDetails: {
+      firstName: string;
+      lastName: string;
+      documentNumber: string;
+    }) => {
+      const tenant = this.createOrUpdateTenant({
+        ...tenantDetails,
+        email: `${tenantDetails.firstName.toLowerCase()}@tutorial.example`,
+        phoneNumber: '1199990000',
+        dateOfBirth: '1990-01-01'
+      });
+      const stay = this.checkIn({
+        reservationId: reservation.id,
+        departmentId: reservation.departmentId,
+        fechaHoraCheckInReal: `${reservation.fechaCheckIn}T13:00`,
+        fechaCheckOutPlaneada: reservation.fechaCheckOut,
+        comentariosCheckIn: 'Estadía de ejemplo para el recorrido temporal.',
+        tenants: [tenant]
+      });
+      this.checkOut(stay.id, {
+        fechaHoraCheckOutReal: `${reservation.fechaCheckOut}T10:00`,
+        comentariosCheckOut: 'Salida de ejemplo para el recorrido temporal.',
+        estadoDepartamento: 'GOOD'
+      });
+    };
+
+    const carla = createDemoReservation({
+      firstName: 'Carla', lastName: 'Méndez', documentNumber: '30123456', phoneNumber: '1111110001',
+      departmentId: cabana.id, pricePerNight: 80000, checkInOffset: 1, checkOutOffset: 3, paid: 64000
+    });
+    const mateo = createDemoReservation({
+      firstName: 'Mateo', lastName: 'Ríos', documentNumber: '30123457', phoneNumber: '1111110002',
+      departmentId: suite.id, pricePerNight: 100000, checkInOffset: 2, checkOutOffset: 4, paid: 80000
+    });
+    const lucia = createDemoReservation({
+      firstName: 'Lucía', lastName: 'Fernández', documentNumber: '30123458', phoneNumber: '1111110003',
+      departmentId: monoambiente.id, pricePerNight: 60000, checkInOffset: 4, checkOutOffset: 6, paid: 48000
+    });
+    createDemoReservation({
+      firstName: 'Diego', lastName: 'López', documentNumber: '30123459', phoneNumber: '1111110004',
+      departmentId: cabana.id, pricePerNight: 80000, checkInOffset: 7, checkOutOffset: 9, paid: 0
+    });
+
+    createCompletedDemoStay(carla, { firstName: 'Valentina', lastName: 'Paz', documentNumber: '40123456' });
+    createCompletedDemoStay(mateo, { firstName: 'Tomás', lastName: 'Vega', documentNumber: '40123457' });
+    createCompletedDemoStay(lucia, { firstName: 'Sofía', lastName: 'Luna', documentNumber: '40123458' });
+
+    return baseTime;
+  }
+
   getDashboardData() {
     return {
       complexes: this.complexes(),
@@ -805,5 +909,6 @@ export class TutorialService {
     this._tenants.set([]);
     this._stays.set([]);
     this._classifications.set([]);
+    this.dashboardTimeTravelDemoBaseTime = null;
   }
 }

@@ -117,6 +117,19 @@ describe('DepartmentsComponent filters and pause confirmation', () => {
     expect(component.filteredDepartments.map(item => item.id)).toEqual([1, 2]);
   });
 
+  it('renders a strong visible style for the active department filter tag', () => {
+    const fixture = TestBed.createComponent(DepartmentsComponent);
+    fixture.detectChanges();
+    const activeTag = fixture.nativeElement.querySelector(
+      '[aria-label="Filtrar departamentos"] button[aria-pressed="true"]'
+    ) as HTMLButtonElement;
+
+    expect(activeTag.classList).toContain('filter-tag');
+    expect(getComputedStyle(activeTag).borderTopWidth).toBe('2px');
+    expect(getComputedStyle(activeTag).fontWeight).toBe('700');
+    expect(getComputedStyle(activeTag).boxShadow).not.toBe('none');
+  });
+
   it('warns about the nearest future booking and excludes cancelled or ongoing stays', () => {
     const today = getCurrentLocalDateString();
     const target = department(1, 1, false);

@@ -200,19 +200,19 @@
       <button type="button" (click)="showAllReservations()" [attr.aria-pressed]="isAllReservationsSelected"
         [class.bg-emerald-600]="isAllReservationsSelected" [class.text-white]="isAllReservationsSelected"
         [class.bg-gray-100]="!isAllReservationsSelected" [class.text-gray-700]="!isAllReservationsSelected"
-        class="px-3 py-1.5 rounded-full text-sm font-medium">Todas</button>
+        class="filter-tag px-3 py-1.5 rounded-full text-sm font-medium">Todas</button>
       <button type="button" (click)="toggleReservationFilter('ARRIVING')" [attr.aria-pressed]="selectedReservationFilters.has('ARRIVING')"
         [class.bg-blue-600]="selectedReservationFilters.has('ARRIVING')" [class.text-white]="selectedReservationFilters.has('ARRIVING')"
         [class.bg-gray-100]="!selectedReservationFilters.has('ARRIVING')" [class.text-gray-700]="!selectedReservationFilters.has('ARRIVING')"
-        class="px-3 py-1.5 rounded-full text-sm font-medium">Por llegar</button>
+        class="filter-tag px-3 py-1.5 rounded-full text-sm font-medium">Por llegar</button>
       <button type="button" (click)="toggleReservationFilter('IN_STAY')" [attr.aria-pressed]="selectedReservationFilters.has('IN_STAY')"
         [class.bg-emerald-600]="selectedReservationFilters.has('IN_STAY')" [class.text-white]="selectedReservationFilters.has('IN_STAY')"
         [class.bg-gray-100]="!selectedReservationFilters.has('IN_STAY')" [class.text-gray-700]="!selectedReservationFilters.has('IN_STAY')"
-        class="px-3 py-1.5 rounded-full text-sm font-medium">En estadía</button>
+        class="filter-tag px-3 py-1.5 rounded-full text-sm font-medium">En estadía</button>
       <button type="button" (click)="toggleReservationFilter('CANCELLED')" [attr.aria-pressed]="selectedReservationFilters.has('CANCELLED')"
         [class.bg-red-600]="selectedReservationFilters.has('CANCELLED')" [class.text-white]="selectedReservationFilters.has('CANCELLED')"
         [class.bg-gray-100]="!selectedReservationFilters.has('CANCELLED')" [class.text-gray-700]="!selectedReservationFilters.has('CANCELLED')"
-        class="px-3 py-1.5 rounded-full text-sm font-medium">Canceladas</button>
+        class="filter-tag px-3 py-1.5 rounded-full text-sm font-medium">Canceladas</button>
     </div>
     <div *ngIf="loading" class="text-gray-500">Cargando...</div>
     <div *ngIf="!loading && reservations.length === 0" class="text-gray-400 text-sm">No tenés reservas aún.</div>

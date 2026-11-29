@@ -117,6 +117,58 @@ describe('TutorialService time travel', () => {
     expect(tutorialService.complexes().map(item => item.id)).toContain(complex.id);
   });
 
+  it('loads a reusable dashboard agenda whose statuses and availability follow the tutorial clock', () => {
+    const baseTime = tutorialService.loadDashboardTimeTravelDemo();
+
+    expect(baseTime).toBe('2026-03-01T10:00');
+    expect(tutorialService.complexes()).toHaveSize(1);
+    expect(tutorialService.departments()).toHaveSize(3);
+    expect(tutorialService.reservations()).toHaveSize(4);
+    expect(tutorialService.reservationSummary()).toEqual({
+      total: 4, pending: 1, confirmed: 3, checkedIn: 0, completed: 0, cancelled: 0
+    });
+    expect(tutorialService.staySummary()).toEqual({ total: 0, active: 0, completed: 0 });
+
+    dateController.setDateTimeFromString('2026-03-02T14:00');
+    expect(tutorialService.reservationSummary().checkedIn).toBe(1);
+    expect(tutorialService.staySummary()).toEqual({ total: 1, active: 1, completed: 0 });
+    expect(tutorialService.departments().find(department => department.nombre === 'Cabaña Norte')?.disponible).toBeFalse();
+
+    dateController.setDateTimeFromString('2026-03-03T16:00');
+    expect(tutorialService.reservationSummary().checkedIn).toBe(2);
+    expect(tutorialService.staySummary()).toEqual({ total: 2, active: 2, completed: 0 });
+
+    dateController.setDateTimeFromString('2026-03-04T11:00');
+    expect(tutorialService.reservationSummary().completed).toBe(1);
+    expect(tutorialService.reservationSummary().checkedIn).toBe(1);
+    expect(tutorialService.staySummary()).toEqual({ total: 2, active: 1, completed: 1 });
+    expect(tutorialService.departments().find(department => department.nombre === 'Cabaña Norte')?.disponible).toBeTrue();
+
+    dateController.setDateTimeFromString('2026-03-07T11:00');
+    expect(tutorialService.reservationSummary().completed).toBe(3);
+    expect(tutorialService.staySummary()).toEqual({ total: 3, active: 0, completed: 3 });
+    expect(tutorialService.departments().every(department => department.disponible)).toBeTrue();
+
+    dateController.setDateTimeFromString('2026-03-08T14:00');
+    expect(tutorialService.reservationSummary().pending).toBe(1);
+    expect(tutorialService.stays()).toHaveSize(3);
+    expect(tutorialService.departments().find(department => department.nombre === 'Cabaña Norte')?.disponible).toBeFalse();
+
+    dateController.setDateTimeFromString('2026-03-01T10:00');
+    expect(tutorialService.reservationSummary().confirmed).toBe(3);
+    expect(tutorialService.stays()).toHaveSize(0);
+    expect(tutorialService.departments().every(department => department.disponible)).toBeTrue();
+  });
+
+  it('does not duplicate the dashboard time-travel examples when loaded more than once', () => {
+    tutorialService.loadDashboardTimeTravelDemo();
+    tutorialService.loadDashboardTimeTravelDemo();
+
+    expect(tutorialService.complexes()).toHaveSize(1);
+    expect(tutorialService.departments()).toHaveSize(3);
+    expect(tutorialService.reservations()).toHaveSize(4);
+  });
+
   it('keeps schedule changes in the tutorial timeline when moving backwards and forwards', () => {
     const reservation = tutorialService.createReservation({
       firstName: 'Carla',

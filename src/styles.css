@@ -37,3 +37,29 @@
   --color-gray-900: #172f25;
   --color-gray-950: #0b2018;
 }
+
+.filter-tag {
+  border: 2px solid var(--color-gray-300);
+  transition: border-color 150ms ease, box-shadow 150ms ease, transform 150ms ease;
+}
+
+.filter-tag:hover:not([aria-pressed='true']) {
+  border-color: var(--color-emerald-500);
+}
+
+.filter-tag[aria-pressed='true'] {
+  border-color: var(--color-emerald-950);
+  box-shadow: 0 0 0 2px var(--color-gray-50), 0 0 0 4px var(--color-emerald-700), 0 2px 6px rgb(11 32 24 / 18%);
+  font-weight: 700;
+}
+
+.filter-tag:focus-visible {
+  outline: 3px solid var(--color-emerald-400);
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .filter-tag {
+    transition: none;
+  }
+}

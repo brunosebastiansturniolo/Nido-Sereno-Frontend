@@ -906,6 +906,30 @@
     <div *ngIf="currentSection() === 'dashboard'" class="p-4 lg:p-6">
       <h1 class="text-xl lg:text-2xl font-bold text-gray-800 mb-4 lg:mb-6"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-chart"></use></svg> Dashboard</h1>
 
+      <section *ngIf="dashboardTimeTravelGuide()" data-testid="dashboard-time-travel-guide" aria-labelledby="dashboard-time-travel-title" class="mb-6 rounded-xl border border-emerald-200 bg-emerald-50 p-4 lg:p-6">
+        <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <div>
+            <h2 id="dashboard-time-travel-title" class="text-lg font-bold text-emerald-950">Máquina del tiempo del Dashboard</h2>
+            <p class="mt-1 text-sm text-emerald-900">{{ getDashboardTimeTravelStage().description }}</p>
+            <p class="mt-2 text-xs text-emerald-800">Fecha observada: {{ simulatedDateTimeDisplay() }} · Datos de ejemplo solo en la memoria del tutorial.</p>
+          </div>
+          <button type="button" (click)="closeDashboardTimeTravelGuide()" class="shrink-0 rounded-lg bg-white px-3 py-2 text-sm font-medium text-emerald-900 ring-1 ring-emerald-300">Cerrar guía</button>
+        </div>
+        <div class="mt-4 flex flex-wrap gap-2" role="group" aria-label="Hitos de la máquina del tiempo">
+          <button *ngFor="let stage of dashboardTimeTravelStages; let index = index" type="button"
+            (click)="setDashboardTimeTravelStage(index)" [attr.aria-pressed]="dashboardTimeTravelStep() === index"
+            [class.bg-emerald-700]="dashboardTimeTravelStep() === index" [class.text-white]="dashboardTimeTravelStep() === index"
+            class="rounded-full border border-emerald-300 bg-white px-3 py-1.5 text-sm font-medium text-emerald-900 hover:bg-emerald-100">
+            {{ stage.label }}
+          </button>
+        </div>
+        <div class="mt-4 grid grid-cols-1 gap-2 text-sm sm:grid-cols-2">
+          <p data-testid="dashboard-time-travel-reservations" class="rounded-lg bg-white p-3">Reservas: {{ reservationSummary().total }} · Pendientes: {{ reservationSummary().pending }} · Confirmadas: {{ reservationSummary().confirmed }} · Alojados: {{ reservationSummary().checkedIn }} · Completadas: {{ reservationSummary().completed }}</p>
+          <p data-testid="dashboard-time-travel-stays" class="rounded-lg bg-white p-3">Estadías: {{ staySummary().total }} · En curso: {{ staySummary().active }} · Finalizadas: {{ staySummary().completed }}</p>
+        </div>
+        <p class="mt-3 text-xs text-emerald-800">También podés mover el reloj desde el menú lateral. Los estados y la disponibilidad se reconstruyen para la fecha elegida; volvé a un hito para comparar.</p>
+      </section>
+
       <div *ngIf="complexes().length === 0 && departments().length === 0" class="bg-white rounded-xl shadow p-6 text-center">
         <span class="text-5xl mb-4 block"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-construction"></use></svg></span>
         <h3 class="text-lg font-semibold text-gray-700 mb-2">No hay datos aún</h3>
@@ -1045,6 +1069,17 @@
                 </div>
                 <div class="w-full bg-gray-200 rounded-full h-2">
                   <div class="bg-emerald-500 h-2 rounded-full" [style.width]="(cs.totalDepartments > 0 ? cs.occupiedDepartments / cs.totalDepartments * 100 : 0) + '%'"></div>
+                </div>
+              </div>
+              <div *ngIf="getDashboardDepartments(cs.complex.id).length > 0" class="mt-4 border-t pt-3">
+                <p class="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500">Estado de cada unidad</p>
+                <div *ngFor="let department of getDashboardDepartments(cs.complex.id)" data-testid="tutorial-dashboard-department"
+                  [attr.data-state]="department.disponible ? 'FREE' : 'OCCUPIED'"
+                  class="flex items-center justify-between gap-2 border-t border-gray-100 py-2 text-sm first:border-0">
+                  <span class="min-w-0 truncate font-medium text-gray-700">{{ department.nombre }}</span>
+                  <span [class.text-emerald-700]="department.disponible" [class.text-red-700]="!department.disponible" class="shrink-0 font-semibold">
+                    {{ department.pausado ? 'Pausado' : department.disponible ? 'Libre' : 'Ocupado' }}
+                  </span>
                 </div>
               </div>
             </div>
@@ -1450,6 +1485,12 @@
           <div class="flex flex-col gap-2 sm:flex-row">
             <button type="button" (click)="advancedDashboardAtCheckIn.set(false)" class="rounded-lg bg-gray-100 px-4 py-2 text-sm font-medium text-gray-700">Ver antes del ingreso</button>
             <button type="button" (click)="advancedDashboardAtCheckIn.set(true)" class="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white">Simular check-in</button>
+          </div>
+          <div class="rounded-lg border border-emerald-200 bg-emerald-50 p-4">
+            <p class="text-sm text-emerald-900">¿Querés ver una agenda completa cambiando la fecha del tutorial?</p>
+            <button type="button" data-testid="start-dashboard-time-travel-demo" (click)="startDashboardTimeTravelDemo()" class="mt-3 rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800">
+              Cargar ejemplos y abrir el Dashboard
+            </button>
           </div>
         </div>
 

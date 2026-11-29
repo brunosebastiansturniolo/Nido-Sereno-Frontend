@@ -20,6 +20,7 @@ type TutorialReservationFilter = 'ARRIVING' | 'IN_STAY' | 'CANCELLED';
 type TutorialStayFilter = 'PROGRAMMED' | 'IN_PROGRESS' | 'COMPLETED';
 type AdvancedArrivalScenario = 'on-time' | 'early' | 'late';
 type AdvancedTutorialDemo = 'dashboard' | 'availability' | 'deposit' | 'guests' | 'dates' | 'checkout';
+type DashboardTimeTravelStage = { label: string; dayOffset: number; hour: number | null; description: string };
 type TutorialStayRow = {
   id: number;
   actualStayId: number | null;
@@ -229,6 +230,9 @@ export class TutorialComponent {
   tutorialModalTotalSteps = signal(0);
   showAdvancedTutorial = signal(false);
   advancedTutorialStep = signal(0);
+  dashboardTimeTravelGuide = signal(false);
+  dashboardTimeTravelStep = signal(0);
+  private dashboardTimeTravelAnchor = signal<Date | null>(null);
   advancedDashboardAtCheckIn = signal(false);
   advancedDepositAmount = signal(32000);
   advancedExistingCheckOutTime = signal('10:00');
@@ -238,12 +242,21 @@ export class TutorialComponent {
   advancedStayCompleted = signal(false);
   advancedDepartmentCondition = signal<'GOOD' | 'CLEANING_REQUIRED'>('GOOD');
   advancedClassificationScore = signal<number | null>(null);
+  readonly dashboardTimeTravelStages: DashboardTimeTravelStage[] = [
+    { label: 'Hoy', dayOffset: 0, hour: null, description: 'Las reservas ya están cargadas, pero todavía no comenzó ninguna de estas estadías. Revisá los totales y las unidades libres.' },
+    { label: 'Primer ingreso', dayOffset: 1, hour: 14, description: 'Carla llegó a Cabaña Norte: aparece una estadía en curso y la unidad pasa a ocupada.' },
+    { label: 'Segundo ingreso', dayOffset: 2, hour: 16, description: 'Mateo ya ingresó a Suite Lago. El dashboard refleja dos estadías en curso en unidades distintas.' },
+    { label: 'Primera salida', dayOffset: 3, hour: 11, description: 'Carla registró el check-out: su estadía y reserva quedan completadas y Cabaña Norte vuelve a estar libre.' },
+    { label: 'Tercer ingreso', dayOffset: 4, hour: 14, description: 'Mateo ya salió y Sofía ingresó a Monoambiente. Observá cómo cambian los estados y la ocupación.' },
+    { label: 'Última salida', dayOffset: 6, hour: 11, description: 'Las tres estadías de ejemplo terminaron; las unidades quedan libres para nuevas reservas.' },
+    { label: 'Reserva pendiente', dayOffset: 7, hour: 14, description: 'La reserva de Diego sigue pendiente, pero su período bloquea Cabaña Norte aunque todavía no haya un check-in.' }
+  ];
   readonly advancedTutorialSlides: Array<{ icon: string; title: string; content: string; note?: string; demo: AdvancedTutorialDemo }> = [
     {
       icon: 'chart',
       title: 'La agenda cambia con lo que ocurre',
-      content: 'Probá avanzar hasta el día de llegada: una unidad que estaba disponible para una reserva futura pasa a estar ocupada cuando se registra el check-in.',
-      note: 'El ejemplo usa datos ficticios y no crea ni modifica registros.',
+      content: 'Cargá varios ejemplos y abrí el dashboard. Después viajá por los hitos para observar cómo cambian los estados de las reservas, las estadías y la disponibilidad de cada unidad.',
+      note: 'Los datos son ficticios y viven solo en la memoria del tutorial; no se envían ni guardan en la aplicación real.',
       demo: 'dashboard'
     },
     {
@@ -458,6 +471,7 @@ export class TutorialComponent {
   }
 
   startAdvancedTutorial(): void {
+    this.dashboardTimeTravelGuide.set(false);
     this.advancedTutorialStep.set(0);
     this.advancedDashboardAtCheckIn.set(false);
     this.advancedDepositAmount.set(32000);
@@ -469,6 +483,40 @@ export class TutorialComponent {
     this.advancedDepartmentCondition.set('GOOD');
     this.advancedClassificationScore.set(null);
     this.showAdvancedTutorial.set(true);
+  }
+
+  startDashboardTimeTravelDemo(): void {
+    const baseTime = this.tutorialService.loadDashboardTimeTravelDemo();
+    this.dashboardTimeTravelAnchor.set(new Date(baseTime));
+    this.dashboardTimeTravelGuide.set(true);
+    this.showAdvancedTutorial.set(false);
+    this.setDashboardTimeTravelStage(0);
+    this.navigate('dashboard');
+  }
+
+  setDashboardTimeTravelStage(index: number): void {
+    const stage = this.dashboardTimeTravelStages[index];
+    const anchor = this.dashboardTimeTravelAnchor();
+    if (!stage || !anchor) return;
+
+    const date = new Date(anchor);
+    date.setDate(date.getDate() + stage.dayOffset);
+    if (stage.hour !== null) date.setHours(stage.hour, 0, 0, 0);
+    this.dateController.setDate(date);
+    this.dashboardTimeTravelStep.set(index);
+    this.checkoutForm.update(form => ({ ...form, fechaHoraCheckOutReal: this.dateController.simulatedDateTimeStr() }));
+  }
+
+  getDashboardTimeTravelStage(): DashboardTimeTravelStage {
+    return this.dashboardTimeTravelStages[this.dashboardTimeTravelStep()] || this.dashboardTimeTravelStages[0];
+  }
+
+  closeDashboardTimeTravelGuide(): void {
+    this.dashboardTimeTravelGuide.set(false);
+  }
+
+  getDashboardDepartments(complexId: number): TutorialDepartment[] {
+    return this.departments().filter(department => department.complexId === complexId);
   }
 
   previousAdvancedTutorialStep(): void {
@@ -1723,6 +1771,10 @@ export class TutorialComponent {
 
   resetTutorial(): void {
     this.tutorialService.resetAll();
+    this.dashboardTimeTravelGuide.set(false);
+    this.dashboardTimeTravelStep.set(0);
+    this.dashboardTimeTravelAnchor.set(null);
+    this.showAdvancedTutorial.set(false);
     this.reservationPriceManuallyModified = false;
     this.reservationDepositManuallyModified = false;
     this.calculateReservationPricing();
