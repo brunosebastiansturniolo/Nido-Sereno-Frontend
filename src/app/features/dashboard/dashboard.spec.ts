@@ -114,4 +114,18 @@ describe('DashboardComponent department availability', () => {
       'hover:ring-2'
     ]));
   });
+
+  it('keeps a visible action cue on complex cards for touch users', () => {
+    const complexCard = fixture.nativeElement.querySelector(
+      'button[aria-label="Ver detalle de El Mirador"]'
+    ) as HTMLButtonElement | null;
+
+    expect(complexCard).not.toBeNull();
+    if (!complexCard) return;
+
+    expect(complexCard.classList).toContain('complex-summary-card');
+    const actionCue = complexCard.querySelector('.complex-card-action');
+    expect(actionCue?.textContent).toContain('Ver disponibilidad de departamentos');
+    expect(actionCue?.textContent).toContain('→');
+  });
 });

@@ -1,1 +1,23 @@
 /* Dashboard styles */
+
+@media (max-width: 767px) and (hover: none) and (pointer: coarse) {
+  .complex-summary-card {
+    border-color: #cbd9cf;
+    box-shadow: 0 2px 6px rgb(23 74 53 / 8%);
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .complex-card-action {
+    border-top: 1px solid rgb(23 74 53 / 16%);
+    font-weight: 600;
+    padding-top: 0.625rem;
+  }
+
+  .complex-summary-card:active {
+    background-color: #f0f7f2;
+    border-color: #174a35;
+    box-shadow: 0 0 0 2px rgb(23 74 53 / 16%);
+    transform: scale(0.985);
+    transition: transform 100ms ease-out, background-color 100ms ease-out, border-color 100ms ease-out;
+  }
+}

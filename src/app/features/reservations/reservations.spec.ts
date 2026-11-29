@@ -81,6 +81,24 @@ describe('ReservationsComponent', () => {
       .some((cell: any) => cell.textContent.trim() === 'D2')).toBeTrue();
   });
 
+  it('includes the complex name in the department selector', () => {
+    const fixture = TestBed.createComponent(ReservationsComponent);
+    fixture.detectChanges();
+    fixture.componentInstance.departments = [{
+      id: 5,
+      nombre: 'B1',
+      complexNombre: 'El Mirador',
+      precioPorNoche: 10000,
+      pausado: false
+    } as DepartmentResponse];
+    fixture.detectChanges();
+
+    const options = fixture.nativeElement.querySelectorAll(
+      'select[formcontrolname="departmentId"] option'
+    ) as NodeListOf<HTMLOptionElement>;
+    expect(Array.from(options).some(option => option.textContent?.includes('B1 (10000$/noche), El Mirador'))).toBeTrue();
+  });
+
   it('filters arrivals from today by pending or confirmed status', () => {
     const today = getCurrentLocalDateString();
     const tomorrow = addNightsToDate(today, 1);

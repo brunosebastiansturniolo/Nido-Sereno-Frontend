@@ -131,6 +131,51 @@ describe('StaysComponent pricing', () => {
     expect(fixture.nativeElement.querySelector('[data-testid="checkin-date-mismatch"]')).toBeNull();
   });
 
+  it('marks a checkout date that differs from the planned stay checkout in red', () => {
+    component.isCheckInView = false;
+    component.checkoutStayId = 44;
+    component.stays = [{ id: 44, fechaCheckOutPlaneada: '2025-01-13' } as StayResponse];
+    component.checkoutForm.patchValue({ fechaHoraCheckOutReal: '2025-01-14T10:00' });
+    fixture.detectChanges();
+
+    const dateInput = fixture.nativeElement.querySelector(
+      'input[formcontrolname="fechaHoraCheckOutReal"]'
+    ) as HTMLInputElement;
+    const warning = fixture.nativeElement.querySelector('[data-testid="checkout-date-mismatch"]');
+
+    expect(dateInput.classList).toContain('border-red-500');
+    expect(dateInput.classList).toContain('text-red-700');
+    expect(warning?.textContent).toContain('No coincide con el check-out planeado de la reserva (2025-01-13)');
+
+    component.checkoutForm.patchValue({ fechaHoraCheckOutReal: '2025-01-13T10:00' });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[data-testid="checkout-date-mismatch"]')).toBeNull();
+    expect(dateInput.classList).not.toContain('border-red-500');
+  });
+
+  it('includes the complex name in check-in department selectors', () => {
+    component.departments = [{
+      id: 9,
+      nombre: 'B1',
+      complexNombre: 'El Mirador',
+      precioPorNoche: 12000,
+      pausado: false
+    } as DepartmentResponse];
+    component.isCheckInView = true;
+    component.checkInMode = 'express';
+    fixture.detectChanges();
+
+    let options = fixture.nativeElement.querySelectorAll(
+      'select[formcontrolname="departmentId"] option'
+    ) as NodeListOf<HTMLOptionElement>;
+    expect(Array.from(options).some(option => option.textContent?.includes('B1, El Mirador'))).toBeTrue();
+
+    component.checkInMode = 'retroactive';
+    fixture.detectChanges();
+    options = fixture.nativeElement.querySelectorAll('select[formcontrolname="departmentId"] option');
+    expect(Array.from(options).some(option => option.textContent?.includes('B1, El Mirador'))).toBeTrue();
+  });
+
   it('uses the check-in date entered in the form when requiring a mismatch justification', () => {
     const plannedDate = getCurrentLocalDateString();
     const actualDate = addNightsToDate(plannedDate, 1);

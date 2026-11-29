@@ -151,7 +151,7 @@
             <label class="block text-sm font-medium text-gray-700 mb-1">Departamento</label>
             <select formControlName="departmentId" class="w-full px-4 py-2 border rounded-lg">
               <option value="" disabled>Seleccioná un departamento</option>
-              <option *ngFor="let d of departments" [ngValue]="d.id" [disabled]="d.pausado">{{ d.nombre }}{{ d.pausado ? ' · Pausado' : '' }}</option>
+              <option *ngFor="let d of departments" [ngValue]="d.id" [disabled]="d.pausado">{{ d.nombre }}, {{ d.complexNombre || 'Sin complejo asignado' }}{{ d.pausado ? ' · Pausado' : '' }}</option>
             </select>
           </div>
           <div>
@@ -529,7 +529,7 @@
             <label class="block text-sm font-medium text-gray-700 mb-1">Departamento</label>
             <select formControlName="departmentId" class="w-full px-4 py-2 border rounded-lg">
               <option value="" disabled>Seleccioná un departamento</option>
-              <option *ngFor="let d of departments" [ngValue]="d.id">{{ d.nombre }}{{ d.pausado ? ' · Pausado' : '' }}</option>
+              <option *ngFor="let d of departments" [ngValue]="d.id">{{ d.nombre }}, {{ d.complexNombre || 'Sin complejo asignado' }}{{ d.pausado ? ' · Pausado' : '' }}</option>
             </select>
           </div>
           <div>
@@ -717,7 +717,12 @@
       <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div>
           <label class="block text-sm font-medium text-gray-700 mb-1">Fecha y hora de check-out *</label>
-          <input formControlName="fechaHoraCheckOutReal" type="datetime-local" class="w-full px-4 py-2 border rounded-lg" />
+          <input formControlName="fechaHoraCheckOutReal" type="datetime-local"
+            [class.border-red-500]="checkoutDateMismatch" [class.text-red-700]="checkoutDateMismatch"
+            class="w-full px-4 py-2 border rounded-lg" />
+          <p *ngIf="checkoutDateMismatch" role="status" data-testid="checkout-date-mismatch" class="text-red-600 text-xs mt-1">
+            No coincide con el check-out planeado de la reserva ({{ checkoutPlannedDate }}).
+          </p>
         </div>
         <div>
           <label class="block text-sm font-medium text-gray-700 mb-1">Estado del departamento *</label>

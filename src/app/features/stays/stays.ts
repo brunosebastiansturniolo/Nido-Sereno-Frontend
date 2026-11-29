@@ -66,6 +66,16 @@ export class StaysComponent implements OnInit {
       && actualCheckInDate !== this.selectedReservation.fechaCheckIn);
   }
 
+  get checkoutPlannedDate(): string | null {
+    return this.stays.find(stay => stay.id === this.checkoutStayId)?.fechaCheckOutPlaneada ?? null;
+  }
+
+  get checkoutDateMismatch(): boolean {
+    const actualCheckOutDate = this.checkoutForm?.get('fechaHoraCheckOutReal')?.value?.slice(0, 10);
+    return Boolean(this.checkoutPlannedDate && actualCheckOutDate
+      && actualCheckOutDate !== this.checkoutPlannedDate);
+  }
+
   get filteredStays(): StayResponse[] {
     if (this.selectedStayFilters.size === 0) return this.stays;
     return this.stays.filter(stay => this.selectedStayFilters.has(this.getStayFilter(stay)));
