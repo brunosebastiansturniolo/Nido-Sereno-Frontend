@@ -379,6 +379,39 @@
           </div>
         </div>
 
+        <!-- Stay States -->
+        <div data-testid="tutorial-stay-states" class="bg-white rounded-xl shadow p-6 mb-6">
+          <h2 class="text-xl font-bold text-gray-800 mb-2">Estados de una Estadía</h2>
+          <p class="text-sm text-gray-600 mb-4">La estadía registra la ocupación real del departamento y tiene un ciclo distinto al de la reserva.</p>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <div class="rounded-lg border border-yellow-200 bg-yellow-50 p-4">
+              <span class="inline-block rounded-lg bg-yellow-100 px-3 py-1.5 text-sm font-semibold text-yellow-800">PENDING</span>
+              <h3 class="font-semibold text-gray-800 mt-2">Por llegar / Programada</h3>
+              <p class="text-sm text-gray-600 mt-1">La llegada está prevista, pero todavía no se registró el check-in real.</p>
+            </div>
+            <div class="rounded-lg border border-blue-200 bg-blue-50 p-4">
+              <span class="inline-block rounded-lg bg-blue-100 px-3 py-1.5 text-sm font-semibold text-blue-800">IN_PROGRESS</span>
+              <h3 class="font-semibold text-gray-800 mt-2">En curso</h3>
+              <p class="text-sm text-gray-600 mt-1">Se registró el check-in real y los inquilinos están alojados en el departamento.</p>
+            </div>
+            <div class="rounded-lg border border-gray-200 bg-gray-50 p-4">
+              <span class="inline-block rounded-lg bg-gray-200 px-3 py-1.5 text-sm font-semibold text-gray-800">COMPLETED</span>
+              <h3 class="font-semibold text-gray-800 mt-2">Completada / Finalizada</h3>
+              <p class="text-sm text-gray-600 mt-1">Se registró el check-out real y terminó la ocupación.</p>
+            </div>
+          </div>
+
+          <div data-testid="tutorial-reservation-stay-relationship" class="mt-5 rounded-lg border border-emerald-200 bg-emerald-50 p-4">
+            <h3 class="font-semibold text-emerald-900">Cómo se relacionan la Reserva y la Estadía</h3>
+            <p class="text-sm text-emerald-900 mt-1">La reserva guarda el compromiso, las fechas previstas y los datos del reservante; la estadía registra quiénes llegaron y las fechas reales de entrada y salida. Son registros distintos, con estados propios, y pueden vincularse entre sí.</p>
+            <ul class="mt-2 space-y-1 text-sm text-emerald-900">
+              <li>• Al hacer check-in desde una reserva, se vincula o activa su estadía y queda registrada la llegada real.</li>
+              <li>• El check-out real finaliza la estadía; el estado de la reserva no sustituye al estado de ocupación.</li>
+              <li>• El check-in express crea una reserva y su estadía vinculada; una estadía retroactiva puede existir sin reserva.</li>
+            </ul>
+          </div>
+        </div>
+
         <!-- Stay Modes -->
         <div class="bg-white rounded-xl shadow p-6">
           <h2 class="text-xl font-bold text-gray-800 mb-4">3 Formas de hacer Check-In</h2>
