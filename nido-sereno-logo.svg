@@ -1,9 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-labelledby="title">
   <title id="title">Nido Sereno</title>
-  <rect width="128" height="128" fill="#0c2118"/>
-  <rect x="7" y="7" width="114" height="114" rx="25" fill="#fff8e9"/>
-  <path d="M28 62 63 31l27 24V43h10v21l8 7H91L63 47 35 71H19z" fill="#00583b"/>
-  <path d="M57 56h6v6h-6zm9 0h6v6h-6zm-9 9h6v6h-6zm9 0h6v6h-6z" fill="#00583b"/>
-  <path d="M62 100C48 83 32 80 28 64c19-2 34 8 34 29zm4 0c14-17 30-20 34-36-19-2-34 8-34 29z" fill="#78b52a"/>
-  <path d="M64 101V79m0 22C59 85 48 76 41 72m23 29c5-16 16-25 23-29" fill="none" stroke="#fff8e9" stroke-linecap="round" stroke-width="2.5"/>
+  <rect width="128" height="128" rx="30" fill="#06452f"/>
+  <rect x="8" y="8" width="112" height="112" rx="25" fill="#fff8e8"/>
+  <path d="M86 49V35h11v27" fill="#06452f"/>
+  <path d="M28 67 64 35l36 32" fill="none" stroke="#06452f" stroke-linecap="round" stroke-linejoin="round" stroke-width="8"/>
+  <path d="M57 56h6v6h-6zm8 0h6v6h-6zm-8 8h6v6h-6zm8 0h6v6h-6z" fill="#06452f"/>
+  <path d="M63 103C52 89 36 85 28 69c17 0 29 7 35 22zm2 0c11-14 27-18 35-34-17 0-29 7-35 22z" fill="#8ac640"/>
+  <path d="M64 102V84m0 18c-4-12-12-20-22-25m22 25c4-12 12-20 22-25" fill="none" stroke="#fff8e8" stroke-linecap="round" stroke-width="2.5"/>
 </svg>
