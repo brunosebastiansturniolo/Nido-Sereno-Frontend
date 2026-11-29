@@ -12,6 +12,7 @@ export interface ReservationRequest {
   departmentId: number;
   precioTotal: number;
   montoSenia: number;
+  estado?: 'PENDING' | 'CONFIRMED';
 }
 
 export interface ReservationResponse {

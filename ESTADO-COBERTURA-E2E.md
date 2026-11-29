@@ -1,13 +1,14 @@
 # Estado de cobertura de pruebas E2E
 
-**Revisión:** 28 de noviembre de 2026  
+**Revisión:** 29 de noviembre de 2026
+
 **Alcance:** pruebas de navegador Playwright del frontend y comparación con los casos de uso conversados.
 
 ## Resumen
 
-No están automatizados todos los casos que definimos. En el inventario actual Playwright lista **27 pruebas en 6 archivos**: 3 de autenticación, 1 de marca/imagen, 21 de complejos, departamentos, reservas y estadías, y 2 del tutorial avanzado. Hay buena cobertura de los recorridos principales y de varias reglas de fechas, pagos y disponibilidad; siguen pendientes áreas completas como edición de reservas, cambios de perfiles de inquilinos y alertas operativas.
+No están automatizados todos los casos que definimos. Playwright lista **37 pruebas en 6 archivos**: 3 de autenticación, 1 de marca/imagen, 31 de complejos, departamentos, reservas y estadías, y 2 del tutorial avanzado. Se amplió la cobertura de edición de reservas, cancelación, disponibilidad y cantidad de personas en Express; siguen pendientes funciones como cambios auditados de perfiles de inquilinos, pagos durante la estadía y alertas operativas.
 
-La lista se obtuvo con `PLAYWRIGHT_LOCAL_STACK=true npx playwright test --list` desde `Nido-Sereno-Frontend`. La suite local completa se ejecutó y **las 27/27 pruebas pasaron**; las 47 pruebas unitarias de Angular también pasaron.
+La lista se obtuvo con `PLAYWRIGHT_LOCAL_STACK=true npx playwright test --list` desde `Nido-Sereno-Frontend`. La última suite local completa ejecutada el 29 de noviembre tuvo **37/37 pruebas aprobadas**. También pasaron las 47 pruebas unitarias de Angular y las pruebas Java dirigidas de reservas/estadías.
 
 ### Cómo leer el estado
 
@@ -32,7 +33,7 @@ La lista se obtuvo con `PLAYWRIGHT_LOCAL_STACK=true npx playwright test --list` 
 |---|---|
 | `e2e/branding.spec.ts` | Muestra el logo de Nido Sereno y verifica que la imagen se cargue. |
 
-### Complejos, departamentos, reservas y estadías — 21 pruebas
+### Complejos, departamentos, reservas y estadías — 31 pruebas
 
 | Caso E2E | Qué comprueba |
 |---|---|
@@ -41,7 +42,9 @@ La lista se obtuvo con `PLAYWRIGHT_LOCAL_STACK=true npx playwright test --list` 
 | Crear y editar departamento | Crea una unidad desde la interfaz, comprueba el cálculo del mínimo de seña y asociación al complejo; modifica cocina y verifica la respuesta/listado. |
 | Pausar departamento | Con una reserva futura, muestra una advertencia con la reserva, pausa sin cancelarla, refleja el estado y limita selectores de nuevas reservas/check-in express; permite reactivar. |
 | Crear reserva y recalcular fechas | Comprueba valores iniciales (hoy/mañana, una noche), total al elegir unidad, recálculo al cambiar fechas/noches y la fila de una reserva pendiente para dos personas. |
-| Cancelar con y sin seña | Confirma y descarta la cancelación, y verifica que el estado pagado se conserva como historial al cancelar. |
+| Cancelar con y sin seña | Usa un modal propio; muestra el importe pagado, conserva el historial sin devolución y permite volver sin cambios. Para `$0`, presenta una confirmación simple; otro caso comprueba que las fechas se liberan para una reserva nueva. |
+| Editar duración | Permite cambiar las noches, recalcula fechas y total, conserva pagos y bloquea la edición del nombre/teléfono del reservante. |
+| Cambiar de departamento | Compara el importe anterior con el recálculo, prueba conservar el precio, aceptar el nuevo total y elegir un precio manual intermedio con mínimo y estado. |
 | Registrar seña en abonos | Comprueba que cancelar el diálogo no altera el importe, que un abono parcial mantiene el estado pendiente y que al alcanzar el mínimo pasa a confirmada. |
 | Check-in desde reserva para dos | Comprueba dos formularios iniciales, identidad de inquilinos distinta de la persona reservante, confirmación/cancelación al agregar o quitar formularios, envío de dos huéspedes y check-in en curso. |
 | Check-out con pago completo | Cobra exactamente el saldo restante, verifica el request, finalización, estado completado y persistencia de clasificación. |
@@ -50,9 +53,9 @@ La lista se obtuvo con `PLAYWRIGHT_LOCAL_STACK=true npx playwright test --list` 
 | Check-in un día antes | Comprueba el aviso, el incremento de una noche de `$240.000` a `$320.000`, motivo obligatorio y total actualizado. |
 | Check-in más tarde el mismo día | Registra la hora real sin modal de diferencia de fecha ni justificación automática. |
 | Check-out un día tarde | Suma una noche, recalcula el saldo, exige justificación y finaliza el checkout. |
-| Check-in express el mismo día | Comprueba salida planeada a las `10:00`, rechazo de una hora de salida igual a la llegada, una noche de precio, envío/persistencia de la hora y dos inquilinos. También prueba la recomendación de clasificación opcional y cancelar/continuar. |
+| Check-in express el mismo día | Comprueba salida planeada a las `10:00`, rechazo de una hora de salida igual a la llegada, una noche de precio y dos inquilinos. La cantidad genera los formularios automáticamente; otro test valida cancelar o confirmar la eliminación de un formulario con datos. También prueba la recomendación de clasificación opcional. |
 | Check-out anticipado | Exige motivo por la fecha distinta, conserva el precio reservado y finaliza la estadía. |
-| Horarios y disponibilidad | Tres pruebas: completa horarios faltantes de la reserva anterior, muestra el margen verde de 4 horas, bloquea horarios superpuestos y crea una reserva del mismo día por una noche completa. |
+| Horarios y disponibilidad | Seis pruebas: completa horarios faltantes, muestra el margen verde de 4 horas, amarillo de 2 horas y rojo debajo de 2, bloquea solapamientos y estadías activas, y crea una reserva del mismo día por una noche completa. |
 
 **Nota sobre fixtures:** el `beforeAll` prepara la cuenta e inserta el complejo/departamento base mediante API. Hay pruebas separadas de creación por interfaz, pero no todos los escenarios recrean esas entidades por la pantalla.
 
@@ -76,23 +79,21 @@ La lista se obtuvo con `PLAYWRIGHT_LOCAL_STACK=true npx playwright test --list` 
 - Reserva pendiente bloqueando disponibilidad hasta cancelación, con estado/nombre/teléfono del reservante en el aviso y recomendación de contactarlo.
 - Mostrar horas en “Mis reservas” cuando existan.
 
-Ya hay cobertura E2E para completar horarios faltantes, guardar horarios en ambas reservas, calcular un margen de 4 horas, bloquear un solapamiento real y crear una reserva del mismo día. Siguen faltando los colores/límites amarillo y rojo por margen corto, cancelar desde el modal, conflictos con estadías en curso y verificar que una reserva pendiente bloquee disponibilidad.
+Ya hay cobertura E2E para completar horarios faltantes, guardar horarios en ambas reservas, calcular los tres tonos del margen, bloquear un solapamiento real y bloquear una estadía en curso. Falta comprobar cancelar el modal de disponibilidad y bloquear cuando los horarios faltantes quedan incompletos.
 
 ### Crear/cancelar reservas — Parcial
 
 - La creación y lista de una reserva pendiente, cantidad de personas y seña `$0` están cubiertas; la tabla de opciones de horarios todavía no.
-- La cancelación verifica el comportamiento actual de `confirm()` del navegador. No comprueba el modal acordado que muestre cuánto se había señado, ni diferencia la confirmación simple de `$0` de la confirmación con importe.
-- No se verifica desde la interfaz que una reserva cancelada deje de bloquear una fecha/hora conflictiva.
+- La cancelación ya comprueba el modal propio, el importe abonado, el antecedente conservado y la opción de volver sin cambios.
+- Se verifica que una reserva cancelada libera las fechas para que otra reserva pueda crearse.
 
-### Edición de reservas — Pendiente
+### Edición de reservas — Parcial
 
-No hay E2E para editar antes del check-in. Falta cubrir:
+Se cubren la edición de duración y las tres ramas de cambio de departamento/precio. Falta ampliar a:
 
-- Editar todo salvo nombre y teléfono del reservante.
-- Recalcular precio al cambiar fechas y permitir ajuste manual cuando corresponda.
-- Cambiar de departamento y comparar total anterior, nuevo cálculo y opción manual; elegir el valor por defecto y el mínimo de seña aplicable.
-- Caso concreto Cabaña 1 → Suite Familiar: aceptar `$300.000` y requerir `$16.000` adicionales para el mínimo de `$80.000`, o conservar `$240.000` y la política anterior.
-- Editar el importe pagado, tratar excedentes sin devolución y recomendar/elegir estado entre los permitidos.
+- Verificar cada campo editable, el DNI/documento y la hora de reserva, además de todas las reglas de estados no permitidos.
+- Caso concreto Cabaña 1 → Suite Familiar: aceptar `$300.000` y requerir `$16.000` adicionales para el mínimo de `$80.000`, o conservar `$240.000` y la política anterior; las dos ramas ya tienen E2E.
+- La prueba de precio manual intermedio verifica elegir el mínimo y sobrescribir el estado recomendado; falta cubrir límites exactos en los extremos del intervalo.
 
 ### Inquilinos y datos personales — Pendiente
 
@@ -105,8 +106,7 @@ No hay E2E para editar antes del check-in. Falta cubrir:
 
 - Las diferencias de fecha, justificación, llegada anticipada un día y llegada tardía el mismo día están cubiertas.
 - No se prueba una llegada antes de la hora planeada pero en la misma fecha, la comprobación de que el departamento está libre, el aviso y su nota automática.
-- En express, se prueba valor inicial de cantidad `1` y salida `10:00`, pero al cambiar cantidad a `2` el test pulsa además “Agregar inquilino”. Por eso **no demuestra** el requisito de que cambiar cantidad genere/reduzca formularios automáticamente conservando los datos.
-- Falta comprobar la confirmación al quitar un formulario express que ya contiene datos.
+- En express, el cambio de cantidad ahora genera formularios automáticamente y una prueba verifica que cancelar conserva datos y confirmar elimina el último formulario.
 - No se cubre aún el bloqueo por conflicto de horario con una reserva existente.
 
 ### Pagos durante la estadía — Pendiente
@@ -116,7 +116,7 @@ No hay prueba de editar el total acumulado pagado durante una estadía en curso,
 ### Check-out y clasificación — Parcial / A confirmar
 
 - Se prueban el pago total al salir, tres importes parciales/cero, clasificación guardada y la recomendación si falta puntuación o comentario por separado.
-- **Desfase conocido:** el test actual exige un motivo de deuda dentro del modal. Después aclaraste que no querés gestionar la deuda y que solo quede la nota que el usuario decida dejar en los comentarios del check-out; hay que alinear la prueba y la interfaz con ese criterio antes de considerar este caso cerrado.
+- La regla vigente confirmada es exigir una explicación para cerrar con saldo impago; el test valida que se pueda cancelar y que el check-out no termine sin esa explicación.
 - No se comprueba la secuencia combinada acordada de deuda/pago primero y recomendación de clasificación después, conservando el pago si se cancela la segunda confirmación.
 - La clasificación se prueba sin comentario y sin puntuación en casos distintos; no hay una aserción específica para omitir ambos a la vez.
 
@@ -138,17 +138,15 @@ No hay prueba de editar el total acumulado pagado durante una estadía en curso,
 - Extender una estadía alojada, recalcular el precio y conservar los pagos existentes.
 - Actualizar la salida prevista de una estadía en curso y verificar conflictos con reservas siguientes.
 
-Estas funciones se conversaron, pero en el último alcance acordamos priorizar probar lo que ya está disponible en la interfaz. Deben considerarse pruebas futuras junto con la funcionalidad, no casos ya cubiertos.
+Estas funciones se conversaron y el alcance actual incluye desarrollarlas junto con sus E2E; todavía no están disponibles en la interfaz, por lo que siguen pendientes y deberán trabajarse por partes.
 
 ## Orden sugerido para completar la cobertura
 
-1. **Disponibilidad por fechas/horas:** conflictos reales, reservas pendientes, check-in en curso, márgenes y modal para completar horas. Es el grupo con más reglas de negocio aún sin automatizar.
-2. **Edición de reservas:** precio, seña, departamento y estado, incluyendo los ejemplos Cabaña 1/Suite Familiar.
-3. **Estado operativo del departamento:** limpieza/daños, recordatorio, alerta de cuatro horas y “Marcar listo”.
-4. **Inquilinos:** autocompletado, verificación del DNI y auditoría de cambios.
-5. **Express y check-in:** formularios automáticos según cantidad, eliminación con datos y llegada anticipada por horas.
-6. **Ajustes de cobertura existentes:** modal de cancelación con importe y revisar el criterio final de comentario/deuda de checkout.
-7. **Pagos durante la estadía y extensión:** cuando la interfaz permita completar esos flujos.
+1. **Disponibilidad por fechas/horas:** reservas pendientes, datos del aviso de conflicto y ramas de cancelar/completar horarios.
+2. **Estado operativo del departamento:** condición de check-out, recordatorio, alerta de cuatro horas y “Marcar listo”.
+3. **Inquilinos:** edición verificada por DNI, perfil global e historial de autor/fecha.
+4. **Llegada anticipada por horas y check-in con departamento pausado:** verificar los criterios ya conversados.
+5. **Pagos durante la estadía y extensión:** implementar las acciones y probar pagos, cancelación, saldo y cambios de fechas.
 
 ## Comando para ejecutar
 
@@ -158,4 +156,4 @@ Desde la carpeta del frontend, la suite E2E local completa se ejecuta con:
 npm run test:e2e:local
 ```
 
-Este documento describe cobertura encontrada; no implica que la suite se haya ejecutado durante la revisión ni que esté toda pasando.
+Última ejecución completa registrada: 29 de noviembre de 2026, 37/37 E2E locales aprobadas. El inventario distingue esa cobertura probada de las funcionalidades todavía pendientes.

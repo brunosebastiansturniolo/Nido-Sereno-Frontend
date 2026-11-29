@@ -121,6 +121,9 @@ export class StaysComponent implements OnInit {
   // Checkbox para usar el reservante como inquilino
   useReservanteAsTenant = false;
   showTenantCountConfirmation = false;
+  showExpressTenantRemovalConfirmation = false;
+  pendingExpressTenantCount: number | null = null;
+  expressTenantRemovalCount = 0;
   tenantCountDialogReservationCount = 0;
   tenantCountDialogProposedCount = 0;
   pendingTenantCountAction: { type: 'add' } | { type: 'remove'; index: number } | null = null;
@@ -150,6 +153,10 @@ export class StaysComponent implements OnInit {
       comentariosCheckIn: [''],
       tenants: this.fb.array([this.createTenant()])
     }, { validators: this.expressSameDayCheckOutValidator() });
+
+    this.expressForm.get('cantidadPersonas')?.valueChanges.subscribe((count: number | null) => {
+      this.syncExpressTenantCount(count);
+    });
 
     // Calcular precio total automáticamente cuando cambian departamento o fechas
     this.expressForm.get('departmentId')?.valueChanges.subscribe(() => this.calculateExpressPricing());
@@ -280,17 +287,66 @@ export class StaysComponent implements OnInit {
   }
 
   addTenantExpress(): void {
-    const newIndex = this.expressTenants.length;
-    this.expressTenants.push(this.createTenant());
-    this.subscribeToDocumentSearch(this.expressTenants, newIndex);
+    this.expressForm.get('cantidadPersonas')?.setValue(this.expressTenants.length + 1);
   }
 
   removeTenantExpress(index: number): void {
-    if (this.expressTenants.length > 1) {
-      delete this.foundTenants[index];
-      delete this.searchingTenants[index];
-      this.expressTenants.removeAt(index);
+    if (index !== this.expressTenants.length - 1 || this.expressTenants.length <= 1) return;
+    this.expressForm.get('cantidadPersonas')?.setValue(this.expressTenants.length - 1);
+  }
+
+  private syncExpressTenantCount(count: number | null): void {
+    const requestedCount = Math.max(1, Math.floor(Number(count) || 1));
+    if (count !== requestedCount) {
+      this.expressForm.get('cantidadPersonas')?.setValue(requestedCount, { emitEvent: false });
     }
+    const currentCount = this.expressTenants.length;
+    if (requestedCount > currentCount) {
+      while (this.expressTenants.length < requestedCount) {
+        const index = this.expressTenants.length;
+        this.expressTenants.push(this.createTenant());
+        this.subscribeToDocumentSearch(this.expressTenants, index);
+      }
+      return;
+    }
+    if (requestedCount === currentCount) return;
+
+    const removedFormsWithData = Array.from({ length: currentCount - requestedCount }, (_, index) => currentCount - index - 1)
+      .filter(index => this.tenantFormHasData(this.expressTenants.at(index) as FormGroup));
+    if (removedFormsWithData.length > 0) {
+      this.pendingExpressTenantCount = requestedCount;
+      this.expressTenantRemovalCount = removedFormsWithData.length;
+      this.expressForm.get('cantidadPersonas')?.setValue(currentCount, { emitEvent: false });
+      this.showExpressTenantRemovalConfirmation = true;
+      return;
+    }
+    this.removeExpressTenantsToCount(requestedCount);
+  }
+
+  confirmExpressTenantRemoval(): void {
+    if (this.pendingExpressTenantCount === null) return;
+    this.removeExpressTenantsToCount(this.pendingExpressTenantCount);
+    this.expressForm.get('cantidadPersonas')?.setValue(this.expressTenants.length, { emitEvent: false });
+    this.closeExpressTenantRemovalConfirmation();
+  }
+
+  closeExpressTenantRemovalConfirmation(): void {
+    this.showExpressTenantRemovalConfirmation = false;
+    this.pendingExpressTenantCount = null;
+    this.expressTenantRemovalCount = 0;
+  }
+
+  private removeExpressTenantsToCount(count: number): void {
+    while (this.expressTenants.length > count) {
+      const lastIndex = this.expressTenants.length - 1;
+      delete this.foundTenants[lastIndex];
+      delete this.searchingTenants[lastIndex];
+      this.expressTenants.removeAt(lastIndex);
+    }
+  }
+
+  private tenantFormHasData(tenant: FormGroup): boolean {
+    return Object.values(tenant.value).some(value => String(value ?? '').trim().length > 0);
   }
 
   addTenantExisting(): void {
@@ -609,7 +665,7 @@ export class StaysComponent implements OnInit {
         const direction = simDate < this.selectedReservation.fechaCheckIn ? 'antes' : 'después';
         this.justificationContext = 'checkIn';
         this.justificationMessage =
-          `📅 La reserva tiene fecha de check-in: <strong>${this.selectedReservation.fechaCheckIn}</strong>. ` +
+          `La reserva tiene fecha de check-in: <strong>${this.selectedReservation.fechaCheckIn}</strong>. ` +
           `El huésped llegó <strong>${direction}</strong> del día planeado (fecha actual: <strong>${simDate}</strong>).`;
         this.justificationComment = '';
         this.justificationError = '';
@@ -902,7 +958,7 @@ export class StaysComponent implements OnInit {
         const direction = simDate < stay.fechaCheckOutPlaneada ? 'antes' : 'después';
         this.justificationContext = 'checkout';
         this.justificationMessage =
-          `📅 La estadía tiene fecha de check-out planeada: <strong>${stay.fechaCheckOutPlaneada}</strong>. ` +
+          `La estadía tiene fecha de check-out planeada: <strong>${stay.fechaCheckOutPlaneada}</strong>. ` +
           `El huésped se va <strong>${direction}</strong> del día planeado (fecha actual: <strong>${simDate}</strong>).`;
         this.justificationComment = '';
         this.justificationError = '';
@@ -1275,10 +1331,19 @@ export class StaysComponent implements OnInit {
   }
 
   /**
-   * Devuelve la nota promedio formateada con estrellas.
+   * Devuelve la nota promedio formateada.
    */
-  getScoreStars(score: number | null | undefined): string {
+  formatScore(score: number | null | undefined): string {
     if (score == null) return 'Sin clasificación';
-    return '⭐'.repeat(Math.round(score)) + ` (${score.toFixed(1)}/5)`;
+    return `(${score.toFixed(1)}/5)`;
+  }
+
+  getDepartmentConditionIcon(condition: string | null | undefined): string {
+    switch (condition) {
+      case 'MINOR_DAMAGE': return 'icon-alert-triangle';
+      case 'MAJOR_DAMAGE': return 'icon-x';
+      case 'CLEANING_REQUIRED': return 'icon-broom';
+      default: return 'icon-check';
+    }
   }
 }

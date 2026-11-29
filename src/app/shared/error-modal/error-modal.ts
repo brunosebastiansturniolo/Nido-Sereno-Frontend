@@ -14,13 +14,13 @@ import { CommonModule } from '@angular/common';
           class="absolute top-4 right-4 text-gray-400 hover:text-gray-600 text-2xl leading-none"
           type="button"
         >
-          ✕
+          <svg class="h-5 w-5" aria-hidden="true"><use href="nido-sereno-icons.svg#icon-x"></use></svg>
         </button>
 
         <!-- Icono de error -->
         <div class="flex items-center gap-3 mb-4">
           <div class="w-12 h-12 flex items-center justify-center rounded-full bg-red-100">
-            <span class="text-2xl">⚠️</span>
+            <svg class="h-6 w-6 text-red-600" aria-hidden="true"><use href="nido-sereno-icons.svg#icon-alert-triangle"></use></svg>
           </div>
           <h2 class="text-xl font-bold text-gray-800">Error</h2>
         </div>

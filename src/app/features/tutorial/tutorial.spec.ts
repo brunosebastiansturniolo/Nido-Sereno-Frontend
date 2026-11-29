@@ -97,6 +97,13 @@ describe('TutorialComponent reservation pricing', () => {
     expect(component.checkInMode()).toBe('existing');
   });
 
+  it('maps checkout conditions to their matching SVG icon', () => {
+    expect(component.getDepartmentConditionIcon('GOOD')).toBe('icon-check');
+    expect(component.getDepartmentConditionIcon('MINOR_DAMAGE')).toBe('icon-alert-triangle');
+    expect(component.getDepartmentConditionIcon('MAJOR_DAMAGE')).toBe('icon-x');
+    expect(component.getDepartmentConditionIcon('CLEANING_REQUIRED')).toBe('icon-broom');
+  });
+
   it('passes the kitchen selection into the simulated department', () => {
     const tutorialService = TestBed.inject(TutorialService) as any;
     const createDepartment = jasmine.createSpy().and.returnValue({

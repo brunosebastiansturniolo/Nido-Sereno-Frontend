@@ -1,8 +1,12 @@
 <div class="p-4 lg:p-6">
-  <h1 class="text-xl lg:text-2xl font-bold text-gray-800 mb-4 lg:mb-6">{{ isCheckInView ? '🛏️ Check-in' : '🛏️ Estadías' }}</h1>
+  <h1 class="text-xl lg:text-2xl font-bold text-gray-800 mb-4 lg:mb-6">
+    <svg *ngIf="isCheckInView" class="mr-1 inline-block size-[1em] align-[-0.125em]" aria-hidden="true"><use href="nido-sereno-icons.svg#icon-bell"></use></svg>
+    <svg *ngIf="!isCheckInView" class="mr-1 inline-block size-[1em] align-[-0.125em]" aria-hidden="true"><use href="nido-sereno-icons.svg#icon-bed"></use></svg>
+    {{ isCheckInView ? 'Check-in' : 'Estadías' }}
+  </h1>
 
   <!-- Mensajes de éxito -->
-  <p *ngIf="success" class="text-emerald-500 text-sm bg-emerald-50 p-2 rounded mb-4">✅ {{ success }}</p>
+  <p *ngIf="success" class="text-emerald-500 text-sm bg-emerald-50 p-2 rounded mb-4"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-check"></use></svg> {{ success }}</p>
 
   <!-- Modal de error -->
   <app-error-modal [visible]="showErrorModal" [message]="errorMessage" (closed)="closeErrorModal()"></app-error-modal>
@@ -15,6 +19,17 @@
       <div class="flex gap-2">
         <button type="button" (click)="confirmTenantCountChange()" class="flex-1 bg-emerald-500 hover:bg-emerald-600 text-white font-semibold py-2 rounded-lg">Proceder de todas formas</button>
         <button type="button" (click)="closeTenantCountConfirmation()" class="px-5 bg-gray-200 hover:bg-gray-300 text-gray-700 font-semibold py-2 rounded-lg">Cancelar acción</button>
+      </div>
+    </div>
+  </div>
+
+  <div *ngIf="showExpressTenantRemovalConfirmation" class="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-4">
+    <div role="dialog" aria-modal="true" aria-labelledby="express-tenant-removal-title" class="w-full max-w-lg rounded-xl bg-white p-5 shadow-2xl">
+      <h2 id="express-tenant-removal-title" class="mb-3 text-lg font-bold text-gray-800">Confirmar reducción de inquilinos</h2>
+      <p class="mb-4 text-sm text-gray-600">Al reducir la cantidad se quitarán {{ expressTenantRemovalCount }} formulario(s) que contienen datos. Si continuás, esos datos se perderán.</p>
+      <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+        <button type="button" (click)="closeExpressTenantRemovalConfirmation()" class="rounded-lg bg-gray-200 px-4 py-2 font-semibold text-gray-700">Cancelar y conservar datos</button>
+        <button type="button" (click)="confirmExpressTenantRemoval()" class="rounded-lg bg-red-600 px-4 py-2 font-semibold text-white">Quitar formularios</button>
       </div>
     </div>
   </div>
@@ -35,7 +50,7 @@
         Saldo después del pago: $ {{ formatCheckoutAmount(getCheckoutRemainingAfterPayment()) }}
       </p>
       <div *ngIf="getCheckoutRemainingAfterPayment() > 0.01" class="bg-red-50 border border-red-200 rounded-lg p-3 mb-3">
-        <p class="text-sm font-semibold text-red-800">⚠️ El huésped se retirará con un saldo impago de $ {{ formatCheckoutAmount(getCheckoutRemainingAfterPayment()) }}.</p>
+        <p class="text-sm font-semibold text-red-800"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-alert-triangle"></use></svg> El huésped se retirará con un saldo impago de $ {{ formatCheckoutAmount(getCheckoutRemainingAfterPayment()) }}.</p>
         <p class="text-xs text-red-700 mt-1">Podés cancelar o cerrar la estadía de todas formas. Para dejar constancia, explicá por qué quedó ese saldo.</p>
       </div>
       <div *ngIf="getCheckoutRemainingAfterPayment() > 0.01" class="mb-3">
@@ -75,7 +90,7 @@
   <div *ngIf="showJustificationModal" class="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
     <div role="dialog" aria-modal="true" aria-labelledby="date-justification-dialog-title" class="bg-white rounded-xl shadow-2xl max-w-lg w-full p-4 lg:p-6 max-h-[90vh] overflow-y-auto">
       <h2 class="text-base lg:text-lg font-bold text-gray-800 mb-3">
-        ⚠️ <span id="date-justification-dialog-title">{{ justificationContext === 'checkout' ? 'Fecha de check-out no coincide' : 'Fecha de check-in no coincide' }}</span>
+        <svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-alert-triangle"></use></svg> <span id="date-justification-dialog-title">{{ justificationContext === 'checkout' ? 'Fecha de check-out no coincide' : 'Fecha de check-in no coincide' }}</span>
       </h2>
 
       <div class="bg-amber-50 border border-amber-200 rounded-lg p-3 lg:p-4 mb-4">
@@ -98,7 +113,7 @@
       <div class="flex flex-col sm:flex-row gap-2 mt-4">
         <button (click)="confirmJustification()"
           class="flex-1 bg-emerald-500 hover:bg-emerald-600 text-white font-semibold py-2.5 lg:py-2 rounded-lg transition text-sm">
-          ✅ Confirmar
+          <svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-check"></use></svg> Confirmar
         </button>
         <button (click)="closeJustificationModal()"
           class="px-6 bg-gray-200 hover:bg-gray-300 text-gray-700 font-semibold py-2.5 lg:py-2 rounded-lg transition text-sm">
@@ -128,7 +143,7 @@
 
     <!-- Check-In Express -->
     <div *ngIf="checkInMode === 'express'">
-      <p *ngIf="noDepartments" class="text-amber-600 text-sm bg-amber-50 p-3 rounded-lg mb-4">⚠️ No tenés ningún departamento creado. Necesitás al menos un departamento para poder hacer check-in. <a routerLink="/dashboard/departments" class="underline font-semibold hover:text-amber-700">Ir a Departamentos</a></p>
+      <p *ngIf="noDepartments" class="text-amber-600 text-sm bg-amber-50 p-3 rounded-lg mb-4"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-alert-triangle"></use></svg> No tenés ningún departamento creado. Necesitás al menos un departamento para poder hacer check-in. <a routerLink="/dashboard/departments" class="underline font-semibold hover:text-amber-700">Ir a Departamentos</a></p>
       <p class="text-sm text-gray-500 mb-4">Registrá una estadía sin reserva previa. Se creará la reserva y la estadía automáticamente.</p>
       <form (ngSubmit)="onCheckInExpress()" [formGroup]="expressForm" class="space-y-4">
         <div class="grid min-w-0 grid-cols-1 md:grid-cols-3 gap-4">
@@ -187,7 +202,7 @@
           </div>
           <div *ngFor="let t of expressTenants.controls; let i=index" [formGroupName]="i" class="border rounded-lg p-4 mb-3 bg-gray-50">
             <p class="text-sm font-medium text-gray-600 mb-2">Inquilino {{ i + 1 }}
-              <button *ngIf="expressTenants.length > 1" type="button" (click)="removeTenantExpress(i)" class="text-red-500 text-xs ml-2">Eliminar</button>
+              <button *ngIf="expressTenants.length > 1 && i === expressTenants.length - 1" type="button" (click)="removeTenantExpress(i)" class="text-red-500 text-xs ml-2">Eliminar último</button>
             </p>
 
             <!-- Panel: inquilino encontrado -->
@@ -195,21 +210,21 @@
               <div class="flex items-start justify-between">
                 <div>
                   <p class="text-sm font-semibold text-blue-800">
-                    ✅ Inquilino encontrado: {{ foundTenants[i].firstName }} {{ foundTenants[i].lastName }}
+                    <svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-check"></use></svg> Inquilino encontrado: {{ foundTenants[i].firstName }} {{ foundTenants[i].lastName }}
                   </p>
                   <p class="text-xs text-blue-600 mt-1">
                     Documento: {{ foundTenants[i].documentNumber }}
                     <span *ngIf="foundTenants[i].email"> · {{ foundTenants[i].email }}</span>
                   </p>
                   <p class="text-xs text-blue-600 mt-1">
-                    Nota promedio: <span class="font-semibold">{{ getScoreStars(foundTenants[i].averageScore) }}</span>
+                    Nota promedio: <span class="font-semibold"><svg *ngIf="foundTenants[i].averageScore !== null && foundTenants[i].averageScore !== undefined" class="mr-1 inline-block h-3 w-3" aria-hidden="true"><use href="nido-sereno-icons.svg#icon-star"></use></svg>{{ formatScore(foundTenants[i].averageScore) }}</span>
                   </p>
                   <!-- Complejos donde se alojó -->
                   <div *ngIf="foundTenants[i].hostedInComplexes && foundTenants[i].hostedInComplexes.length > 0" class="mt-2">
                     <p class="text-xs font-medium text-blue-700">Se alojó en tus complejos:</p>
                     <ul class="text-xs text-blue-600 mt-1 space-y-1">
                       <li *ngFor="let c of foundTenants[i].hostedInComplexes">
-                        📍 {{ c.nombre }}
+                        <svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-map-pin"></use></svg> {{ c.nombre }}
                         <span *ngIf="c.ubicacion" class="text-gray-500">({{ c.ubicacion }})</span>
                       </li>
                     </ul>
@@ -218,7 +233,7 @@
                     No se ha alojado en tus complejos anteriormente.
                   </p>
                 </div>
-                <button type="button" (click)="dismissFoundTenant(i)" class="text-blue-400 hover:text-blue-600 text-xs ml-2">✕</button>
+                <button type="button" (click)="dismissFoundTenant(i)" class="text-blue-400 hover:text-blue-600 text-xs ml-2"><svg class="inline-block h-4 w-4" aria-hidden="true"><use href="nido-sereno-icons.svg#icon-x"></use></svg></button>
               </div>
               <button type="button" (click)="fillTenantFromExisting(expressTenants, i)" class="mt-2 text-sm bg-blue-600 hover:bg-blue-700 text-white px-3 py-1 rounded transition">
                 Usar este inquilino (autocompletar)
@@ -227,7 +242,7 @@
 
             <!-- Advertencia: datos no coinciden con el inquilino encontrado -->
             <div *ngIf="foundTenants[i] && hasDataMismatch(expressTenants, i)" class="mb-3 p-3 bg-red-50 border border-red-200 rounded-lg">
-              <p class="text-sm font-semibold text-red-800">⚠️ Posible suplantación de identidad</p>
+              <p class="text-sm font-semibold text-red-800"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-alert-triangle"></use></svg> Posible suplantación de identidad</p>
               <p class="text-xs text-red-600 mt-1">
                 Los datos ingresados no coinciden con el inquilino encontrado para este DNI.
                 Para evitar errores, usá el botón "Usar este inquilino" o verificá el DNI físico del inquilino antes de continuar.
@@ -280,7 +295,7 @@
         </div>
 
         <div class="flex gap-2">
-          <button type="button" (click)="onAutoFillExpress()" class="flex-1 bg-amber-400 hover:bg-amber-500 text-amber-900 font-semibold py-2 rounded-lg transition">🎲 Rellenar inquilino</button>
+          <button type="button" (click)="onAutoFillExpress()" class="flex-1 bg-amber-400 hover:bg-amber-500 text-amber-900 font-semibold py-2 rounded-lg transition"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-dice"></use></svg> Rellenar inquilino</button>
           <button type="submit" [disabled]="expressForm.invalid" class="flex-1 bg-emerald-500 hover:bg-emerald-600 disabled:bg-gray-400 text-white font-semibold py-2 rounded-lg transition">
             Realizar Check-In Express
           </button>
@@ -290,7 +305,7 @@
 
     <!-- Check-In desde Reserva -->
     <div *ngIf="checkInMode === 'existing'">
-      <p *ngIf="noReservations" class="text-amber-600 text-sm bg-amber-50 p-3 rounded-lg mb-4">⚠️ No tenés ninguna reserva disponible. Necesitás al menos una reserva para poder hacer check-in desde una reserva existente. <a routerLink="/dashboard/reservations" class="underline font-semibold hover:text-amber-700">Ir a Reservas</a></p>
+      <p *ngIf="noReservations" class="text-amber-600 text-sm bg-amber-50 p-3 rounded-lg mb-4"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-alert-triangle"></use></svg> No tenés ninguna reserva disponible. Necesitás al menos una reserva para poder hacer check-in desde una reserva existente. <a routerLink="/dashboard/reservations" class="underline font-semibold hover:text-amber-700">Ir a Reservas</a></p>
       <p class="text-sm text-gray-500 mb-4">Seleccioná una reserva existente para hacer check-in.</p>
       <form (ngSubmit)="onCheckInFromReservation()" [formGroup]="existingForm" class="space-y-4">
         <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -305,7 +320,7 @@
 
         <!-- Resumen de la reserva seleccionada -->
         <div *ngIf="selectedReservation" class="bg-blue-50 border border-blue-200 rounded-lg p-4">
-          <h3 class="text-sm font-semibold text-blue-800 mb-2">📋 Reserva seleccionada</h3>
+          <h3 class="text-sm font-semibold text-blue-800 mb-2"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-clipboard"></use></svg> Reserva seleccionada</h3>
           <div class="grid grid-cols-2 md:grid-cols-4 gap-3 text-sm">
             <div>
               <p class="text-gray-500">Reservante</p>
@@ -391,21 +406,21 @@
               <div class="flex items-start justify-between">
                 <div>
                   <p class="text-sm font-semibold text-blue-800">
-                    ✅ Inquilino encontrado: {{ foundTenants[i].firstName }} {{ foundTenants[i].lastName }}
+                    <svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-check"></use></svg> Inquilino encontrado: {{ foundTenants[i].firstName }} {{ foundTenants[i].lastName }}
                   </p>
                   <p class="text-xs text-blue-600 mt-1">
                     Documento: {{ foundTenants[i].documentNumber }}
                     <span *ngIf="foundTenants[i].email"> · {{ foundTenants[i].email }}</span>
                   </p>
                   <p class="text-xs text-blue-600 mt-1">
-                    Nota promedio: <span class="font-semibold">{{ getScoreStars(foundTenants[i].averageScore) }}</span>
+                    Nota promedio: <span class="font-semibold"><svg *ngIf="foundTenants[i].averageScore !== null && foundTenants[i].averageScore !== undefined" class="mr-1 inline-block h-3 w-3" aria-hidden="true"><use href="nido-sereno-icons.svg#icon-star"></use></svg>{{ formatScore(foundTenants[i].averageScore) }}</span>
                   </p>
                   <!-- Complejos donde se alojó -->
                   <div *ngIf="foundTenants[i].hostedInComplexes && foundTenants[i].hostedInComplexes.length > 0" class="mt-2">
                     <p class="text-xs font-medium text-blue-700">Se alojó en tus complejos:</p>
                     <ul class="text-xs text-blue-600 mt-1 space-y-1">
                       <li *ngFor="let c of foundTenants[i].hostedInComplexes">
-                        📍 {{ c.nombre }}
+                        <svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-map-pin"></use></svg> {{ c.nombre }}
                         <span *ngIf="c.ubicacion" class="text-gray-500">({{ c.ubicacion }})</span>
                       </li>
                     </ul>
@@ -414,7 +429,7 @@
                     No se ha alojado en tus complejos anteriormente.
                   </p>
                 </div>
-                <button type="button" (click)="dismissFoundTenant(i)" class="text-blue-400 hover:text-blue-600 text-xs ml-2">✕</button>
+                <button type="button" (click)="dismissFoundTenant(i)" class="text-blue-400 hover:text-blue-600 text-xs ml-2"><svg class="inline-block h-4 w-4" aria-hidden="true"><use href="nido-sereno-icons.svg#icon-x"></use></svg></button>
               </div>
               <button type="button" (click)="fillTenantFromExisting(existingTenants, i)" class="mt-2 text-sm bg-blue-600 hover:bg-blue-700 text-white px-3 py-1 rounded transition">
                 Usar este inquilino (autocompletar)
@@ -423,7 +438,7 @@
 
             <!-- Advertencia: datos no coinciden con el inquilino encontrado -->
             <div *ngIf="foundTenants[i] && hasDataMismatch(existingTenants, i)" class="mb-3 p-3 bg-red-50 border border-red-200 rounded-lg">
-              <p class="text-sm font-semibold text-red-800">⚠️ Posible suplantación de identidad</p>
+              <p class="text-sm font-semibold text-red-800"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-alert-triangle"></use></svg> Posible suplantación de identidad</p>
               <p class="text-xs text-red-600 mt-1">
                 Los datos ingresados no coinciden con el inquilino encontrado para este DNI.
                 Para evitar errores, usá el botón "Usar este inquilino" o verificá el DNI físico del inquilino antes de continuar.
@@ -476,7 +491,7 @@
         </div>
 
         <div class="flex gap-2">
-          <button type="button" (click)="onAutoFillExisting()" class="flex-1 bg-amber-400 hover:bg-amber-500 text-amber-900 font-semibold py-2 rounded-lg transition">🎲 Rellenar inquilino</button>
+          <button type="button" (click)="onAutoFillExisting()" class="flex-1 bg-amber-400 hover:bg-amber-500 text-amber-900 font-semibold py-2 rounded-lg transition"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-dice"></use></svg> Rellenar inquilino</button>
           <button type="submit" [disabled]="existingForm.invalid || existingForm.status === 'PENDING'" class="flex-1 bg-emerald-500 hover:bg-emerald-600 disabled:bg-gray-400 text-white font-semibold py-2 rounded-lg transition">
             Realizar Check-In
           </button>
@@ -486,9 +501,9 @@
 
     <!-- Cargar estadía retroactiva (historial) -->
     <div *ngIf="checkInMode === 'retroactive'">
-      <p *ngIf="noDepartments" class="text-amber-600 text-sm bg-amber-50 p-3 rounded-lg mb-4">⚠️ No tenés ningún departamento creado. Necesitás al menos un departamento para poder cargar una estadía retroactiva. <a routerLink="/dashboard/departments" class="underline font-semibold hover:text-amber-700">Ir a Departamentos</a></p>
+      <p *ngIf="noDepartments" class="text-amber-600 text-sm bg-amber-50 p-3 rounded-lg mb-4"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-alert-triangle"></use></svg> No tenés ningún departamento creado. Necesitás al menos un departamento para poder cargar una estadía retroactiva. <a routerLink="/dashboard/departments" class="underline font-semibold hover:text-amber-700">Ir a Departamentos</a></p>
       <p class="text-sm text-amber-500 mb-4 bg-amber-50 border border-amber-200 rounded-lg p-3">
-        📋 Usá esta opción para cargar alquileres que tenías anotados en papel. Podés elegir cualquier fecha, incluso en el pasado.
+        <svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-clipboard"></use></svg> Usá esta opción para cargar alquileres que tenías anotados en papel. Podés elegir cualquier fecha, incluso en el pasado.
       </p>
       <form (ngSubmit)="onCreateRetroactive()" [formGroup]="retroactiveForm" class="space-y-4">
         <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -543,7 +558,7 @@
 
         <!-- Clasificación de inquilinos (opcional en retroactivo) -->
         <div class="border-t pt-4 mt-2">
-          <h3 class="text-md font-semibold text-gray-700 mb-2">⭐ Clasificar inquilinos (opcional)</h3>
+          <h3 class="text-md font-semibold text-gray-700 mb-2"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-star"></use></svg> Clasificar inquilinos (opcional)</h3>
           <p class="text-sm text-gray-500 mb-3">Podés calificar a los inquilinos de esta estadía retroactiva del 1 al 5. Esto se usará para calcular su nota promedio.</p>
           <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
@@ -581,20 +596,20 @@
               <div class="flex items-start justify-between">
                 <div>
                   <p class="text-sm font-semibold text-blue-800">
-                    ✅ Inquilino encontrado: {{ foundTenants[i].firstName }} {{ foundTenants[i].lastName }}
+                    <svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-check"></use></svg> Inquilino encontrado: {{ foundTenants[i].firstName }} {{ foundTenants[i].lastName }}
                   </p>
                   <p class="text-xs text-blue-600 mt-1">
                     Documento: {{ foundTenants[i].documentNumber }}
                     <span *ngIf="foundTenants[i].email"> · {{ foundTenants[i].email }}</span>
                   </p>
                   <p class="text-xs text-blue-600 mt-1">
-                    Nota promedio: <span class="font-semibold">{{ getScoreStars(foundTenants[i].averageScore) }}</span>
+                    Nota promedio: <span class="font-semibold"><svg *ngIf="foundTenants[i].averageScore !== null && foundTenants[i].averageScore !== undefined" class="mr-1 inline-block h-3 w-3" aria-hidden="true"><use href="nido-sereno-icons.svg#icon-star"></use></svg>{{ formatScore(foundTenants[i].averageScore) }}</span>
                   </p>
                   <div *ngIf="foundTenants[i].hostedInComplexes && foundTenants[i].hostedInComplexes.length > 0" class="mt-2">
                     <p class="text-xs font-medium text-blue-700">Se alojó en tus complejos:</p>
                     <ul class="text-xs text-blue-600 mt-1 space-y-1">
                       <li *ngFor="let c of foundTenants[i].hostedInComplexes">
-                        📍 {{ c.nombre }}
+                        <svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-map-pin"></use></svg> {{ c.nombre }}
                         <span *ngIf="c.ubicacion" class="text-gray-500">({{ c.ubicacion }})</span>
                       </li>
                     </ul>
@@ -603,7 +618,7 @@
                     No se ha alojado en tus complejos anteriormente.
                   </p>
                 </div>
-                <button type="button" (click)="dismissFoundTenant(i)" class="text-blue-400 hover:text-blue-600 text-xs ml-2">✕</button>
+                <button type="button" (click)="dismissFoundTenant(i)" class="text-blue-400 hover:text-blue-600 text-xs ml-2"><svg class="inline-block h-4 w-4" aria-hidden="true"><use href="nido-sereno-icons.svg#icon-x"></use></svg></button>
               </div>
               <button type="button" (click)="fillTenantFromExisting(retroactiveTenants, i)" class="mt-2 text-sm bg-blue-600 hover:bg-blue-700 text-white px-3 py-1 rounded transition">
                 Usar este inquilino (autocompletar)
@@ -612,7 +627,7 @@
 
             <!-- Advertencia: datos no coinciden -->
             <div *ngIf="foundTenants[i] && hasDataMismatch(retroactiveTenants, i)" class="mb-3 p-3 bg-red-50 border border-red-200 rounded-lg">
-              <p class="text-sm font-semibold text-red-800">⚠️ Posible suplantación de identidad</p>
+              <p class="text-sm font-semibold text-red-800"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-alert-triangle"></use></svg> Posible suplantación de identidad</p>
               <p class="text-xs text-red-600 mt-1">
                 Los datos ingresados no coinciden con el inquilino encontrado para este DNI.
                 Para evitar errores, usá el botón "Usar este inquilino" o verificá el DNI físico del inquilino antes de continuar.
@@ -665,7 +680,7 @@
         </div>
 
         <div class="flex gap-2">
-          <button type="button" (click)="onAutoFillRetroactive()" class="flex-1 bg-amber-400 hover:bg-amber-500 text-amber-900 font-semibold py-2 rounded-lg transition">🎲 Rellenar inquilino</button>
+          <button type="button" (click)="onAutoFillRetroactive()" class="flex-1 bg-amber-400 hover:bg-amber-500 text-amber-900 font-semibold py-2 rounded-lg transition"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-dice"></use></svg> Rellenar inquilino</button>
           <button type="submit" [disabled]="retroactiveForm.invalid" class="flex-1 bg-amber-600 hover:bg-amber-700 disabled:bg-gray-400 text-white font-semibold py-2 rounded-lg transition">
             Cargar estadía retroactiva
           </button>
@@ -679,7 +694,7 @@
   <ng-container *ngIf="!isCheckInView">
   <!-- Formulario de Check-out -->
   <div *ngIf="checkoutStayId" class="bg-white rounded-xl shadow p-6 mb-6 border-2 border-blue-300">
-    <h2 class="text-lg font-semibold text-gray-700 mb-4">📋 Finalizar estadía (Check-out)</h2>
+    <h2 class="text-lg font-semibold text-gray-700 mb-4"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-clipboard"></use></svg> Finalizar estadía (Check-out)</h2>
     <form (ngSubmit)="onCheckout(checkoutStayId)" [formGroup]="checkoutForm" class="space-y-4">
       <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div>
@@ -688,12 +703,15 @@
         </div>
         <div>
           <label class="block text-sm font-medium text-gray-700 mb-1">Estado del departamento *</label>
-          <select formControlName="estadoDepartamento" class="w-full px-4 py-2 border rounded-lg">
-            <option value="GOOD">✅ Buen estado</option>
-            <option value="MINOR_DAMAGE">⚠️ Daños menores</option>
-            <option value="MAJOR_DAMAGE">❌ Daños mayores</option>
-            <option value="CLEANING_REQUIRED">🧹 Requiere limpieza</option>
-          </select>
+          <div class="flex items-center gap-2">
+            <svg class="h-5 w-5 shrink-0 text-emerald-700" aria-hidden="true"><use [attr.href]="'nido-sereno-icons.svg#' + getDepartmentConditionIcon(checkoutForm.get('estadoDepartamento')?.value)"></use></svg>
+            <select formControlName="estadoDepartamento" class="min-w-0 flex-1 px-4 py-2 border rounded-lg">
+              <option value="GOOD">Buen estado</option>
+              <option value="MINOR_DAMAGE">Daños menores</option>
+              <option value="MAJOR_DAMAGE">Daños mayores</option>
+              <option value="CLEANING_REQUIRED">Requiere limpieza</option>
+            </select>
+          </div>
         </div>
         <div class="md:col-span-3">
           <label class="block text-sm font-medium text-gray-700 mb-1">Comentarios del check-out</label>
@@ -705,7 +723,7 @@
 
       <!-- Clasificación opcional de inquilinos -->
       <div class="border-t pt-4 mt-2">
-        <h3 class="text-md font-semibold text-gray-700 mb-2">⭐ Clasificar inquilinos</h3>
+        <h3 class="text-md font-semibold text-gray-700 mb-2"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-star"></use></svg> Clasificar inquilinos</h3>
         <p class="text-sm text-gray-500 mb-3">La puntuación y el comentario son opcionales. Si completás ambos, se usarán para calcular la nota promedio.</p>
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
@@ -728,7 +746,7 @@
       </div>
 
       <div class="flex gap-2">
-        <button type="button" (click)="onAutoFillCheckout()" class="flex-1 bg-amber-400 hover:bg-amber-500 text-amber-900 font-semibold py-2 rounded-lg transition">🎲 Rellenar con ejemplo</button>
+        <button type="button" (click)="onAutoFillCheckout()" class="flex-1 bg-amber-400 hover:bg-amber-500 text-amber-900 font-semibold py-2 rounded-lg transition"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-dice"></use></svg> Rellenar con ejemplo</button>
         <button type="submit" [disabled]="checkoutForm.invalid" class="flex-1 bg-blue-600 hover:bg-blue-700 disabled:bg-gray-400 text-white font-semibold py-2 rounded-lg transition">
           Confirmar Check-out
         </button>
@@ -780,10 +798,10 @@
           </span>
         </div>
         <div class="flex flex-wrap gap-2 text-xs text-gray-600">
-          <span class="px-2 py-1 bg-gray-100 rounded">📅 {{ s.fechaHoraCheckInReal ? formatDate(s.fechaHoraCheckInReal) : (s.fechaCheckInPlaneada ? formatDate(s.fechaCheckInPlaneada) : '—') }}</span>
+          <span class="px-2 py-1 bg-gray-100 rounded"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-calendar"></use></svg> {{ s.fechaHoraCheckInReal ? formatDate(s.fechaHoraCheckInReal) : (s.fechaCheckInPlaneada ? formatDate(s.fechaCheckInPlaneada) : '—') }}</span>
           <span *ngIf="s.fechaHoraCheckOutReal" class="px-2 py-1 bg-gray-100 rounded">→ {{ formatDate(s.fechaHoraCheckOutReal) }}</span>
           <span *ngIf="s.classificationScore" class="px-2 py-1 bg-amber-50 rounded text-amber-600">
-            {{ '⭐'.repeat(s.classificationScore) }} ({{ s.classificationScore }}/5)
+            <svg class="mr-1 inline-block h-3 w-3" aria-hidden="true"><use href="nido-sereno-icons.svg#icon-star"></use></svg>({{ s.classificationScore }}/5)
           </span>
         </div>
         <div class="mt-2 flex justify-end">
@@ -826,7 +844,7 @@
             </td>
             <td class="py-2 px-3">
               <span *ngIf="s.classificationScore" class="text-sm">
-                {{ '⭐'.repeat(s.classificationScore) }} ({{ s.classificationScore }}/5)
+                <svg class="mr-1 inline-block h-3 w-3" aria-hidden="true"><use href="nido-sereno-icons.svg#icon-star"></use></svg>({{ s.classificationScore }}/5)
               </span>
               <span *ngIf="!s.classificationScore" class="text-gray-400 text-sm">—</span>
             </td>

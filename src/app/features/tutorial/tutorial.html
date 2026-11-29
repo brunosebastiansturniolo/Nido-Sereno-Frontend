@@ -14,10 +14,10 @@
     <div class="p-4 flex items-center justify-between border-b border-emerald-700" [class.justify-center]="!isMobile() && !sidebarExpanded()">
       <span *ngIf="isMobile() || sidebarExpanded()" class="flex min-w-0 items-center gap-2 text-lg lg:text-xl font-bold truncate"><img src="nido-sereno-logo.svg" alt="" class="h-10 w-10 shrink-0 rounded-lg">Tutorial</span>
       <button (click)="mobileSidebarOpen.set(false)" class="p-1 hover:bg-emerald-700 rounded lg:hidden" aria-label="Cerrar menú">
-        ✕
+        <svg class="inline-block h-4 w-4" aria-hidden="true"><use href="nido-sereno-icons.svg#icon-x"></use></svg>
       </button>
       <button (click)="toggleSidebar()" class="p-1 hover:bg-emerald-700 rounded hidden lg:block" [attr.aria-label]="sidebarExpanded() ? 'Contraer menú' : 'Expandir menú'">
-        {{ sidebarExpanded() ? '◀' : '▶' }}
+        <svg class="h-5 w-5 transition-transform" [class.rotate-180]="sidebarExpanded()" aria-hidden="true"><use href="nido-sereno-icons.svg#icon-chevron-right"></use></svg>
       </button>
     </div>
 
@@ -31,19 +31,19 @@
     <nav class="flex-1 py-2">
       <a (click)="navigate('welcome')" [class.bg-emerald-700]="currentSection() === 'welcome'"
          class="flex items-center px-4 py-2.5 hover:bg-emerald-700 transition cursor-pointer" [class.justify-center]="!isMobile() && !sidebarExpanded()" title="Inicio">
-        <span class="text-lg" aria-hidden="true">🏠</span>
+        <span class="text-lg" aria-hidden="true"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-house"></use></svg></span>
         <span *ngIf="isMobile() || sidebarExpanded()" class="ml-3 text-sm">Inicio</span>
       </a>
 
       <a (click)="navigate('hierarchy')" [class.bg-emerald-700]="currentSection() === 'hierarchy'"
          class="flex items-center px-4 py-2.5 hover:bg-emerald-700 transition cursor-pointer" [class.justify-center]="!isMobile() && !sidebarExpanded()" title="Jerarquía">
-        <span class="text-lg" aria-hidden="true">📐</span>
+        <span class="text-lg" aria-hidden="true"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-ruler"></use></svg></span>
         <span *ngIf="isMobile() || sidebarExpanded()" class="ml-3 text-sm">Jerarquía</span>
       </a>
 
       <a (click)="navigate('flow')" [class.bg-emerald-700]="currentSection() === 'flow' && flowStep() !== 3"
          class="flex items-center px-4 py-2.5 hover:bg-emerald-700 transition cursor-pointer" [class.justify-center]="!isMobile() && !sidebarExpanded()" title="Flujo Interactivo">
-        <span class="text-lg" aria-hidden="true">🔄</span>
+        <span class="text-lg" aria-hidden="true"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-refresh"></use></svg></span>
         <span *ngIf="isMobile() || sidebarExpanded()" class="ml-3 text-sm">Flujo Interactivo</span>
       </a>
 
@@ -51,43 +51,43 @@
 
       <a (click)="navigate('dashboard')" [class.bg-emerald-700]="currentSection() === 'dashboard'"
          class="flex items-center px-4 py-2.5 hover:bg-emerald-700 transition cursor-pointer" [class.justify-center]="!isMobile() && !sidebarExpanded()" title="Dashboard">
-        <span class="text-lg" aria-hidden="true">📊</span>
+        <span class="text-lg" aria-hidden="true"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-chart"></use></svg></span>
         <span *ngIf="isMobile() || sidebarExpanded()" class="ml-3 text-sm">Dashboard</span>
       </a>
 
       <a (click)="navigate('complexes')" [class.bg-emerald-700]="currentSection() === 'complexes'"
          class="flex items-center px-4 py-2.5 hover:bg-emerald-700 transition cursor-pointer" [class.justify-center]="!isMobile() && !sidebarExpanded()" title="Complejos">
-        <span class="text-lg" aria-hidden="true">🏢</span>
+        <span class="text-lg" aria-hidden="true"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-building"></use></svg></span>
         <span *ngIf="isMobile() || sidebarExpanded()" class="ml-3 text-sm">Complejos</span>
       </a>
 
       <a (click)="navigate('departments')" [class.bg-emerald-700]="currentSection() === 'departments'"
          class="flex items-center px-4 py-2.5 hover:bg-emerald-700 transition cursor-pointer" [class.justify-center]="!isMobile() && !sidebarExpanded()" title="Departamentos">
-        <span class="text-lg" aria-hidden="true">🚪</span>
+        <span class="text-lg" aria-hidden="true"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-door-open"></use></svg></span>
         <span *ngIf="isMobile() || sidebarExpanded()" class="ml-3 text-sm">Departamentos</span>
       </a>
 
       <a (click)="navigate('reservations')" [class.bg-emerald-700]="currentSection() === 'reservations'"
          class="flex items-center px-4 py-2.5 hover:bg-emerald-700 transition cursor-pointer" [class.justify-center]="!isMobile() && !sidebarExpanded()" title="Reservas">
-        <span class="text-lg" aria-hidden="true">📋</span>
+        <span class="text-lg" aria-hidden="true"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-clipboard"></use></svg></span>
         <span *ngIf="isMobile() || sidebarExpanded()" class="ml-3 text-sm">Reservas</span>
       </a>
 
       <a (click)="navigateToCheckIn()" [class.bg-emerald-700]="currentSection() === 'check-in' || (currentSection() === 'flow' && flowStep() === 3)"
          class="flex items-center px-4 py-2.5 hover:bg-emerald-700 transition cursor-pointer" [class.justify-center]="!isMobile() && !sidebarExpanded()" title="Check-in">
-        <span class="text-lg" aria-hidden="true">🛎️</span>
+        <span class="text-lg" aria-hidden="true"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-bell"></use></svg></span>
         <span *ngIf="isMobile() || sidebarExpanded()" class="ml-3 text-sm">Check-in</span>
       </a>
 
       <a (click)="navigate('stays')" [class.bg-emerald-700]="currentSection() === 'stays'"
          class="flex items-center px-4 py-2.5 hover:bg-emerald-700 transition cursor-pointer" [class.justify-center]="!isMobile() && !sidebarExpanded()" title="Estadías">
-        <span class="text-lg" aria-hidden="true">🛏️</span>
+        <span class="text-lg" aria-hidden="true"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-bed"></use></svg></span>
         <span *ngIf="isMobile() || sidebarExpanded()" class="ml-3 text-sm">Estadías</span>
       </a>
 
       <a (click)="navigate('tenants')" [class.bg-emerald-700]="currentSection() === 'tenants'"
          class="flex items-center px-4 py-2.5 hover:bg-emerald-700 transition cursor-pointer" [class.justify-center]="!isMobile() && !sidebarExpanded()" title="Inquilinos">
-        <span class="text-lg" aria-hidden="true">👥</span>
+        <span class="text-lg" aria-hidden="true"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-users"></use></svg></span>
         <span *ngIf="isMobile() || sidebarExpanded()" class="ml-3 text-sm">Inquilinos</span>
       </a>
     </nav>
@@ -95,7 +95,7 @@
     <!-- Date Controller -->
     <div *ngIf="isMobile() || sidebarExpanded()" [class]="'p-3 mx-3 mb-2 rounded-lg transition-all duration-500 ' + (highlightDateController() ? 'bg-yellow-500/30 border-2 border-yellow-400 animate-pulse' : 'bg-emerald-700/50 border-2 border-transparent')">
       <div>
-        <p class="text-xs font-semibold text-emerald-200 mb-1">🕰️ Reloj del tutorial</p>
+        <p class="text-xs font-semibold text-emerald-200 mb-1"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-clock"></use></svg> Reloj del tutorial</p>
         <p class="text-xs text-emerald-300 capitalize">{{ simulatedDateDisplay() }}</p>
         <p class="text-xs text-emerald-300">{{ simulatedDateTimeDisplay() }}</p>
         <input
@@ -113,22 +113,22 @@
         </div>
         <!-- Date hint when highlighted -->
         <div *ngIf="highlightDateController() && dateControllerHint()" class="mt-2 p-2 bg-yellow-400/20 rounded text-xs text-yellow-200">
-          <p class="font-bold mb-1">💡 ¡Mové el reloj!</p>
+          <p class="font-bold mb-1"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-lightbulb"></use></svg> ¡Mové el reloj!</p>
           <p [innerHTML]="dateControllerHint() | replaceNewlines"></p>
         </div>
       </div>
     </div>
-    <div *ngIf="!isMobile() && !sidebarExpanded()" class="px-3 py-2 text-center" title="Reloj del tutorial">🕰️</div>
+    <div *ngIf="!isMobile() && !sidebarExpanded()" class="px-3 py-2 text-center" title="Reloj del tutorial"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-clock"></use></svg></div>
 
     <!-- Reset -->
     <div class="p-3">
       <button (click)="resetTutorial()" class="w-full bg-red-600 hover:bg-red-700 text-white text-xs py-1.5 rounded transition">
-        <span *ngIf="isMobile() || sidebarExpanded()">🔄 Reiniciar Tutorial</span>
-        <span *ngIf="!isMobile() && !sidebarExpanded()">🔄</span>
+        <span *ngIf="isMobile() || sidebarExpanded()"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-refresh"></use></svg> Reiniciar Tutorial</span>
+        <span *ngIf="!isMobile() && !sidebarExpanded()"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-refresh"></use></svg></span>
       </button>
       <button (click)="goToLogin()" class="w-full mt-2 bg-blue-600 hover:bg-blue-700 text-white text-xs py-1.5 rounded transition">
-        <span *ngIf="isMobile() || sidebarExpanded()">🚪 Ir a App Real</span>
-        <span *ngIf="!isMobile() && !sidebarExpanded()">🚪</span>
+        <span *ngIf="isMobile() || sidebarExpanded()"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-door-open"></use></svg> Ir a App Real</span>
+        <span *ngIf="!isMobile() && !sidebarExpanded()"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-door-open"></use></svg></span>
       </button>
     </div>
   </aside>
@@ -169,49 +169,49 @@
           <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-6">
             <div class="border rounded-lg p-4 hover:shadow-md transition">
               <div class="flex items-center gap-3 mb-2">
-                <span class="text-3xl">🏢</span>
+                <span class="text-3xl"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-building"></use></svg></span>
                 <h3 class="font-semibold text-gray-800">Complejos</h3>
               </div>
               <p class="text-sm text-gray-600">Registrá tus propiedades: hoteles, conjuntos de departamentos, cabañas, etc.</p>
             </div>
             <div class="border rounded-lg p-4 hover:shadow-md transition">
               <div class="flex items-center gap-3 mb-2">
-                <span class="text-3xl">🚪</span>
+                <span class="text-3xl"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-door-open"></use></svg></span>
                 <h3 class="font-semibold text-gray-800">Departamentos</h3>
               </div>
               <p class="text-sm text-gray-600">Unidades alquilables dentro de cada complejo con precio, amenities y disponibilidad.</p>
             </div>
             <div class="border rounded-lg p-4 hover:shadow-md transition">
               <div class="flex items-center gap-3 mb-2">
-                <span class="text-3xl">📋</span>
+                <span class="text-3xl"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-clipboard"></use></svg></span>
                 <h3 class="font-semibold text-gray-800">Reservas</h3>
               </div>
               <p class="text-sm text-gray-600">Solicitudes de alquiler con datos del reservante(es quien hace la reserva,no necesariamente un iquilino), fechas y montos. <strong>Marca el departamento como ocupado</strong> para las fechas seleccionadas.</p>
             </div>
             <div class="border rounded-lg p-4 hover:shadow-md transition">
               <div class="flex items-center gap-3 mb-2">
-                <span class="text-3xl">🛎️</span>
+                <span class="text-3xl"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-bell"></use></svg></span>
                 <h3 class="font-semibold text-gray-800">Check-in</h3>
               </div>
               <p class="text-sm text-gray-600">Registrá la llegada desde una reserva, de forma express o retroactiva. Se identifican las personas que efectivamente se alojan, aunque el reservante sea otra persona.</p>
             </div>
             <div class="border rounded-lg p-4 hover:shadow-md transition">
               <div class="flex items-center gap-3 mb-2">
-                <span class="text-3xl">🛏️</span>
+                <span class="text-3xl"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-bed"></use></svg></span>
                 <h3 class="font-semibold text-gray-800">Estadías</h3>
               </div>
               <p class="text-sm text-gray-600">Consultá las estadías programadas, en curso y finalizadas; registrá el check-out, el estado del departamento y la clasificación opcional.</p>
             </div>
             <div class="border rounded-lg p-4 hover:shadow-md transition">
               <div class="flex items-center gap-3 mb-2">
-                <span class="text-3xl">👥</span>
+                <span class="text-3xl"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-users"></use></svg></span>
                 <h3 class="font-semibold text-gray-800">Inquilinos</h3>
               </div>
               <p class="text-sm text-gray-600"><strong>El corazón del sistema:</strong> Historial de inquilinos con sus calificaciones y dónde se alojaron. Los comentarios de las clasificaciones aparecen como resumen aquí.</p>
             </div>
             <div class="border rounded-lg p-4 hover:shadow-md transition">
               <div class="flex items-center gap-3 mb-2">
-                <span class="text-3xl">⭐</span>
+                <span class="text-3xl"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-star"></use></svg></span>
                 <h3 class="font-semibold text-gray-800">Clasificaciones</h3>
               </div>
               <p class="text-sm text-gray-600">Calificá a tus reservantes de 1 a 5 estrellas para tener un historial de referencia.</p>
@@ -224,49 +224,49 @@
           <h2 class="text-2xl font-bold text-gray-800 mb-4">¿Qué puede hacer un Owner?</h2>
           <div class="space-y-3">
             <div class="flex items-start gap-3 p-3 bg-emerald-50 rounded-lg">
-              <span class="text-2xl">📊</span>
+              <span class="text-2xl"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-chart"></use></svg></span>
               <div>
                 <h4 class="font-semibold text-gray-800">Dashboard</h4>
                 <p class="text-sm text-gray-600">Vista general de todos tus complejos, reservas y estadías con resumen en tiempo real.</p>
               </div>
             </div>
             <div class="flex items-start gap-3 p-3 bg-blue-50 rounded-lg">
-              <span class="text-2xl">🏗️</span>
+              <span class="text-2xl"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-construction"></use></svg></span>
               <div>
                 <h4 class="font-semibold text-gray-800">Gestionar Propiedades</h4>
                 <p class="text-sm text-gray-600">Crear complejos y departamentos con precios, amenities y disponibilidad.</p>
               </div>
             </div>
             <div class="flex items-start gap-3 p-3 bg-yellow-50 rounded-lg">
-              <span class="text-2xl">📝</span>
+              <span class="text-2xl"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-notebook"></use></svg></span>
               <div>
                 <h4 class="font-semibold text-gray-800">Crear Reservas</h4>
                 <p class="text-sm text-gray-600">Registrar solicitudes de alquiler con datos del reservante, fechas y montos. <strong>Marca el departamento como ocupado</strong> para las fechas seleccionadas.</p>
               </div>
             </div>
             <div class="flex items-start gap-3 p-3 bg-green-50 rounded-lg">
-              <span class="text-2xl">🔑</span>
+              <span class="text-2xl"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-key"></use></svg></span>
               <div>
                 <h4 class="font-semibold text-gray-800">Registrar Check-In</h4>
                 <p class="text-sm text-gray-600">Registrá llegadas desde una reserva, express o retroactivas, con los datos de las personas que se alojan.</p>
               </div>
             </div>
             <div class="flex items-start gap-3 p-3 bg-blue-50 rounded-lg">
-              <span class="text-2xl">🛏️</span>
+              <span class="text-2xl"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-bed"></use></svg></span>
               <div>
                 <h4 class="font-semibold text-gray-800">Gestionar Estadías</h4>
                 <p class="text-sm text-gray-600">Consultá quién está alojado y registrá el check-out, la condición del departamento y una clasificación opcional.</p>
               </div>
             </div>
             <div class="flex items-start gap-3 p-3 bg-purple-50 rounded-lg">
-              <span class="text-2xl">⭐</span>
+              <span class="text-2xl"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-star"></use></svg></span>
               <div>
                 <h4 class="font-semibold text-gray-800">Calificar Reservantes</h4>
                 <p class="text-sm text-gray-600">Dar notas de 1 a 5 estrellas con comentarios para tener un historial de referencia.</p>
               </div>
             </div>
             <div class="flex items-start gap-3 p-3 bg-purple-50 rounded-lg">
-              <span class="text-2xl">⭐</span>
+              <span class="text-2xl"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-star"></use></svg></span>
               <div>
                 <h4 class="font-semibold text-gray-800">Asistencia, sugerencias y correciones automaticas</h4>
                 <p class="text-sm text-gray-600">El sistema te permite recordar facilmente todos tus inquilinos, clasificarlos(por calificacion, frecuencia, etc). Te ayuda a llevar mentalmente fechas, analisis de porcentajes de alquileres, etc(aqui van mas cosas que conciernen a proximas versiones)</p>
@@ -279,11 +279,11 @@
         <div class="text-center">
           <button (click)="startInteractiveFlow()"
                   class="bg-emerald-500 hover:bg-emerald-600 text-white font-bold py-3 px-8 rounded-xl text-lg transition shadow-lg hover:shadow-xl">
-            🚀 Comenzar Flujo Interactivo
+            <svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-rocket"></use></svg> Comenzar Flujo Interactivo
           </button>
           <p class="text-sm text-gray-500 mt-3">Recorré todo el sistema paso a paso con datos de ejemplo</p>
           <button type="button" (click)="startAdvancedTutorial()" class="mt-3 rounded-xl border border-emerald-600 px-6 py-2.5 font-semibold text-emerald-800 transition hover:bg-emerald-50">
-            ✨ Explorar ejemplos avanzados
+            <svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-sparkles"></use></svg> Explorar ejemplos avanzados
           </button>
           <p class="mt-1 text-xs text-gray-500">Practicá disponibilidad, señas, llegadas y cierre con una guía interactiva.</p>
         </div>
@@ -293,7 +293,7 @@
     <!-- HIERARCHY SECTION -->
     <div *ngIf="currentSection() === 'hierarchy'" class="p-4 lg:p-6">
       <div class="max-w-4xl mx-auto">
-        <h1 class="text-xl lg:text-2xl font-bold text-gray-800 mb-4 lg:mb-6">📐 Jerarquía de Entidades</h1>
+        <h1 class="text-xl lg:text-2xl font-bold text-gray-800 mb-4 lg:mb-6"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-ruler"></use></svg> Jerarquía de Entidades</h1>
 
         <div class="bg-white rounded-xl shadow p-6 mb-6">
           <p class="text-gray-600 mb-6">
@@ -304,7 +304,7 @@
           <div class="flex flex-col items-center">
             <!-- Owner -->
             <div class="bg-emerald-600 text-white rounded-xl px-8 py-4 text-center shadow-lg mb-2">
-              <span class="text-3xl block mb-1">👤</span>
+              <span class="text-3xl block mb-1"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-user"></use></svg></span>
               <span class="font-bold text-lg">Owner</span>
               <span class="text-sm block text-emerald-200">(Propietario)</span>
             </div>
@@ -314,7 +314,7 @@
 
             <!-- Complex -->
             <div class="bg-blue-600 text-white rounded-xl px-8 py-4 text-center shadow-lg mb-2">
-              <span class="text-3xl block mb-1">🏢</span>
+              <span class="text-3xl block mb-1"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-building"></use></svg></span>
               <span class="font-bold text-lg">Complejo</span>
               <span class="text-sm block text-blue-200">(Tu propiedad)</span>
             </div>
@@ -324,7 +324,7 @@
 
             <!-- Department -->
             <div class="bg-indigo-600 text-white rounded-xl px-8 py-4 text-center shadow-lg mb-2">
-              <span class="text-3xl block mb-1">🚪</span>
+              <span class="text-3xl block mb-1"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-door-open"></use></svg></span>
               <span class="font-bold text-lg">Departamento</span>
               <span class="text-sm block text-indigo-200">(Unidad alquilable)</span>
             </div>
@@ -334,7 +334,7 @@
 
             <!-- Reservation -->
             <div class="bg-yellow-500 text-white rounded-xl px-8 py-4 text-center shadow-lg mb-2">
-              <span class="text-3xl block mb-1">📋</span>
+              <span class="text-3xl block mb-1"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-clipboard"></use></svg></span>
               <span class="font-bold text-lg">Reserva</span>
               <span class="text-sm block text-yellow-100">(Solicitud de alquiler, con datos del reservante)</span>
             </div>
@@ -344,7 +344,7 @@
 
             <!-- Stay -->
             <div class="bg-green-600 text-white rounded-xl px-8 py-4 text-center shadow-lg mb-2">
-              <span class="text-3xl block mb-1">🛏️</span>
+              <span class="text-3xl block mb-1"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-bed"></use></svg></span>
               <span class="font-bold text-lg">Estadía</span>
               <span class="text-sm block text-green-200">(Check-in real)</span>
             </div>
@@ -354,7 +354,7 @@
 
             <!-- Classification -->
             <div class="bg-purple-600 text-white rounded-xl px-8 py-4 text-center shadow-lg mb-2">
-              <span class="text-3xl block mb-1">⭐</span>
+              <span class="text-3xl block mb-1"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-star"></use></svg></span>
               <span class="font-bold text-lg">Clasificación(se clasifican todos los inquilinos de la estadía al hacer check-out)</span>
               <span class="text-sm block text-purple-200">(Calificación 1-5)</span>
             </div>
@@ -403,7 +403,11 @@
     <!-- FLOW SECTION - Interactive -->
     <div *ngIf="currentSection() === 'flow' || currentSection() === 'check-in'" class="p-4 lg:p-6">
       <div class="max-w-4xl mx-auto">
-        <h1 class="text-xl lg:text-2xl font-bold text-gray-800 mb-2">{{ currentSection() === 'check-in' ? '🛎️ Check-in' : '🔄 Flujo Interactivo' }}</h1>
+        <h1 class="text-xl lg:text-2xl font-bold text-gray-800 mb-2">
+          <svg *ngIf="currentSection() === 'check-in'" class="mr-1 inline-block size-[1em] align-[-0.125em]" aria-hidden="true"><use href="nido-sereno-icons.svg#icon-bell"></use></svg>
+          <svg *ngIf="currentSection() !== 'check-in'" class="mr-1 inline-block size-[1em] align-[-0.125em]" aria-hidden="true"><use href="nido-sereno-icons.svg#icon-refresh"></use></svg>
+          {{ currentSection() === 'check-in' ? 'Check-in' : 'Flujo Interactivo' }}
+        </h1>
         <p *ngIf="currentSection() === 'flow'" class="text-gray-500 mb-6">Recorré todo el ciclo de vida de un alquiler paso a paso</p>
 
         <!-- Progress bar -->
@@ -416,11 +420,11 @@
             <div class="bg-emerald-500 h-3 rounded-full transition-all duration-500" [style.width]="(flowStep() / 5 * 100) + '%'"></div>
           </div>
           <div class="flex justify-between mt-2 text-xs text-gray-500">
-            <span [class.text-emerald-500]="flowStep() >= 1" [class.font-bold]="flowStep() >= 1">🏢 Complejo</span>
-            <span [class.text-emerald-500]="flowStep() >= 2" [class.font-bold]="flowStep() >= 2">🚪 Depto</span>
-            <span [class.text-emerald-500]="flowStep() >= 3" [class.font-bold]="flowStep() >= 3">📋 Reserva</span>
-            <span [class.text-emerald-500]="flowStep() >= 4" [class.font-bold]="flowStep() >= 4">🛏️ Check-in</span>
-            <span [class.text-emerald-500]="flowStep() >= 5" [class.font-bold]="flowStep() >= 5">✅ Check-out</span>
+            <span [class.text-emerald-500]="flowStep() >= 1" [class.font-bold]="flowStep() >= 1"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-building"></use></svg> Complejo</span>
+            <span [class.text-emerald-500]="flowStep() >= 2" [class.font-bold]="flowStep() >= 2"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-door-open"></use></svg> Depto</span>
+            <span [class.text-emerald-500]="flowStep() >= 3" [class.font-bold]="flowStep() >= 3"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-clipboard"></use></svg> Reserva</span>
+            <span [class.text-emerald-500]="flowStep() >= 4" [class.font-bold]="flowStep() >= 4"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-bed"></use></svg> Check-in</span>
+            <span [class.text-emerald-500]="flowStep() >= 5" [class.font-bold]="flowStep() >= 5"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-check"></use></svg> Check-out</span>
           </div>
         </div>
 
@@ -435,9 +439,9 @@
           <!-- Auto-llenar arriba para que lo vean de entrada -->
           <div class="mb-4">
             <button (click)="autoFillComplexForm()" class="bg-yellow-500 hover:bg-yellow-600 text-white font-semibold py-2 px-4 rounded-lg transition animate-bounce">
-              🤖 Auto-llenar con datos de ejemplo
+              <svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-bot"></use></svg> Auto-llenar con datos de ejemplo
             </button>
-            <p class="text-xs text-gray-500 mt-1">💡 Apretá el botón amarillo para prellenar los campos con datos de ejemplo. Podés editarlos después.</p>
+            <p class="text-xs text-gray-500 mt-1"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-lightbulb"></use></svg> Apretá el botón amarillo para prellenar los campos con datos de ejemplo. Podés editarlos después.</p>
           </div>
 
           <div class="grid grid-cols-1 md:grid-cols-3 gap-3 lg:gap-4 mb-4">
@@ -462,7 +466,7 @@
           </div>
 
           <div class="flex gap-2">
-            <button type="button" (click)="autoFillComplexForm()" class="flex-1 bg-amber-400 hover:bg-amber-500 text-amber-900 font-semibold py-2.5 lg:py-2 rounded-lg transition text-base lg:text-sm">🎲 Rellenar con ejemplo</button>
+            <button type="button" (click)="autoFillComplexForm()" class="flex-1 bg-amber-400 hover:bg-amber-500 text-amber-900 font-semibold py-2.5 lg:py-2 rounded-lg transition text-base lg:text-sm"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-dice"></use></svg> Rellenar con ejemplo</button>
             <button type="button" (click)="createComplex()" class="flex-1 bg-emerald-500 hover:bg-emerald-600 text-white font-semibold py-2.5 lg:py-2 rounded-lg transition text-base lg:text-sm">
               Crear complejo
             </button>
@@ -480,9 +484,9 @@
           <!-- Auto-llenar arriba para que lo vean de entrada -->
           <div class="mb-4">
             <button (click)="autoFillDepartmentForm()" class="bg-yellow-500 hover:bg-yellow-600 text-white font-semibold py-2 px-4 rounded-lg transition animate-bounce">
-              🤖 Auto-llenar con datos de ejemplo
+              <svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-bot"></use></svg> Auto-llenar con datos de ejemplo
             </button>
-            <p class="text-xs text-gray-500 mt-1">💡 Apretá el botón amarillo para prellenar los campos con datos de ejemplo. Podés editarlos después.</p>
+            <p class="text-xs text-gray-500 mt-1"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-lightbulb"></use></svg> Apretá el botón amarillo para prellenar los campos con datos de ejemplo. Podés editarlos después.</p>
           </div>
 
           <div class="grid grid-cols-1 md:grid-cols-3 gap-3 lg:gap-4 mb-4">
@@ -541,28 +545,28 @@
           <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
             <label class="flex items-center gap-2">
               <input type="checkbox" [ngModel]="departmentForm().tieneWifi" (ngModelChange)="setDeptWifi($event)" class="rounded" />
-              <span class="text-sm">📶 WiFi</span>
+              <span class="text-sm"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-wifi"></use></svg> WiFi</span>
             </label>
             <label class="flex items-center gap-2">
               <input type="checkbox" [ngModel]="departmentForm().incluyeCochera" (ngModelChange)="setDeptCochera($event)" class="rounded" />
-              <span class="text-sm">🚗 Cochera</span>
+              <span class="text-sm"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-car"></use></svg> Cochera</span>
             </label>
             <label class="flex items-center gap-2">
               <input type="checkbox" [ngModel]="departmentForm().incluyeDesayuno" (ngModelChange)="setDeptDesayuno($event)" class="rounded" />
-              <span class="text-sm">🍳 Desayuno</span>
+              <span class="text-sm"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-cooking-pot"></use></svg> Desayuno</span>
             </label>
             <label class="flex items-center gap-2">
               <input type="checkbox" [ngModel]="departmentForm().tieneCocina" (ngModelChange)="setDeptCocina($event)" class="rounded" />
-              <span class="text-sm">🍽️ Cocina</span>
+              <span class="text-sm"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-utensils"></use></svg> Cocina</span>
             </label>
             <label class="flex items-center gap-2">
               <input type="checkbox" [ngModel]="departmentForm().tienePileta" (ngModelChange)="setDeptPileta($event)" class="rounded" />
-              <span class="text-sm">🏊 Pileta</span>
+              <span class="text-sm"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-waves"></use></svg> Pileta</span>
             </label>
           </div>
 
           <div class="flex gap-2">
-            <button type="button" (click)="autoFillDepartmentForm()" class="flex-1 bg-amber-400 hover:bg-amber-500 text-amber-900 font-semibold py-2.5 lg:py-2 rounded-lg transition text-base lg:text-sm">🎲 Rellenar con ejemplo</button>
+            <button type="button" (click)="autoFillDepartmentForm()" class="flex-1 bg-amber-400 hover:bg-amber-500 text-amber-900 font-semibold py-2.5 lg:py-2 rounded-lg transition text-base lg:text-sm"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-dice"></use></svg> Rellenar con ejemplo</button>
             <button type="button" (click)="createDepartment()" class="flex-1 bg-emerald-500 hover:bg-emerald-600 text-white font-semibold py-2.5 lg:py-2 rounded-lg transition text-base lg:text-sm">
               Crear departamento
             </button>
@@ -580,9 +584,9 @@
           <!-- Auto-llenar arriba para que lo vean de entrada -->
           <div class="mb-4">
             <button (click)="autoFillReservationForm()" class="bg-yellow-500 hover:bg-yellow-600 text-white font-semibold py-2 px-4 rounded-lg transition animate-bounce">
-              🤖 Auto-llenar con datos de ejemplo
+              <svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-bot"></use></svg> Auto-llenar con datos de ejemplo
             </button>
-            <p class="text-xs text-gray-500 mt-1">💡 Apretá el botón amarillo para prellenar los campos con datos de ejemplo. Podés editarlos después.</p>
+            <p class="text-xs text-gray-500 mt-1"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-lightbulb"></use></svg> Apretá el botón amarillo para prellenar los campos con datos de ejemplo. Podés editarlos después.</p>
           </div>
 
           <div class="grid grid-cols-1 md:grid-cols-3 gap-3 lg:gap-4 mb-4">
@@ -673,7 +677,7 @@
           </div>
 
           <div class="flex gap-2">
-            <button type="button" (click)="autoFillReservationForm()" class="flex-1 bg-amber-400 hover:bg-amber-500 text-amber-900 font-semibold py-2.5 lg:py-2 rounded-lg transition text-base lg:text-sm">🎲 Rellenar con ejemplo</button>
+            <button type="button" (click)="autoFillReservationForm()" class="flex-1 bg-amber-400 hover:bg-amber-500 text-amber-900 font-semibold py-2.5 lg:py-2 rounded-lg transition text-base lg:text-sm"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-dice"></use></svg> Rellenar con ejemplo</button>
             <button type="button" (click)="createReservation()" class="flex-1 bg-emerald-500 hover:bg-emerald-600 text-white font-semibold py-2.5 lg:py-2 rounded-lg transition text-base lg:text-sm">
               Crear reserva
             </button>
@@ -700,17 +704,17 @@
 
           <!-- Info box about three check-in types -->
           <div class="bg-blue-50 border border-blue-200 rounded-lg p-4 mb-4">
-            <p class="text-sm text-blue-800 font-semibold">📋 Hay 3 formas de hacer Check-In</p>
+            <p class="text-sm text-blue-800 font-semibold"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-clipboard"></use></svg> Hay 3 formas de hacer Check-In</p>
             <ul class="text-sm text-blue-700 mt-2 space-y-1">
-              <li>🔹 <strong>Check-In Express:</strong> Registrá una estadía sin reserva previa. Se crea la reserva y la estadía automáticamente.</li>
-              <li>🔹 <strong>Desde Reserva existente:</strong> Seleccioná una reserva y registrá la llegada. <span class="font-semibold">(Este es el que usamos en el tutorial)</span></li>
-              <li>🔹 <strong>Cargar historial (retroactivo):</strong> Para digitalizar alquileres que tenías anotados en papel, con fechas del pasado.</li>
+              <li><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-circle"></use></svg> <strong>Check-In Express:</strong> Registrá una estadía sin reserva previa. Se crea la reserva y la estadía automáticamente.</li>
+              <li><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-circle"></use></svg> <strong>Desde Reserva existente:</strong> Seleccioná una reserva y registrá la llegada. <span class="font-semibold">(Este es el que usamos en el tutorial)</span></li>
+              <li><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-circle"></use></svg> <strong>Cargar historial (retroactivo):</strong> Para digitalizar alquileres que tenías anotados en papel, con fechas del pasado.</li>
             </ul>
-            <p class="text-xs text-blue-600 mt-2">💡 En la app real, estas tres opciones aparecen como pestañas. En el tutorial usamos directamente la opción "Desde Reserva existente" para seguir el flujo paso a paso.</p>
+            <p class="text-xs text-blue-600 mt-2"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-lightbulb"></use></svg> En la app real, estas tres opciones aparecen como pestañas. En el tutorial usamos directamente la opción "Desde Reserva existente" para seguir el flujo paso a paso.</p>
           </div>
 
           <div *ngIf="getSelectedReservation() as reservation" class="mb-4 rounded-lg border border-blue-200 bg-blue-50 p-4">
-            <h3 class="mb-2 text-sm font-semibold text-blue-800">📋 Reserva seleccionada</h3>
+            <h3 class="mb-2 text-sm font-semibold text-blue-800"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-clipboard"></use></svg> Reserva seleccionada</h3>
             <div class="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2 md:grid-cols-4">
               <div><p class="text-gray-500">Reservante</p><p class="font-medium">{{ reservation.firstName }} {{ reservation.lastName }}</p></div>
               <div><p class="text-gray-500">DNI</p><p class="font-medium">{{ reservation.documentNumber }}</p></div>
@@ -730,24 +734,24 @@
           <!-- Auto-llenar arriba para que lo vean de entrada -->
           <div class="mb-4">
             <button (click)="autoFillTenantForm()" class="bg-yellow-500 hover:bg-yellow-600 text-white font-semibold py-2 px-4 rounded-lg transition animate-bounce">
-              🤖 Auto-llenar con datos de ejemplo
+              <svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-bot"></use></svg> Auto-llenar con datos de ejemplo
             </button>
-            <p class="text-xs text-gray-500 mt-1">💡 Apretá el botón amarillo para prellenar los campos con datos de ejemplo. Podés editarlos después.</p>
+            <p class="text-xs text-gray-500 mt-1"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-lightbulb"></use></svg> Apretá el botón amarillo para prellenar los campos con datos de ejemplo. Podés editarlos después.</p>
           </div>
 
           <div class="bg-amber-50 border-2 border-amber-300 rounded-lg p-4 mb-4">
-            <p class="text-sm text-amber-700 font-semibold">📅 ¡Mové la fecha simulada antes de hacer check-in!</p>
+            <p class="text-sm text-amber-700 font-semibold"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-calendar"></use></svg> ¡Mové la fecha simulada antes de hacer check-in!</p>
             <p class="text-sm text-amber-700 mt-1">
               La reserva tiene fecha de check-in: <strong>{{ getReservationCheckInDate(selectedReservationId()) }}</strong>.
             </p>
             <p class="text-sm text-amber-700 mt-1">
-              👇 Usá el control de fecha iluminado en el sidebar para mover la fecha a ese día.
+              <svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-arrow-down"></use></svg> Usá el control de fecha iluminado en el sidebar para mover la fecha a ese día.
             </p>
             <p class="text-xs text-amber-500 mt-2">
               Observá cómo cambia cada panel al mover la fecha: Dashboard, Reservas, Estadías...
             </p>
             <p class="text-xs text-amber-500 mt-1">
-              ⚠️ Si intentás hacer check-in con una fecha diferente, el sistema te pedirá justificar la diferencia.
+              <svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-alert-triangle"></use></svg> Si intentás hacer check-in con una fecha diferente, el sistema te pedirá justificar la diferencia.
             </p>
           </div>
 
@@ -758,10 +762,10 @@
           <div *ngFor="let tenant of tenantForms(); let i = index" class="mb-4 rounded-lg border border-gray-200 p-4">
             <div class="mb-3 flex items-center justify-between"><div class="flex items-center gap-2"><h4 class="font-semibold text-gray-700">Inquilino {{ i + 1 }}</h4><button *ngIf="tenantForms().length > 1" type="button" (click)="requestTenantRemoval(i)" class="text-xs text-red-600">Eliminar</button></div><button type="button" (click)="autoFillTenantForm(i)" class="text-sm font-medium text-amber-700">Rellenar ejemplo</button></div>
             <div *ngIf="foundTenantForms()[i] as foundTenant" class="mb-3 rounded-lg border border-blue-200 bg-blue-50 p-3">
-              <div class="flex items-start justify-between gap-2"><div><p class="text-sm font-semibold text-blue-800">✅ Inquilino encontrado: {{ foundTenant.firstName }} {{ foundTenant.lastName }}</p><p class="mt-1 text-xs text-blue-700">Documento: {{ foundTenant.documentNumber }}<span *ngIf="foundTenant.email"> · {{ foundTenant.email }}</span></p><p class="mt-1 text-xs text-blue-700">Nota promedio: <strong>{{ foundTenant.averageScore === null ? '—' : getStarsSafe(foundTenant.averageScore) }}</strong></p><div *ngIf="getTenantHostedComplexes(foundTenant.id).length > 0" class="mt-2"><p class="text-xs font-medium text-blue-700">Se alojó en tus complejos:</p><ul class="mt-1 space-y-1 text-xs text-blue-600"><li *ngFor="let c of getTenantHostedComplexes(foundTenant.id)">📍 {{ c.nombre }}<span *ngIf="c.ubicacion" class="text-gray-500"> ({{ c.ubicacion }})</span></li></ul></div><p *ngIf="getTenantHostedComplexes(foundTenant.id).length === 0" class="mt-1 text-xs italic text-gray-500">No se ha alojado en tus complejos anteriormente.</p></div><button type="button" (click)="dismissFoundTenant(i)" class="ml-2 text-xs text-blue-500">✕</button></div>
+              <div class="flex items-start justify-between gap-2"><div><p class="text-sm font-semibold text-blue-800"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-check"></use></svg> Inquilino encontrado: {{ foundTenant.firstName }} {{ foundTenant.lastName }}</p><p class="mt-1 text-xs text-blue-700">Documento: {{ foundTenant.documentNumber }}<span *ngIf="foundTenant.email"> · {{ foundTenant.email }}</span></p><p class="mt-1 text-xs text-blue-700">Nota promedio: <strong>{{ foundTenant.averageScore === null ? '—' : getStarsSafe(foundTenant.averageScore) }}</strong></p><div *ngIf="getTenantHostedComplexes(foundTenant.id).length > 0" class="mt-2"><p class="text-xs font-medium text-blue-700">Se alojó en tus complejos:</p><ul class="mt-1 space-y-1 text-xs text-blue-600"><li *ngFor="let c of getTenantHostedComplexes(foundTenant.id)"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-map-pin"></use></svg> {{ c.nombre }}<span *ngIf="c.ubicacion" class="text-gray-500"> ({{ c.ubicacion }})</span></li></ul></div><p *ngIf="getTenantHostedComplexes(foundTenant.id).length === 0" class="mt-1 text-xs italic text-gray-500">No se ha alojado en tus complejos anteriormente.</p></div><button type="button" (click)="dismissFoundTenant(i)" class="ml-2 text-xs text-blue-500"><svg class="inline-block h-4 w-4" aria-hidden="true"><use href="nido-sereno-icons.svg#icon-x"></use></svg></button></div>
               <button type="button" (click)="useFoundTenant(i)" class="mt-2 rounded bg-blue-600 px-3 py-1 text-sm text-white">Usar este inquilino (autocompletar)</button>
             </div>
-            <div *ngIf="foundTenantForms()[i] && hasTenantDataMismatch(i)" class="mb-3 rounded-lg border border-red-200 bg-red-50 p-3"><p class="text-sm font-semibold text-red-800">⚠️ Posible suplantación de identidad</p><p class="mt-1 text-xs text-red-600">Los datos ingresados no coinciden con el inquilino encontrado para este DNI. Usá el botón “Usar este inquilino” o verificá el DNI físico antes de continuar.</p></div>
+            <div *ngIf="foundTenantForms()[i] && hasTenantDataMismatch(i)" class="mb-3 rounded-lg border border-red-200 bg-red-50 p-3"><p class="text-sm font-semibold text-red-800"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-alert-triangle"></use></svg> Posible suplantación de identidad</p><p class="mt-1 text-xs text-red-600">Los datos ingresados no coinciden con el inquilino encontrado para este DNI. Usá el botón “Usar este inquilino” o verificá el DNI físico antes de continuar.</p></div>
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
               <label class="block text-sm font-medium text-gray-700">DNI *<input type="text" [ngModel]="tenant.documentNumber" (ngModelChange)="setTenantFormField(i, 'documentNumber', $event)" class="mt-1 w-full rounded-lg border px-4 py-2" placeholder="Ej: 30123456" /></label>
               <label class="block text-sm font-medium text-gray-700">Nombre *<input type="text" [ngModel]="tenant.firstName" (ngModelChange)="setTenantFormField(i, 'firstName', $event)" class="mt-1 w-full rounded-lg border px-4 py-2" placeholder="Ej: Juan" /></label>
@@ -796,24 +800,24 @@
           <!-- Auto-llenar arriba para que lo vean de entrada -->
           <div class="mb-4">
             <button (click)="autoFillCheckoutForm()" class="bg-yellow-500 hover:bg-yellow-600 text-white font-semibold py-2 px-4 rounded-lg transition animate-bounce">
-              🤖 Auto-llenar con datos de ejemplo
+              <svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-bot"></use></svg> Auto-llenar con datos de ejemplo
             </button>
-            <p class="text-xs text-gray-500 mt-1">💡 Apretá el botón amarillo para prellenar los campos con datos de ejemplo. Podés editarlos después.</p>
+            <p class="text-xs text-gray-500 mt-1"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-lightbulb"></use></svg> Apretá el botón amarillo para prellenar los campos con datos de ejemplo. Podés editarlos después.</p>
           </div>
 
           <div class="bg-amber-50 border-2 border-amber-300 rounded-lg p-4 mb-4">
-            <p class="text-sm text-amber-700 font-semibold">📅 ¡Mové la fecha simulada al día de check-out!</p>
+            <p class="text-sm text-amber-700 font-semibold"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-calendar"></use></svg> ¡Mové la fecha simulada al día de check-out!</p>
             <p class="text-sm text-amber-700 mt-1">
               La estadía tiene fecha de check-out planeada: <strong>{{ selectedStayCheckoutDate() }}</strong>.
             </p>
             <p class="text-sm text-amber-700 mt-1">
-              👇 Usá el control de fecha iluminado en el sidebar para avanzar la fecha a ese día.
+              <svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-arrow-down"></use></svg> Usá el control de fecha iluminado en el sidebar para avanzar la fecha a ese día.
             </p>
             <p class="text-xs text-amber-500 mt-2">
               Observá cómo cambia cada panel al mover la fecha: Dashboard, Reservas, Estadías...
             </p>
             <p class="text-xs text-amber-500 mt-1">
-              ⚠️ Si intentás hacer check-out con una fecha diferente, el sistema te pedirá justificar la diferencia.
+              <svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-alert-triangle"></use></svg> Si intentás hacer check-out con una fecha diferente, el sistema te pedirá justificar la diferencia.
             </p>
           </div>
 
@@ -826,17 +830,20 @@
             </div>
             <div>
               <label class="block text-sm font-medium text-gray-700 mb-1">Estado del departamento</label>
-              <select [ngModel]="checkoutForm().estadoDepartamento" (ngModelChange)="setCheckoutEstado($event)"
-                      class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-400 outline-none">
-                <option value="GOOD">✅ Buen estado</option>
-                <option value="MINOR_DAMAGE">⚠️ Daño menor</option>
-                <option value="MAJOR_DAMAGE">❌ Daño mayor</option>
-                <option value="CLEANING_REQUIRED">🧹 Necesita limpieza</option>
-              </select>
+              <div class="flex items-center gap-2">
+                <svg class="h-5 w-5 shrink-0 text-emerald-700" aria-hidden="true"><use [attr.href]="'nido-sereno-icons.svg#' + getDepartmentConditionIcon(checkoutForm().estadoDepartamento)"></use></svg>
+                <select [ngModel]="checkoutForm().estadoDepartamento" (ngModelChange)="setCheckoutEstado($event)"
+                        class="min-w-0 flex-1 px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-400 outline-none">
+                  <option value="GOOD">Buen estado</option>
+                  <option value="MINOR_DAMAGE">Daño menor</option>
+                  <option value="MAJOR_DAMAGE">Daño mayor</option>
+                  <option value="CLEANING_REQUIRED">Necesita limpieza</option>
+                </select>
+              </div>
             </div>
           </div>
 
-          <h3 class="font-semibold text-gray-700 mb-3">⭐ Clasificación del Reservante (opcional)</h3>
+          <h3 class="font-semibold text-gray-700 mb-3"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-star"></use></svg> Clasificación del Reservante (opcional)</h3>
           <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
             <div>
               <label class="block text-sm font-medium text-gray-700 mb-1">Puntuación</label>
@@ -844,7 +851,7 @@
                 <button *ngFor="let i of [1,2,3,4,5]" (click)="setCheckoutScore(i)"
                         [class.text-yellow-400]="i <= checkoutForm().classificationScore"
                         [class.text-gray-300]="i > checkoutForm().classificationScore"
-                        class="text-2xl hover:scale-110 transition cursor-pointer">★</button>
+                        class="text-2xl hover:scale-110 transition cursor-pointer"><svg class="h-6 w-6" aria-hidden="true"><use href="nido-sereno-icons.svg#icon-star"></use></svg></button>
               </div>
             </div>
             <div>
@@ -856,13 +863,13 @@
           </div>
 
           <button (click)="doCheckOut()" class="bg-emerald-500 hover:bg-emerald-600 text-white font-semibold py-2 px-6 rounded-lg transition">
-            ✅ Finalizar Check-Out
+            <svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-check"></use></svg> Finalizar Check-Out
           </button>
         </div>
 
         <!-- Flow Complete -->
         <div *ngIf="currentSection() === 'flow' && flowStep() === 5" class="bg-white rounded-xl shadow p-6 mb-6 text-center">
-          <span class="text-6xl block mb-4">🎉</span>
+          <span class="text-6xl block mb-4"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-party-popper"></use></svg></span>
           <h2 class="text-2xl font-bold text-gray-800 mb-2">¡Tutorial Completado!</h2>
           <p class="text-gray-600 mb-6">
             Recorriste todo el flujo básico de Nido Sereno. Ahora explorá los diferentes paneles para ver cómo se reflejan los datos.
@@ -871,24 +878,24 @@
             <h3 class="font-semibold text-emerald-900">¿Querés conocer qué más puede hacer Nido Sereno?</h3>
             <p class="mt-1 text-sm text-emerald-800">Hacé un recorrido avanzado por las herramientas que te ayudan a ordenar reservas, pagos, estadías e información de huéspedes.</p>
             <button type="button" (click)="startAdvancedTutorial()" class="mt-3 rounded-lg bg-emerald-600 px-5 py-2 font-semibold text-white transition hover:bg-emerald-700">
-              🚀 Ver tutorial avanzado
+              <svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-rocket"></use></svg> Ver tutorial avanzado
             </button>
           </div>
           <div class="flex flex-wrap justify-center gap-3">
             <button (click)="navigate('dashboard')" class="bg-emerald-500 hover:bg-emerald-600 text-white font-semibold py-2 px-6 rounded-lg transition">
-              📊 Ver Dashboard
+              <svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-chart"></use></svg> Ver Dashboard
             </button>
             <button (click)="navigate('reservations')" class="bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 px-6 rounded-lg transition">
-              📋 Ver Reservas
+              <svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-clipboard"></use></svg> Ver Reservas
             </button>
             <button (click)="navigate('stays')" class="bg-green-600 hover:bg-green-700 text-white font-semibold py-2 px-6 rounded-lg transition">
-              🛏️ Ver Estadías
+              <svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-bed"></use></svg> Ver Estadías
             </button>
             <button (click)="navigate('tenants')" class="bg-purple-600 hover:bg-purple-700 text-white font-semibold py-2 px-6 rounded-lg transition">
-              👥 Ver Inquilinos
+              <svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-users"></use></svg> Ver Inquilinos
             </button>
             <button (click)="resetTutorial()" class="bg-gray-500 hover:bg-gray-600 text-white font-semibold py-2 px-6 rounded-lg transition">
-              🔄 Reiniciar
+              <svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-refresh"></use></svg> Reiniciar
             </button>
           </div>
         </div>
@@ -897,14 +904,14 @@
 
     <!-- DASHBOARD SECTION -->
     <div *ngIf="currentSection() === 'dashboard'" class="p-4 lg:p-6">
-      <h1 class="text-xl lg:text-2xl font-bold text-gray-800 mb-4 lg:mb-6">📊 Dashboard</h1>
+      <h1 class="text-xl lg:text-2xl font-bold text-gray-800 mb-4 lg:mb-6"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-chart"></use></svg> Dashboard</h1>
 
       <div *ngIf="complexes().length === 0 && departments().length === 0" class="bg-white rounded-xl shadow p-6 text-center">
-        <span class="text-5xl mb-4 block">🏗️</span>
+        <span class="text-5xl mb-4 block"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-construction"></use></svg></span>
         <h3 class="text-lg font-semibold text-gray-700 mb-2">No hay datos aún</h3>
         <p class="text-gray-500 mb-4">Comenzá el flujo interactivo para ver cómo se llena el dashboard.</p>
         <button (click)="startInteractiveFlow()" class="bg-emerald-500 hover:bg-emerald-600 text-white font-semibold py-2 px-6 rounded-lg transition">
-          🚀 Comenzar Tutorial
+          <svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-rocket"></use></svg> Comenzar Tutorial
         </button>
       </div>
 
@@ -914,7 +921,7 @@
           <!-- Complejos Card -->
           <div class="bg-white rounded-xl shadow p-6">
             <div class="flex items-center mb-4">
-              <span class="text-4xl mr-4">🏢</span>
+              <span class="text-4xl mr-4"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-building"></use></svg></span>
               <div>
                 <p class="text-gray-500 text-sm">Complejos</p>
                 <p class="text-2xl font-bold text-gray-800">{{ complexes().length }}</p>
@@ -931,7 +938,7 @@
           <!-- Reservas Card -->
           <div class="bg-white rounded-xl shadow p-6">
             <div class="flex items-center mb-4">
-              <span class="text-4xl mr-4">📋</span>
+              <span class="text-4xl mr-4"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-clipboard"></use></svg></span>
               <div>
                 <p class="text-gray-500 text-sm">Reservas</p>
                 <p class="text-2xl font-bold text-gray-800">{{ reservationSummary().total }}</p>
@@ -979,7 +986,7 @@
           <!-- Estadías Card -->
           <div class="bg-white rounded-xl shadow p-6">
             <div class="flex items-center mb-4">
-              <span class="text-4xl mr-4">🛏️</span>
+              <span class="text-4xl mr-4"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-bed"></use></svg></span>
               <div>
                 <p class="text-gray-500 text-sm">Estadías</p>
                 <p class="text-2xl font-bold text-gray-800">{{ staySummary().total }}</p>
@@ -1048,7 +1055,7 @@
 
     <!-- COMPLEXES SECTION -->
     <div *ngIf="currentSection() === 'complexes'" class="p-4 lg:p-6">
-      <h1 class="text-xl lg:text-2xl font-bold text-gray-800 mb-4 lg:mb-6">🏢 Complejos</h1>
+      <h1 class="text-xl lg:text-2xl font-bold text-gray-800 mb-4 lg:mb-6"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-building"></use></svg> Complejos</h1>
       <div class="bg-white rounded-xl shadow p-4 lg:p-6 mb-6">
         <h2 class="text-lg font-semibold text-gray-700 mb-4">Crear complejo</h2>
         <div class="grid grid-cols-1 md:grid-cols-3 gap-3 lg:gap-4">
@@ -1064,7 +1071,7 @@
         </div>
         <p *ngIf="complexPanelSuccess()" class="mt-3 text-sm text-emerald-700">{{ complexPanelSuccess() }}</p>
         <div class="mt-4 flex flex-wrap gap-2">
-          <button type="button" (click)="autoFillComplexPanel()" class="px-5 py-2.5 lg:py-2 bg-amber-400 hover:bg-amber-500 text-amber-900 rounded-lg font-semibold text-base lg:text-sm">🎲 Rellenar con ejemplo</button>
+          <button type="button" (click)="autoFillComplexPanel()" class="px-5 py-2.5 lg:py-2 bg-amber-400 hover:bg-amber-500 text-amber-900 rounded-lg font-semibold text-base lg:text-sm"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-dice"></use></svg> Rellenar con ejemplo</button>
           <button type="button" (click)="createComplexFromPanel()" class="px-5 py-2.5 lg:py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-semibold text-base lg:text-sm">Crear complejo</button>
         </div>
       </div>
@@ -1083,7 +1090,7 @@
 
     <!-- DEPARTMENTS SECTION -->
     <div *ngIf="currentSection() === 'departments'" class="p-4 lg:p-6">
-      <h1 class="text-xl lg:text-2xl font-bold text-gray-800 mb-4 lg:mb-6">🚪 Departamentos</h1>
+      <h1 class="text-xl lg:text-2xl font-bold text-gray-800 mb-4 lg:mb-6"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-door-open"></use></svg> Departamentos</h1>
       <div class="bg-white rounded-xl shadow p-4 lg:p-6 mb-6">
         <h2 class="text-lg font-semibold text-gray-700 mb-4">{{ editingDepartmentId() === null ? 'Crear departamento' : 'Editar departamento' }}</h2>
         <div class="grid grid-cols-1 md:grid-cols-3 gap-3 lg:gap-4">
@@ -1114,7 +1121,7 @@
         <p *ngIf="departmentPanelSuccess()" class="mt-3 text-sm text-emerald-700">{{ departmentPanelSuccess() }}</p>
         <p *ngIf="departmentPanelError()" class="mt-3 text-sm text-red-700">{{ departmentPanelError() }}</p>
         <div class="mt-4 flex flex-wrap gap-2">
-          <button type="button" (click)="autoFillDepartmentPanel()" class="px-5 py-2.5 lg:py-2 bg-amber-400 hover:bg-amber-500 text-amber-900 rounded-lg font-semibold text-base lg:text-sm">🎲 Rellenar con ejemplo</button>
+          <button type="button" (click)="autoFillDepartmentPanel()" class="px-5 py-2.5 lg:py-2 bg-amber-400 hover:bg-amber-500 text-amber-900 rounded-lg font-semibold text-base lg:text-sm"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-dice"></use></svg> Rellenar con ejemplo</button>
           <button type="button" (click)="createDepartmentFromPanel()" class="px-5 py-2.5 lg:py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-semibold text-base lg:text-sm">{{ editingDepartmentId() === null ? 'Crear departamento' : 'Guardar cambios' }}</button>
           <button *ngIf="editingDepartmentId() !== null" type="button" (click)="cancelDepartmentEdit()" class="px-5 py-2.5 lg:py-2 bg-gray-200 hover:bg-gray-300 text-gray-800 rounded-lg font-semibold text-base lg:text-sm">Cancelar edición</button>
         </div>
@@ -1141,7 +1148,7 @@
 
     <!-- RESERVATIONS SECTION -->
     <div *ngIf="currentSection() === 'reservations'" class="p-4 lg:p-6">
-      <h1 class="text-xl lg:text-2xl font-bold text-gray-800 mb-4 lg:mb-6">📋 Reservas</h1>
+      <h1 class="text-xl lg:text-2xl font-bold text-gray-800 mb-4 lg:mb-6"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-clipboard"></use></svg> Reservas</h1>
       <div class="bg-white rounded-xl shadow p-4 lg:p-6 mb-6">
         <h2 class="text-lg font-semibold text-gray-700 mb-4">Crear reserva</h2>
         <div class="grid grid-cols-1 md:grid-cols-3 gap-3 lg:gap-4">
@@ -1169,7 +1176,7 @@
         <p *ngIf="reservationPanelSuccess()" class="mt-3 text-sm text-emerald-700">{{ reservationPanelSuccess() }}</p>
         <p *ngIf="reservationPanelError()" class="mt-3 text-sm text-red-700">{{ reservationPanelError() }}</p>
         <div class="mt-4 flex flex-wrap gap-2">
-          <button type="button" (click)="autoFillReservationPanel()" class="px-5 py-2.5 lg:py-2 bg-amber-400 hover:bg-amber-500 text-amber-900 rounded-lg font-semibold text-base lg:text-sm">🎲 Rellenar con ejemplo</button>
+          <button type="button" (click)="autoFillReservationPanel()" class="px-5 py-2.5 lg:py-2 bg-amber-400 hover:bg-amber-500 text-amber-900 rounded-lg font-semibold text-base lg:text-sm"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-dice"></use></svg> Rellenar con ejemplo</button>
           <button type="button" (click)="createReservationFromPanel()" class="px-5 py-2.5 lg:py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-semibold text-base lg:text-sm">Crear reserva</button>
         </div>
       </div>
@@ -1193,7 +1200,7 @@
 
     <!-- STAYS SECTION -->
     <div *ngIf="currentSection() === 'stays'" class="p-4 lg:p-6">
-      <h1 class="text-xl lg:text-2xl font-bold text-gray-800 mb-4 lg:mb-6">🛏️ Estadías</h1>
+      <h1 class="text-xl lg:text-2xl font-bold text-gray-800 mb-4 lg:mb-6"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-bed"></use></svg> Estadías</h1>
       <div class="bg-white rounded-xl shadow overflow-hidden">
         <div class="p-4 lg:p-6 border-b"><h2 class="text-lg font-semibold text-gray-700">Mis estadías</h2><p class="text-sm text-gray-500 mt-1">La lista refleja los registros visibles en la fecha y hora simuladas.</p></div>
         <div *ngIf="stayRows().length === 0" class="p-6 text-sm text-gray-500">No hay estadías registradas aún.</div>
@@ -1206,7 +1213,7 @@
         <div *ngIf="stayRows().length > 0 && filteredStays().length === 0" class="px-4 pb-5 text-sm text-gray-500">No hay estadías con los estados seleccionados.</div>
         <div *ngIf="filteredStays().length > 0" class="overflow-x-auto"><table class="w-full text-sm text-left">
           <thead class="bg-gray-50 text-gray-600"><tr><th class="px-4 py-3">Departamento</th><th class="px-4 py-3">Inquilinos</th><th class="px-4 py-3">Check-in real</th><th class="px-4 py-3">Check-out real</th><th class="px-4 py-3">Noches</th><th class="px-4 py-3">Estado</th><th class="px-4 py-3">Clasificación</th><th class="px-4 py-3">Acciones</th></tr></thead>
-          <tbody><tr *ngFor="let s of filteredStays()" class="border-t hover:bg-gray-50"><td class="px-4 py-3 font-semibold">{{ s.departamentoNombre || '—' }}</td><td class="px-4 py-3"><span *ngIf="s.tenants.length > 0"><span *ngFor="let t of s.tenants; let last = last">{{ t.firstName }} {{ t.lastName }}<span *ngIf="!last">, </span></span></span><span *ngIf="s.tenants.length === 0">{{ s.reservanteFirstName }} {{ s.reservanteLastName }}</span></td><td class="px-4 py-3">{{ s.fechaHoraCheckInReal ? s.fechaHoraCheckInReal.slice(0, 16) : (s.fechaCheckInPlaneada || '—') }}</td><td class="px-4 py-3">{{ s.fechaHoraCheckOutReal ? s.fechaHoraCheckOutReal.slice(0, 16) : (s.status === 'PROGRAMMED' ? s.fechaCheckOutPlaneada : '—') }}</td><td class="px-4 py-3">{{ s.cantidadNoches }}</td><td class="px-4 py-3"><span [class]="getEstadoBadgeClassStay(s.status)" class="px-2 py-1 rounded-full text-xs">{{ getStayStatusLabel(s.status) }}</span></td><td class="px-4 py-3"><span *ngIf="s.classificationScore" class="text-yellow-500">{{ getStars(s.classificationScore) }}</span><span *ngIf="!s.classificationScore" class="text-gray-400">—</span></td><td class="px-4 py-3"><button *ngIf="s.status === 'IN_PROGRESS'" type="button" (click)="openStayCheckOut(s)" class="px-2 py-1 rounded bg-emerald-100 text-emerald-800">Hacer check-out</button></td></tr>
+          <tbody><tr *ngFor="let s of filteredStays()" class="border-t hover:bg-gray-50"><td class="px-4 py-3 font-semibold">{{ s.departamentoNombre || '—' }}</td><td class="px-4 py-3"><span *ngIf="s.tenants.length > 0"><span *ngFor="let t of s.tenants; let last = last">{{ t.firstName }} {{ t.lastName }}<span *ngIf="!last">, </span></span></span><span *ngIf="s.tenants.length === 0">{{ s.reservanteFirstName }} {{ s.reservanteLastName }}</span></td><td class="px-4 py-3">{{ s.fechaHoraCheckInReal ? s.fechaHoraCheckInReal.slice(0, 16) : (s.fechaCheckInPlaneada || '—') }}</td><td class="px-4 py-3">{{ s.fechaHoraCheckOutReal ? s.fechaHoraCheckOutReal.slice(0, 16) : (s.status === 'PROGRAMMED' ? s.fechaCheckOutPlaneada : '—') }}</td><td class="px-4 py-3">{{ s.cantidadNoches }}</td><td class="px-4 py-3"><span [class]="getEstadoBadgeClassStay(s.status)" class="px-2 py-1 rounded-full text-xs">{{ getStayStatusLabel(s.status) }}</span></td><td class="px-4 py-3"><span *ngIf="s.classificationScore" class="text-yellow-500"><svg class="mr-1 inline-block h-3 w-3" aria-hidden="true"><use href="nido-sereno-icons.svg#icon-star"></use></svg>{{ getStars(s.classificationScore) }}</span><span *ngIf="!s.classificationScore" class="text-gray-400">—</span></td><td class="px-4 py-3"><button *ngIf="s.status === 'IN_PROGRESS'" type="button" (click)="openStayCheckOut(s)" class="px-2 py-1 rounded bg-emerald-100 text-emerald-800">Hacer check-out</button></td></tr>
           <tr *ngIf="filteredStays().length === 0"><td colspan="8" class="px-4 py-5 text-center text-gray-500">No hay estadías que coincidan con los filtros.</td></tr></tbody>
         </table></div>
         <div *ngIf="selectedStayId() > 0 && currentSection() === 'stays'" class="border-t bg-gray-50 p-4 lg:p-6">
@@ -1217,13 +1224,16 @@
               <input type="datetime-local" [ngModel]="checkoutForm().fechaHoraCheckOutReal" (ngModelChange)="setCheckoutFechaHora($event)" class="mt-1 w-full px-3 py-2 border rounded-lg" />
             </label>
             <label class="text-sm font-medium text-gray-700">Estado del departamento
-              <select [ngModel]="checkoutForm().estadoDepartamento" (ngModelChange)="setCheckoutEstado($event)" class="mt-1 w-full px-3 py-2 border rounded-lg"><option value="GOOD">Bueno</option><option value="MINOR_DAMAGE">Daño menor</option><option value="MAJOR_DAMAGE">Daño mayor</option><option value="CLEANING_REQUIRED">Limpieza requerida</option></select>
+              <div class="mt-1 flex items-center gap-2">
+                <svg class="h-5 w-5 shrink-0 text-emerald-700" aria-hidden="true"><use [attr.href]="'nido-sereno-icons.svg#' + getDepartmentConditionIcon(checkoutForm().estadoDepartamento)"></use></svg>
+                <select [ngModel]="checkoutForm().estadoDepartamento" (ngModelChange)="setCheckoutEstado($event)" class="min-w-0 flex-1 rounded-lg border px-3 py-2"><option value="GOOD">Bueno</option><option value="MINOR_DAMAGE">Daño menor</option><option value="MAJOR_DAMAGE">Daño mayor</option><option value="CLEANING_REQUIRED">Limpieza requerida</option></select>
+              </div>
             </label>
             <label class="text-sm font-medium text-gray-700 md:col-span-2">Comentarios del check-out
               <textarea [ngModel]="checkoutForm().comentariosCheckOut" (ngModelChange)="setCheckoutComentarios($event)" rows="2" class="mt-1 w-full px-3 py-2 border rounded-lg"></textarea>
             </label>
             <label class="text-sm font-medium text-gray-700">Puntuación opcional
-              <div class="flex gap-2"><button *ngFor="let i of [1,2,3,4,5]" type="button" (click)="setCheckoutScore(i)" [class.text-yellow-400]="i <= checkoutForm().classificationScore" [class.text-gray-300]="i > checkoutForm().classificationScore" class="text-2xl">★</button></div>
+              <div class="flex gap-2"><button *ngFor="let i of [1,2,3,4,5]" type="button" (click)="setCheckoutScore(i)" [class.text-yellow-400]="i <= checkoutForm().classificationScore" [class.text-gray-300]="i > checkoutForm().classificationScore" class="text-2xl"><svg class="h-6 w-6" aria-hidden="true"><use href="nido-sereno-icons.svg#icon-star"></use></svg></button></div>
             </label>
             <label class="text-sm font-medium text-gray-700">Comentario de clasificación opcional
               <input type="text" [ngModel]="checkoutForm().classificationReviewComment" (ngModelChange)="setCheckoutComment($event)" class="mt-1 w-full px-3 py-2 border rounded-lg" />
@@ -1236,7 +1246,7 @@
 
     <!-- TENANTS SECTION -->
     <div *ngIf="currentSection() === 'tenants'" class="p-4 lg:p-6">
-      <h1 class="text-xl lg:text-2xl font-bold text-gray-800 mb-4 lg:mb-6">👥 Inquilinos</h1>
+      <h1 class="text-xl lg:text-2xl font-bold text-gray-800 mb-4 lg:mb-6"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-users"></use></svg> Inquilinos</h1>
       <div class="bg-white rounded-xl shadow overflow-hidden">
         <h2 class="p-4 lg:p-6 text-lg font-semibold text-gray-700">Mis inquilinos</h2>
         <div *ngIf="tenants().length === 0" class="px-4 pb-6 text-sm text-gray-500">No hay inquilinos registrados aún.</div>
@@ -1248,13 +1258,13 @@
         </div>
         <div *ngIf="tenants().length > 0" class="overflow-x-auto"><table class="w-full text-sm text-left">
           <thead class="bg-gray-50 text-gray-600"><tr><th class="px-4 py-3">Nombre</th><th class="px-4 py-3">DNI</th><th class="px-4 py-3">Email</th><th class="px-4 py-3">Teléfono</th><th class="px-4 py-3">Fecha de nacimiento</th><th class="px-4 py-3">Clasificación promedio</th><th class="px-4 py-3">Acciones</th></tr></thead>
-          <tbody><tr *ngFor="let t of filteredTenants()" class="border-t hover:bg-gray-50"><td class="px-4 py-3 font-semibold">{{ t.firstName }} {{ t.lastName }}</td><td class="px-4 py-3">{{ t.documentNumber }}</td><td class="px-4 py-3">{{ t.email || '—' }}</td><td class="px-4 py-3">{{ t.phoneNumber || '—' }}</td><td class="px-4 py-3">{{ t.dateOfBirth || '—' }}</td><td class="px-4 py-3"><span *ngIf="t.averageScore !== null && t.averageScore !== undefined" class="text-yellow-500">{{ getStarsSafe(t.averageScore) }} ({{ t.averageScore | number:'1.1-1' }})</span><span *ngIf="t.averageScore === null || t.averageScore === undefined" class="text-gray-400">—</span></td><td class="px-4 py-3"><button type="button" (click)="showTenantClassifications(t)" class="rounded bg-blue-100 px-2 py-1 text-blue-800">Ver clasificaciones</button></td></tr>
+          <tbody><tr *ngFor="let t of filteredTenants()" class="border-t hover:bg-gray-50"><td class="px-4 py-3 font-semibold">{{ t.firstName }} {{ t.lastName }}</td><td class="px-4 py-3">{{ t.documentNumber }}</td><td class="px-4 py-3">{{ t.email || '—' }}</td><td class="px-4 py-3">{{ t.phoneNumber || '—' }}</td><td class="px-4 py-3">{{ t.dateOfBirth || '—' }}</td><td class="px-4 py-3"><span *ngIf="t.averageScore !== null && t.averageScore !== undefined" class="text-yellow-500"><svg class="mr-1 inline-block h-3 w-3" aria-hidden="true"><use href="nido-sereno-icons.svg#icon-star"></use></svg>{{ getStarsSafe(t.averageScore) }} ({{ t.averageScore | number:'1.1-1' }})</span><span *ngIf="t.averageScore === null || t.averageScore === undefined" class="text-gray-400">—</span></td><td class="px-4 py-3"><button type="button" (click)="showTenantClassifications(t)" class="rounded bg-blue-100 px-2 py-1 text-blue-800">Ver clasificaciones</button></td></tr>
           <tr *ngIf="filteredTenants().length === 0"><td colspan="7" class="px-4 py-5 text-center text-gray-500">No hay inquilinos que coincidan con la búsqueda.</td></tr></tbody>
         </table></div>
         <div *ngIf="selectedTenantId() !== null" class="border-t bg-gray-50 p-4 lg:p-6">
           <div class="mb-3 flex items-center justify-between"><h3 class="font-semibold text-gray-800">Clasificaciones de {{ getSelectedTenantName() }}</h3><button type="button" (click)="closeTenantClassifications()" class="rounded bg-gray-200 px-3 py-1.5 text-sm text-gray-700">Cerrar</button></div>
           <div *ngIf="selectedTenantClassifications().length === 0" class="text-sm text-gray-500">Este inquilino todavía no tiene clasificaciones.</div>
-          <ul *ngIf="selectedTenantClassifications().length > 0" class="space-y-2"><li *ngFor="let classification of selectedTenantClassifications()" class="rounded-lg border bg-white p-3"><p class="font-medium text-yellow-600">{{ getStars(classification.score) }} <span class="text-xs text-gray-500">{{ classification.date | date:'short' }}</span></p><p class="mt-1 text-sm text-gray-700">{{ classification.reviewComment || 'Sin comentario' }}</p></li></ul>
+          <ul *ngIf="selectedTenantClassifications().length > 0" class="space-y-2"><li *ngFor="let classification of selectedTenantClassifications()" class="rounded-lg border bg-white p-3"><p class="font-medium text-yellow-600"><svg class="mr-1 inline-block h-3 w-3" aria-hidden="true"><use href="nido-sereno-icons.svg#icon-star"></use></svg>{{ getStars(classification.score) }} <span class="text-xs text-gray-500">{{ classification.date | date:'short' }}</span></p><p class="mt-1 text-sm text-gray-700">{{ classification.reviewComment || 'Sin comentario' }}</p></li></ul>
         </div>
       </div>
     </div>
@@ -1301,7 +1311,7 @@
       <h2 class="mb-3 text-lg font-bold text-gray-800">Pausar departamento</h2>
       <p class="mb-4 text-sm text-gray-600">{{ pauseTarget()?.nombre }} dejará de aceptar nuevas reservas. Las reservas existentes no se cancelarán y seguirán vigentes.</p>
       <div *ngIf="upcomingReservations().length > 0" class="mb-4 rounded-lg border border-amber-300 bg-amber-50 p-4">
-        <p class="text-sm font-semibold text-amber-900">⚠️ Hay {{ upcomingReservations().length }} {{ upcomingReservations().length === 1 ? 'reserva futura' : 'reservas futuras' }} que deberás respetar.</p>
+        <p class="text-sm font-semibold text-amber-900"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-alert-triangle"></use></svg> Hay {{ upcomingReservations().length }} {{ upcomingReservations().length === 1 ? 'reserva futura' : 'reservas futuras' }} que deberás respetar.</p>
         <p class="mt-2 text-sm text-amber-800">La próxima es {{ upcomingReservations()[0].firstName }} {{ upcomingReservations()[0].lastName }}, con check-in el {{ upcomingReservations()[0].fechaCheckIn }}.</p>
         <p class="mt-2 text-xs text-amber-800">Aunque pauses el departamento, mantenelo disponible para las reservas ya registradas. Estas reservas se marcarán con un borde rojo en “Mis reservas”.</p>
       </div>
@@ -1355,7 +1365,7 @@
       </label>
       <p class="my-3 text-sm font-semibold" [class.text-red-700]="getCheckoutRemainingAfterPayment() > 0.01" [class.text-emerald-700]="getCheckoutRemainingAfterPayment() <= 0.01">Saldo después del pago: {{ formatCurrency(getCheckoutRemainingAfterPayment()) }}</p>
       <div *ngIf="getCheckoutRemainingAfterPayment() > 0.01" class="mb-3 rounded-lg border border-red-200 bg-red-50 p-3">
-        <p class="text-sm font-semibold text-red-800">⚠️ Se cerrará la estadía con saldo impago de {{ formatCurrency(getCheckoutRemainingAfterPayment()) }}.</p>
+        <p class="text-sm font-semibold text-red-800"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-alert-triangle"></use></svg> Se cerrará la estadía con saldo impago de {{ formatCurrency(getCheckoutRemainingAfterPayment()) }}.</p>
         <p class="mt-1 text-xs text-red-700">Podés cancelar o cerrar de todas formas. Para dejar constancia, explicá por qué quedó ese saldo.</p>
       </div>
       <label *ngIf="getCheckoutRemainingAfterPayment() > 0.01" class="mb-3 block text-sm font-medium text-gray-700">Motivo del saldo impago *
@@ -1388,7 +1398,7 @@
     <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full mx-4 p-6 relative">
       <button (click)="closeTutorialModal()"
               class="absolute top-4 right-4 text-gray-400 hover:text-gray-600 text-2xl leading-none"
-              type="button">✕</button>
+              type="button"><svg class="inline-block h-4 w-4" aria-hidden="true"><use href="nido-sereno-icons.svg#icon-x"></use></svg></button>
 
       <div class="mb-4">
         <h2 class="text-xl font-bold text-gray-800">{{ tutorialModalTitle() }}</h2>
@@ -1419,15 +1429,15 @@
         </div>
       </div>
       <div class="mb-4 rounded-xl border border-emerald-100 bg-emerald-50 p-4 sm:p-5">
-        <h2 id="advanced-tutorial-title" class="mb-3 text-xl font-bold text-gray-800">{{ slide.icon }} {{ slide.title }}</h2>
+        <h2 id="advanced-tutorial-title" class="mb-3 text-xl font-bold text-gray-800"><svg class="mr-2 inline-block h-6 w-6 align-[-0.125em]" aria-hidden="true"><use [attr.href]="'nido-sereno-icons.svg#icon-' + slide.icon"></use></svg>{{ slide.title }}</h2>
         <p class="text-sm leading-relaxed text-gray-700">{{ slide.content }}</p>
-        <p *ngIf="slide.note" class="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">💡 {{ slide.note }}</p>
+        <p *ngIf="slide.note" class="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-lightbulb"></use></svg> {{ slide.note }}</p>
       </div>
 
       <section [ngSwitch]="slide.demo" data-testid="advanced-tutorial-demo" class="mb-5 rounded-xl border border-gray-200 bg-white p-4 sm:p-5">
         <div *ngSwitchCase="'dashboard'" class="space-y-4">
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <h3 class="font-semibold text-gray-800">📊 Así se refleja una llegada en el panel</h3>
+            <h3 class="font-semibold text-gray-800"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-chart"></use></svg> Así se refleja una llegada en el panel</h3>
             <span class="rounded-full px-3 py-1 text-xs font-semibold" [ngClass]="advancedDashboardAtCheckIn() ? 'bg-blue-100 text-blue-800' : 'bg-amber-100 text-amber-800'">
               {{ advancedDashboardAtCheckIn() ? 'Check-in registrado' : 'Antes del check-in' }}
             </span>
@@ -1514,10 +1524,13 @@
             <span data-testid="advanced-stay-status" class="rounded-full px-3 py-1 text-sm font-semibold" [ngClass]="advancedStayCompleted() ? 'bg-gray-200 text-gray-800' : 'bg-emerald-100 text-emerald-800'">{{ advancedStayCompleted() ? 'Completada' : 'En curso · Alojado' }}</span>
           </div>
           <label class="block text-sm font-medium text-gray-700">Condición observada al salir
-            <select aria-label="Condición del ejemplo" [ngModel]="advancedDepartmentCondition()" (ngModelChange)="advancedDepartmentCondition.set($event)" class="mt-1 w-full rounded-lg border px-3 py-2">
-              <option value="GOOD">Bueno</option>
-              <option value="CLEANING_REQUIRED">Limpieza requerida</option>
-            </select>
+            <div class="mt-1 flex items-center gap-2">
+              <svg class="h-5 w-5 shrink-0 text-emerald-700" aria-hidden="true"><use [attr.href]="'nido-sereno-icons.svg#' + getDepartmentConditionIcon(advancedDepartmentCondition())"></use></svg>
+              <select aria-label="Condición del ejemplo" [ngModel]="advancedDepartmentCondition()" (ngModelChange)="advancedDepartmentCondition.set($event)" class="min-w-0 flex-1 rounded-lg border px-3 py-2">
+                <option value="GOOD">Bueno</option>
+                <option value="CLEANING_REQUIRED">Limpieza requerida</option>
+              </select>
+            </div>
           </label>
           <label class="block text-sm font-medium text-gray-700">Clasificación (opcional)
             <select aria-label="Clasificación del ejemplo" [ngModel]="advancedClassificationScore()" (ngModelChange)="advancedClassificationScore.set($event ? +$event : null)" class="mt-1 w-full rounded-lg border px-3 py-2">
@@ -1552,7 +1565,7 @@
   <div *ngIf="showJustificationModal()" class="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
     <div class="bg-white rounded-xl shadow-2xl max-w-lg w-full p-6">
       <h2 class="text-lg font-bold text-gray-800 mb-3">
-        ⚠️ {{ justificationContext() === 'checkout' ? 'Fecha de check-out no coincide' : 'Fecha de check-in no coincide' }}
+        <svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-alert-triangle"></use></svg> {{ justificationContext() === 'checkout' ? 'Fecha de check-out no coincide' : 'Fecha de check-in no coincide' }}
       </h2>
 
       <div class="bg-amber-50 border border-amber-200 rounded-lg p-4 mb-4">
@@ -1569,7 +1582,7 @@
       <div class="flex gap-2 mt-4">
         <button (click)="confirmJustification()"
           class="flex-1 bg-emerald-500 hover:bg-emerald-600 text-white font-semibold py-2 rounded-lg transition">
-          ✅ Confirmar
+          <svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-check"></use></svg> Confirmar
         </button>
         <button (click)="closeJustificationModal()"
           class="px-6 bg-gray-200 hover:bg-gray-300 text-gray-700 font-semibold py-2 rounded-lg transition">

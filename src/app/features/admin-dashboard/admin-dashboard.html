@@ -1,5 +1,5 @@
 <div class="p-4 lg:p-6">
-  <h1 class="text-xl lg:text-2xl font-bold text-gray-800 mb-2">Panel de Administración 📊</h1>
+  <h1 class="text-xl lg:text-2xl font-bold text-gray-800 mb-2">Panel de Administración <svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-chart"></use></svg></h1>
   <p class="text-gray-500 mb-4 lg:mb-6 text-sm lg:text-base">Bienvenido, {{ user?.fullName }} — Vista global de todos los complejos</p>
 
   <!-- Loading state -->
@@ -19,7 +19,7 @@
       <!-- Complejos -->
       <div class="bg-white rounded-xl shadow p-4 lg:p-6">
         <div class="flex items-center mb-3 lg:mb-4">
-          <span class="text-3xl lg:text-4xl mr-3 lg:mr-4">🏢</span>
+          <span class="text-3xl lg:text-4xl mr-3 lg:mr-4"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-building"></use></svg></span>
           <div>
             <p class="text-gray-500 text-xs lg:text-sm">Complejos</p>
             <p class="text-xl lg:text-2xl font-bold text-gray-800">{{ statistics.totalComplexes }}</p>
@@ -40,7 +40,7 @@
       <!-- Reservas -->
       <div class="bg-white rounded-xl shadow p-4 lg:p-6">
         <div class="flex items-center mb-3 lg:mb-4">
-          <span class="text-3xl lg:text-4xl mr-3 lg:mr-4">📋</span>
+          <span class="text-3xl lg:text-4xl mr-3 lg:mr-4"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-clipboard"></use></svg></span>
           <div>
             <p class="text-gray-500 text-xs lg:text-sm">Reservas</p>
             <p class="text-xl lg:text-2xl font-bold text-gray-800">{{ statistics.totalReservations }}</p>
@@ -81,7 +81,7 @@
       <!-- Estadías -->
       <div class="bg-white rounded-xl shadow p-4 lg:p-6">
         <div class="flex items-center mb-3 lg:mb-4">
-          <span class="text-3xl lg:text-4xl mr-3 lg:mr-4">🛏️</span>
+          <span class="text-3xl lg:text-4xl mr-3 lg:mr-4"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-bed"></use></svg></span>
           <div>
             <p class="text-gray-500 text-xs lg:text-sm">Estadías</p>
             <p class="text-xl lg:text-2xl font-bold text-gray-800">{{ statistics.totalStays }}</p>
@@ -115,7 +115,7 @@
       <!-- Ocupación -->
       <div class="bg-white rounded-xl shadow p-4 lg:p-6">
         <div class="flex items-center mb-3 lg:mb-4">
-          <span class="text-3xl lg:text-4xl mr-3 lg:mr-4">📈</span>
+          <span class="text-3xl lg:text-4xl mr-3 lg:mr-4"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-chart-line"></use></svg></span>
           <div>
             <p class="text-gray-500 text-xs lg:text-sm">Ocupación</p>
             <p class="text-xl lg:text-2xl font-bold text-gray-800">{{ statistics.occupancyRate | number:'1.1-1' }}%</p>
@@ -149,7 +149,7 @@
     <!-- Clasificaciones -->
     <div class="bg-white rounded-xl shadow p-4 lg:p-6 mb-4 lg:mb-6">
       <div class="flex items-center mb-3 lg:mb-4">
-        <span class="text-3xl lg:text-4xl mr-3 lg:mr-4">⭐</span>
+        <span class="text-3xl lg:text-4xl mr-3 lg:mr-4"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-star"></use></svg></span>
         <div>
           <p class="text-gray-500 text-xs lg:text-sm">Clasificaciones</p>
           <p class="text-xl lg:text-2xl font-bold text-gray-800">
@@ -165,7 +165,7 @@
     <div class="bg-white rounded-xl shadow p-4 lg:p-6">
       <h2 class="text-base lg:text-lg font-semibold text-gray-700 mb-3 lg:mb-4">Ranking por complejo</h2>
       <div *ngIf="complexStatistics.length === 0" class="text-center py-6">
-        <span class="text-5xl mb-4 block">🏗️</span>
+        <span class="text-5xl mb-4 block"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-construction"></use></svg></span>
         <p class="text-gray-500">No hay complejos registrados aún.</p>
       </div>
       <div *ngIf="complexStatistics.length > 0" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 lg:gap-4">
@@ -223,7 +223,7 @@
 
     <!-- Promover a SUPER_ADMIN -->
     <div class="bg-white rounded-xl shadow p-6 mt-6">
-      <h2 class="text-lg font-semibold text-gray-700 mb-2">👑 Promover a SUPER_ADMIN</h2>
+      <h2 class="text-lg font-semibold text-gray-700 mb-2"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-crown"></use></svg> Promover a SUPER_ADMIN</h2>
       <p class="text-sm text-gray-500 mb-4">Asigná el rol de SUPER_ADMIN a un usuario registrado por su email.</p>
 
       <form (ngSubmit)="promoteToSuperAdmin()" class="flex flex-col sm:flex-row gap-3">
@@ -249,10 +249,10 @@
       </form>
 
       <div *ngIf="promoteSuccess" class="mt-3 px-4 py-2 bg-green-50 border border-green-200 rounded-lg text-green-700 text-sm">
-        ✅ {{ promoteSuccess }}
+        <svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-check"></use></svg> {{ promoteSuccess }}
       </div>
       <div *ngIf="promoteError" class="mt-3 px-4 py-2 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm">
-        ❌ {{ promoteError }}
+        <svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-x"></use></svg> {{ promoteError }}
       </div>
     </div>
   </div>

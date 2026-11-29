@@ -47,6 +47,13 @@ describe('StaysComponent pricing', () => {
     expect(component.isCheckInView).toBeTrue();
   });
 
+  it('maps checkout conditions to their matching SVG icon', () => {
+    expect(component.getDepartmentConditionIcon('GOOD')).toBe('icon-check');
+    expect(component.getDepartmentConditionIcon('MINOR_DAMAGE')).toBe('icon-alert-triangle');
+    expect(component.getDepartmentConditionIcon('MAJOR_DAMAGE')).toBe('icon-x');
+    expect(component.getDepartmentConditionIcon('CLEANING_REQUIRED')).toBe('icon-broom');
+  });
+
   it('filters stays by their lifecycle status, combines tags, and deselects them on a second click', () => {
     component.stays = [
       { id: 1, status: 'PENDING' } as StayResponse,

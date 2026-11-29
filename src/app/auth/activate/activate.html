@@ -3,7 +3,7 @@
     <h1 class="text-2xl lg:text-3xl font-bold text-emerald-500 mb-2"><img src="nido-sereno-logo.svg" alt="" class="mx-auto mb-2 h-16 w-16 rounded-xl">Nido Sereno</h1>
 
     <div *ngIf="success" class="py-6 lg:py-8">
-      <div class="text-4xl lg:text-5xl mb-4">✅</div>
+      <div class="text-4xl lg:text-5xl mb-4"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-check"></use></svg></div>
       <p class="text-emerald-500 text-base lg:text-lg">{{ success }}</p>
       <p class="text-gray-400 text-sm mt-2">Redirigiendo al login...</p>
     </div>
@@ -11,7 +11,7 @@
     <div *ngIf="!success">
       <h2 class="text-lg lg:text-xl font-semibold text-gray-700 mb-2">Activar cuenta</h2>
       <p class="text-gray-500 text-sm mb-2">Ingresá el código de 6 dígitos que recibiste por correo.</p>
-      <p class="text-amber-500 text-xs mb-4 lg:mb-6">⏳ El correo puede demorar aproximadamente 5 minutos en llegar.</p>
+      <p class="text-amber-500 text-xs mb-4 lg:mb-6"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-hourglass"></use></svg> El correo puede demorar aproximadamente 5 minutos en llegar.</p>
 
       <form (ngSubmit)="submitCode()" class="space-y-3 lg:space-y-4">
         <div>

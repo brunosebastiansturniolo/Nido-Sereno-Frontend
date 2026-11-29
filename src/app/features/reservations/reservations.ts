@@ -11,6 +11,8 @@ import { ErrorModalComponent } from '../../shared/error-modal/error-modal';
 import { addNightsToDate, calculateNightCount, getCurrentLocalDateString } from '../../shared/pricing.utils';
 
 type ReservationFilter = 'ARRIVING' | 'IN_STAY' | 'CANCELLED';
+type EditPriceChoice = 'previous' | 'new' | 'manual';
+type EditableReservationStatus = 'PENDING' | 'CONFIRMED';
 
 interface AvailabilityCandidate {
   reservation: ReservationResponse;
@@ -47,6 +49,9 @@ export class ReservationsComponent implements OnInit {
   showErrorModal = false;
   errorMessage = '';
   showDepositModal = false;
+  showCancelModal = false;
+  reservationToCancel: ReservationResponse | null = null;
+  cancellingReservation = false;
   depositReservation: ReservationResponse | null = null;
   depositAmount: number | null = null;
   depositError = '';
@@ -55,6 +60,16 @@ export class ReservationsComponent implements OnInit {
   availabilityCandidates: AvailabilityCandidate[] = [];
   availabilityActiveStay: ReservationResponse | null = null;
   savingAvailability = false;
+  editingReservationId: number | null = null;
+  editingReservation: ReservationResponse | null = null;
+  showEditPriceModal = false;
+  editPriceChoice: EditPriceChoice = 'new';
+  editMinimumChoice: 'previous' | 'new' | null = null;
+  editReservationStatus: EditableReservationStatus = 'PENDING';
+  manualEditPrice: number | null = null;
+  editPriceError = '';
+  private editPriceDecisionConfirmed = false;
+  private editStatusManuallySelected = false;
 
   get noDepartments(): boolean {
     return this.departments.length === 0;
@@ -111,6 +126,7 @@ export class ReservationsComponent implements OnInit {
         this.calculateSmartPricing();
       });
     });
+    this.createForm.get('montoSenia')?.valueChanges.subscribe(() => this.updateRecommendedEditStatus());
 
     this.createForm.get('precioTotal')!.valueChanges.subscribe(() => {
       this.calculateDepositMinimum();
@@ -151,6 +167,10 @@ export class ReservationsComponent implements OnInit {
       && reservation.fechaCheckIn >= getCurrentLocalDateString()
       && !this.isCancelled(reservation)
       && !reservation.enEstadia;
+  }
+
+  canEditReservation(reservation: ReservationResponse): boolean {
+    return !reservation.checkInRealizado && !this.isCancelled(reservation);
   }
 
   private isArriving(reservation: ReservationResponse): boolean {
@@ -213,17 +233,22 @@ export class ReservationsComponent implements OnInit {
     if (this.createForm.invalid) return;
     const formValue = this.createForm.value;
     const department = this.departments.find(item => item.id === Number(formValue.departmentId));
-    if (department?.pausado) {
+    if (department?.pausado && this.editingReservation?.departmentId !== department.id) {
       this.errorMessage = 'El departamento está pausado y no admite nuevas reservas.';
       this.showErrorModal = true;
       return;
     }
     if (this.checkReservationAvailability()) return;
+    if (this.editingReservation && this.editingReservation.departmentId !== Number(formValue.departmentId)
+      && !this.editPriceDecisionConfirmed) {
+      this.openEditPriceModal();
+      return;
+    }
     this.submitReservation(this.createReservationRequest());
   }
 
   private createReservationRequest(): ReservationRequest {
-    const formValue = this.createForm.value;
+    const formValue = this.createForm.getRawValue();
     return {
       firstName: formValue.firstName,
       lastName: formValue.lastName,
@@ -237,16 +262,24 @@ export class ReservationsComponent implements OnInit {
       horaCheckOutPlaneada: formValue.incluirHorarios ? formValue.horaCheckOutPlaneada : null,
       departmentId: formValue.departmentId,
       precioTotal: formValue.precioTotal ?? 0,
-      montoSenia: formValue.montoSenia ?? 0
+      montoSenia: formValue.montoSenia ?? 0,
+      ...(this.editingReservationId !== null ? { estado: this.editReservationStatus } : {})
     };
   }
 
   private submitReservation(request: ReservationRequest): void {
     this.error = '';
     this.success = '';
-    this.resService.createReservation(request).subscribe({
+    const editingId = this.editingReservationId;
+    const operation = editingId === null
+      ? this.resService.createReservation(request)
+      : this.resService.updateReservation(editingId, request);
+    operation.subscribe({
       next: () => {
-        this.success = 'Reserva creada exitosamente.';
+        this.success = editingId === null
+          ? 'Reserva creada exitosamente.'
+          : 'Reserva actualizada exitosamente.';
+        this.createForm.enable({ emitEvent: false });
         this.createForm.reset({
           cantidadPersonas: 1,
           cantidadVehiculos: null,
@@ -257,6 +290,10 @@ export class ReservationsComponent implements OnInit {
           precioTotal: null,
           montoSenia: null
         });
+        this.editingReservationId = null;
+        this.editingReservation = null;
+        this.editPriceDecisionConfirmed = false;
+        this.showEditPriceModal = false;
         this.selectedDepartmentPrice = null;
         this.selectedDepartmentDepositPercentage = null;
         this.selectedDepartmentDepositBase = null;
@@ -271,6 +308,176 @@ export class ReservationsComponent implements OnInit {
         console.error(err);
       }
     });
+  }
+
+  editReservation(reservation: ReservationResponse): void {
+    if (!this.canEditReservation(reservation)) return;
+    this.editingReservationId = reservation.id;
+    this.editingReservation = reservation;
+    this.createForm.enable({ emitEvent: false });
+    this.createForm.patchValue({
+      firstName: reservation.firstName,
+      lastName: reservation.lastName,
+      documentNumber: reservation.documentNumber,
+      phoneNumber: reservation.phoneNumber,
+      cantidadPersonas: reservation.cantidadPersonas,
+      cantidadVehiculos: reservation.cantidadVehiculos ?? 0,
+      fechaCheckIn: reservation.fechaCheckIn,
+      fechaCheckOut: reservation.fechaCheckOut,
+      incluirHorarios: !!reservation.horaCheckInPlaneada || !!reservation.horaCheckOutPlaneada,
+      horaCheckInPlaneada: reservation.horaCheckInPlaneada?.slice(0, 5) || '13:00',
+      horaCheckOutPlaneada: reservation.horaCheckOutPlaneada?.slice(0, 5) || '10:00',
+      cantidadNoches: reservation.cantidadNoches,
+      departmentId: reservation.departmentId,
+      precioTotal: reservation.precioTotal,
+      montoSenia: reservation.montoSenia ?? 0
+    }, { emitEvent: false });
+    this.createForm.get('firstName')?.disable({ emitEvent: false });
+    this.createForm.get('lastName')?.disable({ emitEvent: false });
+    this.createForm.get('phoneNumber')?.disable({ emitEvent: false });
+    this.createForm.markAsPristine();
+    this.editPriceChoice = 'new';
+    this.editMinimumChoice = null;
+    this.editStatusManuallySelected = false;
+    this.calculateSmartPricing();
+    this.updateRecommendedEditStatus();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  cancelEditReservation(): void {
+    if (this.editingReservationId === null) return;
+    this.editingReservationId = null;
+    this.editingReservation = null;
+    this.createForm.enable({ emitEvent: false });
+    this.createForm.reset({
+      cantidadPersonas: 1,
+      cantidadVehiculos: null,
+      incluirHorarios: false,
+      horaCheckInPlaneada: '13:00',
+      horaCheckOutPlaneada: '10:00',
+      cantidadNoches: null,
+      precioTotal: null,
+      montoSenia: null
+    });
+    this.selectedDepartmentPrice = null;
+    this.selectedDepartmentDepositPercentage = null;
+    this.selectedDepartmentDepositBase = null;
+    this.calculatedDepositMinimum = null;
+    this.calculatedNights = null;
+    this.calculatedTotal = null;
+    this.editPriceDecisionConfirmed = false;
+    this.showEditPriceModal = false;
+  }
+
+  openEditPriceModal(): void {
+    this.editPriceChoice = 'new';
+    this.editMinimumChoice = null;
+    this.manualEditPrice = null;
+    this.editPriceError = '';
+    this.editPriceDecisionConfirmed = false;
+    this.editStatusManuallySelected = false;
+    this.updateRecommendedEditStatus();
+    this.showEditPriceModal = true;
+  }
+
+  getEditPriceOldTotal(): number {
+    return this.editingReservation?.precioTotal ?? 0;
+  }
+
+  getEditPriceNewTotal(): number {
+    return Number(this.calculatedTotal ?? this.createForm.get('precioTotal')?.value ?? 0);
+  }
+
+  getSelectedEditDepartmentName(): string {
+    const departmentId = Number(this.createForm.get('departmentId')?.value);
+    return this.departments.find(department => department.id === departmentId)?.nombre ?? '';
+  }
+
+  getEditPaidAmount(): number {
+    return Number(this.createForm.get('montoSenia')?.value || 0);
+  }
+
+  getEditPriceFinalAmount(): number {
+    if (this.editPriceChoice === 'previous') return this.getEditPriceOldTotal();
+    if (this.editPriceChoice === 'manual') return Number(this.manualEditPrice ?? 0);
+    return this.getEditPriceNewTotal();
+  }
+
+  getEditPriceMinimumFor(choice: 'previous' | 'new'): number {
+    const reservation = this.editingReservation;
+    if (!reservation) return 0;
+    const departmentId = choice === 'previous'
+      ? reservation.departmentId
+      : Number(this.createForm.get('departmentId')?.value);
+    const total = choice === 'previous' ? this.getEditPriceOldTotal() : this.getEditPriceNewTotal();
+    const department = this.departments.find(item => item.id === departmentId);
+    if (!department) return 0;
+    const baseAmount = department.baseCalculoSenia === 'NIGHT_PRICE' ? department.precioPorNoche : total;
+    return baseAmount * department.porcentajeSeniaRequerida / 100;
+  }
+
+  getManualPriceNeedsMinimumChoice(): boolean {
+    const manual = Number(this.manualEditPrice);
+    return this.editPriceChoice === 'manual'
+      && this.getEditPriceNewTotal() > this.getEditPriceOldTotal()
+      && manual > this.getEditPriceOldTotal()
+      && manual < this.getEditPriceNewTotal();
+  }
+
+  getEditPriceSelectedMinimum(): number {
+    if (this.editPriceChoice === 'previous') return this.getEditPriceMinimumFor('previous');
+    if (this.editPriceChoice === 'new') return this.getEditPriceMinimumFor('new');
+    if (this.getManualPriceNeedsMinimumChoice()) {
+      return this.getEditPriceMinimumFor(this.editMinimumChoice || 'new');
+    }
+    return this.getEditPriceMinimumFor(Number(this.manualEditPrice) <= this.getEditPriceOldTotal() ? 'previous' : 'new');
+  }
+
+  setEditPriceChoice(choice: EditPriceChoice): void {
+    this.editPriceChoice = choice;
+    this.editMinimumChoice = null;
+    this.editPriceError = '';
+    this.updateRecommendedEditStatus();
+  }
+
+  onManualEditPriceChange(value: number | null): void {
+    this.manualEditPrice = value;
+    this.updateRecommendedEditStatus();
+  }
+
+  setEditMinimumChoice(choice: 'previous' | 'new'): void {
+    this.editMinimumChoice = choice;
+    this.updateRecommendedEditStatus();
+  }
+
+  setEditReservationStatus(status: EditableReservationStatus): void {
+    this.editReservationStatus = status;
+    this.editStatusManuallySelected = true;
+  }
+
+  confirmEditPriceChoice(): void {
+    const finalAmount = this.getEditPriceFinalAmount();
+    if (!Number.isFinite(finalAmount) || finalAmount <= 0) {
+      this.editPriceError = 'Ingresá un precio final mayor a cero.';
+      return;
+    }
+    if (this.getManualPriceNeedsMinimumChoice() && !this.editMinimumChoice) {
+      this.editPriceError = 'Elegí qué mínimo de seña se aplicará al precio intermedio.';
+      return;
+    }
+    this.createForm.get('precioTotal')?.setValue(finalAmount);
+    this.createForm.get('precioTotal')?.markAsDirty();
+    this.editPriceDecisionConfirmed = true;
+    this.showEditPriceModal = false;
+    this.onCreate();
+  }
+
+  private updateRecommendedEditStatus(): void {
+    if (this.editStatusManuallySelected) return;
+    const paid = Number(this.createForm?.get('montoSenia')?.value || 0);
+    this.editReservationStatus = paid >= this.getEditPriceSelectedMinimum()
+      ? 'CONFIRMED'
+      : 'PENDING';
   }
 
   getScheduleValidationError(): string {
@@ -299,6 +506,7 @@ export class ReservationsComponent implements OnInit {
     );
     const candidates = this.reservations.filter(reservation =>
       reservation.departmentId === Number(form.departmentId)
+      && reservation.id !== this.editingReservationId
       && !this.isCancelled(reservation)
       && reservation.fechaCheckOut >= form.fechaCheckIn
       && reservation.fechaCheckIn <= form.fechaCheckOut
@@ -474,6 +682,7 @@ export class ReservationsComponent implements OnInit {
       }
     }
     this.calculateDepositMinimum();
+    this.updateRecommendedEditStatus();
   }
 
   private calculateDepositMinimum(): void {
@@ -606,11 +815,31 @@ export class ReservationsComponent implements OnInit {
     return 'Error de servidor. Verificá los datos e intentá de nuevo.';
   }
 
-  onCancel(id: number): void {
-    if (!confirm('¿Estás seguro de cancelar esta reserva?')) return;
-    this.resService.cancelReservation(id).subscribe({
-      next: () => this.loadReservations(),
-      error: (err) => console.error(err)
+  onCancel(reservation: ReservationResponse): void {
+    this.reservationToCancel = reservation;
+    this.showCancelModal = true;
+  }
+
+  closeCancelModal(): void {
+    if (this.cancellingReservation) return;
+    this.showCancelModal = false;
+    this.reservationToCancel = null;
+  }
+
+  confirmCancelReservation(): void {
+    if (!this.reservationToCancel || this.cancellingReservation) return;
+    this.cancellingReservation = true;
+    this.resService.cancelReservation(this.reservationToCancel.id).subscribe({
+      next: () => {
+        this.cancellingReservation = false;
+        this.closeCancelModal();
+        this.loadReservations();
+      },
+      error: (err) => {
+        this.cancellingReservation = false;
+        this.errorMessage = this.extractErrorMessage(err);
+        this.showErrorModal = true;
+      }
     });
   }
 

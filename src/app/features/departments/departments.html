@@ -1,5 +1,5 @@
 <div class="p-4 lg:p-6">
-  <h1 class="text-xl lg:text-2xl font-bold text-gray-800 mb-4 lg:mb-6">🚪 Departamentos</h1>
+  <h1 class="text-xl lg:text-2xl font-bold text-gray-800 mb-4 lg:mb-6"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-door-open"></use></svg> Departamentos</h1>
 
   <!-- Modal de error -->
   <app-error-modal [visible]="showErrorModal" [message]="errorMessage" (closed)="closeErrorModal()"></app-error-modal>
@@ -9,7 +9,7 @@
       <h2 id="pause-dialog-title" class="text-lg font-bold text-gray-800 mb-3">Pausar {{ pauseTarget.nombre }}</h2>
       <p class="text-sm text-gray-600 mb-3">El departamento dejará de estar disponible para nuevas reservas. Solo vos vas a poder reactivarlo.</p>
       <div *ngIf="upcomingReservations.length > 0" class="bg-red-50 border border-red-200 rounded-lg p-3 mb-4">
-        <p class="text-sm font-semibold text-red-800">⚠️ Hay {{ upcomingReservations.length }} {{ upcomingReservations.length === 1 ? 'reserva futura' : 'reservas futuras' }} que deberás respetar.</p>
+        <p class="text-sm font-semibold text-red-800"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-alert-triangle"></use></svg> Hay {{ upcomingReservations.length }} {{ upcomingReservations.length === 1 ? 'reserva futura' : 'reservas futuras' }} que deberás respetar.</p>
         <p class="text-sm text-red-700 mt-2">La próxima es {{ upcomingReservations[0].firstName }} {{ upcomingReservations[0].lastName }}, con check-in el {{ upcomingReservations[0].fechaCheckIn }}.</p>
         <p class="text-xs text-red-700 mt-2">Aunque pauses el departamento, mantenelo disponible para las reservas ya registradas. Todas las reservas futuras vigentes se marcarán con un borde rojo en la tabla de reservas.</p>
       </div>
@@ -21,11 +21,11 @@
     </div>
   </div>
 
-  <p *ngIf="success" class="text-emerald-500 text-sm bg-emerald-50 p-2 rounded mb-4">✅ {{ success }}</p>
+  <p *ngIf="success" class="text-emerald-500 text-sm bg-emerald-50 p-2 rounded mb-4"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-check"></use></svg> {{ success }}</p>
 
   <div class="bg-white rounded-xl shadow p-4 lg:p-6 mb-4 lg:mb-6">
     <h2 class="text-base lg:text-lg font-semibold text-gray-700 mb-3 lg:mb-4">{{ editingDepartmentId === null ? 'Crear departamento' : 'Editar departamento' }}</h2>
-    <p *ngIf="noComplexes" class="text-amber-600 text-sm bg-amber-50 p-3 rounded-lg mb-4">⚠️ No tenés ningún complejo creado. Necesitás al menos un complejo para poder crear departamentos. <a routerLink="/dashboard/complexes" class="underline font-semibold hover:text-amber-700">Ir a Complejos</a></p>
+    <p *ngIf="noComplexes" class="text-amber-600 text-sm bg-amber-50 p-3 rounded-lg mb-4"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-alert-triangle"></use></svg> No tenés ningún complejo creado. Necesitás al menos un complejo para poder crear departamentos. <a routerLink="/dashboard/complexes" class="underline font-semibold hover:text-amber-700">Ir a Complejos</a></p>
     <form (ngSubmit)="onSubmit()" [formGroup]="createForm" class="grid grid-cols-1 md:grid-cols-3 gap-3 lg:gap-4">
       <div>
         <label class="block text-sm font-medium text-gray-700 mb-1">Nombre</label>
@@ -82,7 +82,7 @@
       <label class="flex items-center gap-2"><input type="checkbox" formControlName="tieneWifi" class="w-4 h-4" /> WiFi</label>
       <label class="flex items-center gap-2"><input type="checkbox" formControlName="tienePileta" class="w-4 h-4" /> Pileta</label>
       <div class="md:col-span-3 flex gap-2">
-        <button type="button" (click)="onAutoFill()" class="flex-1 bg-amber-400 hover:bg-amber-500 text-amber-900 font-semibold py-2.5 lg:py-2 rounded-lg transition text-base lg:text-sm">🎲 Rellenar con ejemplo</button>
+        <button type="button" (click)="onAutoFill()" class="flex-1 bg-amber-400 hover:bg-amber-500 text-amber-900 font-semibold py-2.5 lg:py-2 rounded-lg transition text-base lg:text-sm"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-dice"></use></svg> Rellenar con ejemplo</button>
         <button type="submit" class="flex-1 bg-emerald-500 hover:bg-emerald-600 text-white py-2.5 lg:py-2 rounded-lg text-base lg:text-sm">{{ editingDepartmentId === null ? 'Crear departamento' : 'Guardar cambios' }}</button>
         <button *ngIf="editingDepartmentId !== null" type="button" (click)="cancelEdit()" class="flex-1 bg-gray-200 hover:bg-gray-300 text-gray-700 py-2.5 lg:py-2 rounded-lg text-base lg:text-sm">Cancelar edición</button>
       </div>
@@ -124,13 +124,19 @@
           <div class="flex-1 min-w-0">
             <h3 class="font-semibold text-gray-800">{{ d.nombre }}</h3>
             <div class="flex flex-wrap gap-2 mt-2 text-xs">
-              <span class="px-2 py-1 bg-purple-50 rounded text-purple-600">🏢 {{ d.complexNombre || 'Sin complejo asignado' }}</span>
-              <span class="px-2 py-1 bg-gray-100 rounded text-gray-600">🛏️ {{ d.numeroHabitaciones }} hab</span>
+              <span class="px-2 py-1 bg-purple-50 rounded text-purple-600"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-building"></use></svg> {{ d.complexNombre || 'Sin complejo asignado' }}</span>
+              <span class="px-2 py-1 bg-gray-100 rounded text-gray-600"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-bed"></use></svg> {{ d.numeroHabitaciones }} hab</span>
               <span class="px-2 py-1 bg-emerald-50 rounded text-emerald-600">$ {{ d.precioPorNoche }}/noche</span>
               <span class="px-2 py-1 bg-blue-50 rounded text-blue-600">Seña mínima: {{ d.porcentajeSeniaRequerida }}% {{ d.baseCalculoSenia === 'NIGHT_PRICE' ? 'de una noche' : 'del total' }}</span>
-              <span [class]="d.tieneCocina ? 'px-2 py-1 bg-amber-50 rounded text-amber-600' : 'px-2 py-1 bg-gray-100 rounded text-gray-600'">{{ d.tieneCocina ? '🍳 Cocina' : 'Sin cocina' }}</span>
+              <span [class]="d.tieneCocina ? 'px-2 py-1 bg-amber-50 rounded text-amber-600' : 'px-2 py-1 bg-gray-100 rounded text-gray-600'">
+                <svg *ngIf="d.tieneCocina" class="mr-1 inline-block size-[1em] align-[-0.125em]" aria-hidden="true"><use href="nido-sereno-icons.svg#icon-cooking-pot"></use></svg>
+                {{ d.tieneCocina ? 'Cocina' : 'Sin cocina' }}
+              </span>
               <span [class]="d.pausado ? 'px-2 py-1 bg-red-50 rounded text-red-600' : d.disponible ? 'px-2 py-1 bg-green-50 rounded text-green-600' : 'px-2 py-1 bg-gray-100 rounded text-gray-600'">
-                {{ d.pausado ? '⏸️ Pausado' : d.disponible ? '✅ Disponible' : '❌ Ocupado' }}
+                <svg *ngIf="d.pausado" class="mr-1 inline-block size-[1em] align-[-0.125em]" aria-hidden="true"><use href="nido-sereno-icons.svg#icon-pause"></use></svg>
+                <svg *ngIf="!d.pausado && d.disponible" class="mr-1 inline-block size-[1em] align-[-0.125em]" aria-hidden="true"><use href="nido-sereno-icons.svg#icon-check"></use></svg>
+                <svg *ngIf="!d.pausado && !d.disponible" class="mr-1 inline-block size-[1em] align-[-0.125em]" aria-hidden="true"><use href="nido-sereno-icons.svg#icon-x"></use></svg>
+                {{ d.pausado ? 'Pausado' : d.disponible ? 'Disponible' : 'Ocupado' }}
               </span>
             </div>
           </div>
@@ -156,7 +162,12 @@
             <td class="py-2 px-3 text-sm">$ {{ d.precioPorNoche }}</td>
             <td class="py-2 px-3 text-sm">{{ d.porcentajeSeniaRequerida }}% {{ d.baseCalculoSenia === 'NIGHT_PRICE' ? 'de una noche' : 'del total' }}</td>
             <td class="py-2 px-3 text-sm">{{ d.tieneCocina ? 'Sí' : 'No' }}</td>
-            <td class="py-2 px-3 text-sm">{{ d.pausado ? '⏸️ Pausado' : d.disponible ? '✅ Disponible' : '❌ Ocupado' }}</td>
+            <td class="py-2 px-3 text-sm">
+              <svg *ngIf="d.pausado" class="mr-1 inline-block size-[1em] align-[-0.125em]" aria-hidden="true"><use href="nido-sereno-icons.svg#icon-pause"></use></svg>
+              <svg *ngIf="!d.pausado && d.disponible" class="mr-1 inline-block size-[1em] align-[-0.125em]" aria-hidden="true"><use href="nido-sereno-icons.svg#icon-check"></use></svg>
+              <svg *ngIf="!d.pausado && !d.disponible" class="mr-1 inline-block size-[1em] align-[-0.125em]" aria-hidden="true"><use href="nido-sereno-icons.svg#icon-x"></use></svg>
+              {{ d.pausado ? 'Pausado' : d.disponible ? 'Disponible' : 'Ocupado' }}
+            </td>
             <td class="py-2 px-3 text-sm">
               <div class="flex gap-2">
                 <button type="button" (click)="onEdit(d)" class="text-emerald-700 hover:underline">Editar</button>

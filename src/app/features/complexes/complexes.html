@@ -1,10 +1,10 @@
 <div class="p-4 lg:p-6">
-  <h1 class="text-xl lg:text-2xl font-bold text-gray-800 mb-4 lg:mb-6">🏢 Complejos</h1>
+  <h1 class="text-xl lg:text-2xl font-bold text-gray-800 mb-4 lg:mb-6"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-building"></use></svg> Complejos</h1>
 
   <!-- Modal de error -->
   <app-error-modal [visible]="showErrorModal" [message]="errorMessage" (closed)="closeErrorModal()"></app-error-modal>
 
-  <p *ngIf="success" class="text-emerald-500 text-sm bg-emerald-50 p-2 rounded mb-4">✅ {{ success }}</p>
+  <p *ngIf="success" class="text-emerald-500 text-sm bg-emerald-50 p-2 rounded mb-4"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-check"></use></svg> {{ success }}</p>
 
   <!-- Formulario crear -->
   <div class="bg-white rounded-xl shadow p-4 lg:p-6 mb-4 lg:mb-6">
@@ -20,7 +20,7 @@
       </div>
       <input formControlName="descripcion" class="w-full px-3 lg:px-4 py-2.5 lg:py-2 border rounded-lg placeholder:text-gray-400 placeholder:italic text-base lg:text-sm" placeholder="Descripción (opcional)" />
       <div class="md:col-span-3 flex gap-2">
-        <button type="button" (click)="onAutoFill()" class="flex-1 bg-amber-400 hover:bg-amber-500 text-amber-900 font-semibold py-2.5 lg:py-2 rounded-lg transition text-base lg:text-sm">🎲 Rellenar con ejemplo</button>
+        <button type="button" (click)="onAutoFill()" class="flex-1 bg-amber-400 hover:bg-amber-500 text-amber-900 font-semibold py-2.5 lg:py-2 rounded-lg transition text-base lg:text-sm"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-dice"></use></svg> Rellenar con ejemplo</button>
         <button type="submit" class="flex-1 bg-emerald-500 hover:bg-emerald-600 text-white py-2.5 lg:py-2 rounded-lg text-base lg:text-sm">Crear complejo</button>
       </div>
     </form>
@@ -38,7 +38,7 @@
         <div class="flex items-start justify-between">
           <div class="flex-1 min-w-0">
             <h3 class="font-semibold text-gray-800 truncate">{{ c.nombre }}</h3>
-            <p class="text-sm text-gray-500 mt-1">📍 {{ c.ubicacion }}</p>
+            <p class="text-sm text-gray-500 mt-1"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-map-pin"></use></svg> {{ c.ubicacion }}</p>
             <p *ngIf="c.descripcion" class="text-sm text-gray-400 mt-1 truncate">{{ c.descripcion }}</p>
             <p *ngIf="!c.descripcion" class="text-sm text-gray-400 mt-1">—</p>
           </div>

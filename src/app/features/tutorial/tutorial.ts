@@ -240,42 +240,42 @@ export class TutorialComponent {
   advancedClassificationScore = signal<number | null>(null);
   readonly advancedTutorialSlides: Array<{ icon: string; title: string; content: string; note?: string; demo: AdvancedTutorialDemo }> = [
     {
-      icon: '📊',
+      icon: 'chart',
       title: 'La agenda cambia con lo que ocurre',
       content: 'Probá avanzar hasta el día de llegada: una unidad que estaba disponible para una reserva futura pasa a estar ocupada cuando se registra el check-in.',
       note: 'El ejemplo usa datos ficticios y no crea ni modifica registros.',
       demo: 'dashboard'
     },
     {
-      icon: '🧹',
+      icon: 'broom',
       title: 'Comprobá el margen para preparar la unidad',
       content: 'Dos reservas pueden coincidir en el día de salida y llegada. Ajustá los horarios y mirá cuánto tiempo queda para preparar el departamento; si las horas se pisan, la nueva reserva no se puede confirmar.',
       note: 'Desde 4 horas el indicador es verde; entre 2 y menos de 4, amarillo; por debajo de 2 o con solapamiento, rojo.',
       demo: 'availability'
     },
     {
-      icon: '🧮',
+      icon: 'calculator',
       title: 'La seña determina el estado',
       content: 'En este ejemplo el departamento cuesta $80.000 por noche y pide una seña mínima de $64.000. Probá un importe inferior y luego cubrí el mínimo para ver cómo cambia el estado.',
       note: 'Los pagos se acumulan al aceptarlos; cancelar un diálogo no registra el importe.',
       demo: 'deposit'
     },
     {
-      icon: '🧳',
+      icon: 'luggage',
       title: 'Quien reserva no siempre se aloja',
       content: 'Carla puede gestionar la reserva y Lucía y Pablo ser quienes se presentan. Mostrá el check-in para ver cómo se registra cada persona sin confundirlas.',
       note: 'Los nombres son ficticios y sirven para explicar la diferencia entre reservante e inquilinos.',
       demo: 'guests'
     },
     {
-      icon: '🕒',
+      icon: 'clock',
       title: 'Las fechas reales explican lo ocurrido',
       content: 'Elegí una llegada a tiempo, un día antes o un día después. Cuando la fecha cambia, se solicita un motivo; llegar antes agrega una noche y llegar tarde conserva el precio pactado.',
       note: 'Una diferencia de hora dentro del mismo día no es lo mismo que cambiar la fecha.',
       demo: 'dates'
     },
     {
-      icon: '✅',
+      icon: 'check',
       title: 'Cerrá la estadía y dejá el registro completo',
       content: 'Al hacer el check-out, la estadía deja de estar en curso. También podés registrar la condición del departamento y una clasificación opcional para conservar contexto útil.',
       note: 'El ejemplo no gestiona cobros ni sustituye un sistema contable.',
@@ -618,7 +618,7 @@ export class TutorialComponent {
     this.flowStep.set(0);
     this.navigate('flow');
     this.showInfoModal(
-      '🚀 ¡Comencemos!',
+      ' ¡Comencemos!',
       'Vamos a recorrer todo el flujo de Nido Sereno paso a paso.\n\n' +
       '1️⃣ Primero crearemos un COMPLEJO (tu propiedad)\n' +
       '2️⃣ Luego agregaremos DEPARTAMENTOS para alquilar\n' +
@@ -647,7 +647,7 @@ export class TutorialComponent {
   createComplex(): void {
     const form = this.complexForm();
     if (!form.nombre || !form.ubicacion) {
-      this.showInfoModal('⚠️ Campos requeridos', 'Completá al menos el nombre y la ubicación del complejo.');
+      this.showInfoModal(' Campos requeridos', 'Completá al menos el nombre y la ubicación del complejo.');
       return;
     }
     const complex = this.tutorialService.createComplex(form.nombre, form.ubicacion, form.descripcion);
@@ -655,11 +655,11 @@ export class TutorialComponent {
     this.flowStep.set(1);
 
     this.showInfoModal(
-      '🏢 ¡Complejo creado!',
+      ' ¡Complejo creado!',
       `Se creó el complejo "${complex.nombre}" en ${complex.ubicacion}.\n\n` +
       'Un COMPLEJO es tu propiedad: puede ser un hotel, un conjunto de departamentos, o cualquier lugar que alquilás.\n\n' +
       'Ahora vamos a agregar DEPARTAMENTOS dentro de este complejo.\n\n' +
-      '👉 Hacé clic en "Siguiente: Crear Departamento"'
+      ' Hacé clic en "Siguiente: Crear Departamento"'
     );
   }
 
@@ -859,11 +859,11 @@ export class TutorialComponent {
   createDepartment(): void {
     const form = this.departmentForm();
     if (!form.nombre || form.complexId === 0 || form.precioPorNoche <= 0 || form.numeroHabitaciones < 1 || form.tamanoM2 <= 0) {
-      this.showInfoModal('⚠️ Campos requeridos', 'Completá el nombre, las habitaciones, el precio, el tamaño y seleccioná un complejo.');
+      this.showInfoModal(' Campos requeridos', 'Completá el nombre, las habitaciones, el precio, el tamaño y seleccioná un complejo.');
       return;
     }
     if (form.baseCalculoSenia === 'NIGHT_PRICE' && (form.montoSeniaRequerida < 0 || form.montoSeniaRequerida > form.precioPorNoche)) {
-      this.showInfoModal('⚠️ Seña mínima inválida', 'El importe mínimo de seña debe ser igual o menor al precio de una noche.');
+      this.showInfoModal(' Seña mínima inválida', 'El importe mínimo de seña debe ser igual o menor al precio de una noche.');
       return;
     }
     const dept = this.tutorialService.createDepartment({
@@ -876,14 +876,14 @@ export class TutorialComponent {
     this.flowStep.set(2);
 
     this.showInfoModal(
-      '🚪 ¡Departamento creado!',
+      ' ¡Departamento creado!',
       `Se creó el departamento "${dept.nombre}" en el complejo "${dept.complejoNombre}".\n\n` +
       `Precio por noche: $${dept.precioPorNoche.toLocaleString('es-AR')}\n` +
       `Habitaciones: ${dept.numeroHabitaciones} | Tamaño: ${dept.tamanoM2}m²\n\n` +
       `Cocina: ${dept.tieneCocina ? 'Sí' : 'No'}\n\n` +
       'Un DEPARTAMENTO es una unidad alquilable dentro de tu complejo.\n\n' +
       'Ahora vamos a crear una RESERVA para este departamento.\n\n' +
-      '👉 Hacé clic en "Siguiente: Crear Reserva"'
+      ' Hacé clic en "Siguiente: Crear Reserva"'
     );
   }
 
@@ -916,7 +916,7 @@ export class TutorialComponent {
   createReservation(): void {
     const form = this.reservationForm();
     if (!form.firstName || !form.lastName || !form.documentNumber || !form.phoneNumber || !form.fechaCheckIn || !form.fechaCheckOut || form.departmentId === 0 || form.cantidadPersonas < 1 || form.cantidadVehiculos < 0) {
-      this.showInfoModal('⚠️ Campos requeridos', 'Completá los datos obligatorios del reservante, fechas, personas y departamento.');
+      this.showInfoModal(' Campos requeridos', 'Completá los datos obligatorios del reservante, fechas, personas y departamento.');
       return;
     }
     if (this.departments().find(department => department.id === form.departmentId)?.pausado) {
@@ -925,7 +925,7 @@ export class TutorialComponent {
     }
     const scheduleError = this.getReservationScheduleError(form);
     if (scheduleError) {
-      this.showInfoModal('⚠️ Revisá las fechas y horarios', scheduleError);
+      this.showInfoModal(' Revisá las fechas y horarios', scheduleError);
       return;
     }
     if (this.openAvailabilityReview('flow')) return;
@@ -949,7 +949,7 @@ export class TutorialComponent {
     this.flowStep.set(3);
 
     this.showInfoModal(
-      '📋 ¡Reserva creada!',
+      ' ¡Reserva creada!',
       `Se creó la reserva para ${form.firstName} ${form.lastName}.\n\n` +
       `Check-in: ${form.fechaCheckIn}\n` +
       `Check-out: ${form.fechaCheckOut}\n` +
@@ -959,7 +959,7 @@ export class TutorialComponent {
       `Estado actual: ${this.getReservationStatusLabel(reservation.estado)}.\n\n` +
       'Regla: si la seña queda por debajo del mínimo, la reserva queda Pendiente. Cuando alcanza o supera el mínimo, queda Confirmada.\n\n' +
       'Ahora simularemos el CHECK-IN cuando el reservante llega.\n\n' +
-      '👉 Hacé clic en "Siguiente: Check-In"'
+      ' Hacé clic en "Siguiente: Check-In"'
     );
 
     // Prepare the date controller highlight for the next step
@@ -1076,7 +1076,7 @@ export class TutorialComponent {
     const scheduleError = this.getReservationScheduleError(form);
     if (scheduleError) {
       if (this.availabilitySource() === 'panel') this.reservationPanelError.set(scheduleError);
-      else this.showInfoModal('⚠️ Revisá las fechas y horarios', scheduleError);
+      else this.showInfoModal(' Revisá las fechas y horarios', scheduleError);
       return;
     }
     for (const candidate of this.availabilityCandidates()) {
@@ -1486,9 +1486,9 @@ export class TutorialComponent {
       }
       this.tenantForms.set(forms);
       this.dateControllerHint.set(
-        `📅 La reserva tiene fecha de check-in: ${res.fechaCheckIn}. \n\n` +
+        ` La reserva tiene fecha de check-in: ${res.fechaCheckIn}. \n\n` +
         `Si la llegada ocurre en otra fecha, se puede registrar con una justificación obligatoria.\n\n` +
-        `👇 Mové la fecha simulada a ${res.fechaCheckIn} usando el calendario, los botones +/- o escribiendo la fecha.\n\n` +
+        ` Mové la fecha simulada a ${res.fechaCheckIn} usando el calendario, los botones +/- o escribiendo la fecha.\n\n` +
         `El aviso permite dejar constancia del motivo antes de confirmar.`
       );
       this.highlightDateController.set(true);
@@ -1498,12 +1498,12 @@ export class TutorialComponent {
   doCheckIn(): void {
     const tenantForms = this.tenantForms();
     if (tenantForms.some(tenant => !tenant.firstName.trim() || !tenant.documentNumber.trim())) {
-      this.showInfoModal('⚠️ Campos requeridos', 'Completá al menos el nombre y DNI de cada inquilino.');
+      this.showInfoModal(' Campos requeridos', 'Completá al menos el nombre y DNI de cada inquilino.');
       return;
     }
     const paymentAmount = Number(this.checkInPaymentAmount() || 0);
     if (!Number.isFinite(paymentAmount) || paymentAmount < 0 || paymentAmount > this.getCheckInPaymentRemaining()) {
-      this.showInfoModal('⚠️ Pago inválido', 'El importe ingresado no puede ser negativo ni superar el saldo pendiente de la reserva.');
+      this.showInfoModal(' Pago inválido', 'El importe ingresado no puede ser negativo ni superar el saldo pendiente de la reserva.');
       return;
     }
 
@@ -1516,7 +1516,7 @@ export class TutorialComponent {
       const direction = simDate < res.fechaCheckIn ? 'antes' : 'después';
       this.justificationContext.set('checkIn');
       this.justificationMessage.set(
-        `📅 La reserva tiene fecha de check-in: <strong>${res.fechaCheckIn}</strong>. ` +
+        ` La reserva tiene fecha de check-in: <strong>${res.fechaCheckIn}</strong>. ` +
         `El reservante llegó <strong>${direction}</strong> del día planeado (fecha simulada: <strong>${simDate}</strong>).`
       );
       this.justificationComment.set('');
@@ -1553,7 +1553,7 @@ export class TutorialComponent {
     this.highlightDateController.set(false);
 
     this.showInfoModal(
-      '🛏️ ¡Check-In realizado!',
+      ' ¡Check-In realizado!',
       `Inquilinos registrados: ${tenants.map(tenant => `${tenant.firstName} ${tenant.lastName}`).join(', ')}.\n\n` +
       `Estadía ID: ${stay.id}\n` +
       `Departamento: ${stay.departamentoNombre}\n` +
@@ -1564,7 +1564,7 @@ export class TutorialComponent {
       '• El departamento se marca como OCUPADO\n' +
       '• Se crea una ESTADÍA activa\n\n' +
       'Ahora mové la fecha simulada al día de check-out y hacé CHECK-OUT.\n\n' +
-      '👉 Hacé clic en "Siguiente: Check-Out"'
+      ' Hacé clic en "Siguiente: Check-Out"'
     );
 
     // Prepare the date controller highlight for the next step
@@ -1612,9 +1612,9 @@ export class TutorialComponent {
     if (stay) {
       const checkOutDate = stay.fechaCheckOutPlaneada;
       this.dateControllerHint.set(
-        `📅 La estadía tiene fecha de check-out planeada: ${checkOutDate}. \n\n` +
+        ` La estadía tiene fecha de check-out planeada: ${checkOutDate}. \n\n` +
         `Si la fecha real difiere de la planeada, se solicita una justificación.\n\n` +
-        `👇 Mové la fecha simulada a ${checkOutDate} o posterior usando el calendario, los botones +/- o escribiendo la fecha.\n\n` +
+        ` Mové la fecha simulada a ${checkOutDate} o posterior usando el calendario, los botones +/- o escribiendo la fecha.\n\n` +
         `El registro de salida permite aclarar el motivo de esa diferencia.`
       );
       this.highlightDateController.set(true);
@@ -1634,7 +1634,7 @@ export class TutorialComponent {
         const direction = simDate < stay.fechaCheckOutPlaneada ? 'antes' : 'después';
         this.justificationContext.set('checkout');
         this.justificationMessage.set(
-          `📅 La estadía tiene fecha de check-out planeada: <strong>${stay.fechaCheckOutPlaneada}</strong>. ` +
+          ` La estadía tiene fecha de check-out planeada: <strong>${stay.fechaCheckOutPlaneada}</strong>. ` +
           `El reservante se va <strong>${direction}</strong> del día planeado (fecha simulada: <strong>${simDate}</strong>).`
         );
         this.justificationComment.set('');
@@ -1694,11 +1694,11 @@ export class TutorialComponent {
     this.highlightDateController.set(false);
 
     const scoreText = checkout.classificationScore
-      ? `\n\n⭐ Clasificación: ${'★'.repeat(checkout.classificationScore)}${'☆'.repeat(5 - checkout.classificationScore)}\nComentario: ${checkout.classificationReviewComment || 'Sin comentario'}`
+      ? `\n\n Clasificación: ${checkout.classificationScore}/5\nComentario: ${checkout.classificationReviewComment || 'Sin comentario'}`
       : '';
 
     this.showInfoModal(
-      '✅ ¡Check-Out completado!',
+      ' ¡Check-Out completado!',
       `La estadía finalizó correctamente.${scoreText}\n\n` +
       `Estado del departamento: ${checkout.estadoDepartamento}\n\n` +
       'Al hacer CHECK-OUT:\n' +
@@ -1706,8 +1706,8 @@ export class TutorialComponent {
       '• La reserva cambia a COMPLETED\n' +
       '• El departamento queda DISPONIBLE nuevamente\n' +
       '• Si se dio una clasificación, queda registrada en el historial del inquilino\n\n' +
-      '🎉 ¡Felicitaciones! Recorriste todo el flujo básico.\n\n' +
-      '👉 Ahora explorá el DASHBOARD y los otros paneles para ver cómo se reflejan los datos.'
+      ' ¡Felicitaciones! Recorriste todo el flujo básico.\n\n' +
+      ' Ahora explorá el DASHBOARD y los otros paneles para ver cómo se reflejan los datos.'
     );
     if (this.currentSection() === 'stays') this.selectedStayId.set(0);
   }
@@ -1800,8 +1800,17 @@ export class TutorialComponent {
     }
   }
 
+  getDepartmentConditionIcon(condition: string | null | undefined): string {
+    switch (condition) {
+      case 'MINOR_DAMAGE': return 'icon-alert-triangle';
+      case 'MAJOR_DAMAGE': return 'icon-x';
+      case 'CLEANING_REQUIRED': return 'icon-broom';
+      default: return 'icon-check';
+    }
+  }
+
   getStars(score: number): string {
-    return '★'.repeat(score) + '☆'.repeat(5 - score);
+    return `(${score}/5)`;
   }
 
   formatCurrency(value: number): string {
@@ -1810,9 +1819,8 @@ export class TutorialComponent {
 
   getStarsSafe(score: any): string {
     const num = typeof score === 'number' ? score : parseFloat(score);
-    if (isNaN(num)) return '☆☆☆☆☆';
-    const rounded = Math.round(num);
-    return '★'.repeat(rounded) + '☆'.repeat(5 - rounded);
+    if (isNaN(num)) return 'Sin clasificación';
+    return `(${num.toFixed(1)}/5)`;
   }
 
   // ==========================================

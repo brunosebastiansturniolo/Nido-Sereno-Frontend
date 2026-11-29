@@ -17,52 +17,52 @@
         <span *ngIf="isMobile || sidebarExpanded" class="text-lg lg:text-xl font-bold truncate">Nido Sereno</span>
       </div>
       <button (click)="mobileSidebarOpen = false" class="p-1 hover:bg-emerald-700 rounded lg:hidden" aria-label="Cerrar menú">
-        ✕
+        <svg class="inline-block h-4 w-4" aria-hidden="true"><use href="nido-sereno-icons.svg#icon-x"></use></svg>
       </button>
       <button (click)="toggleSidebar()" class="p-1 hover:bg-emerald-700 rounded hidden lg:block" [attr.aria-label]="sidebarExpanded ? 'Contraer menú' : 'Expandir menú'">
-        {{ sidebarExpanded ? '◀' : '▶' }}
+        <svg class="h-5 w-5 transition-transform" [class.rotate-180]="sidebarExpanded" aria-hidden="true"><use href="nido-sereno-icons.svg#icon-chevron-right"></use></svg>
       </button>
     </div>
 
     <!-- Navigation -->
     <nav class="min-h-0 flex-1 py-4 overflow-y-auto">
       <a *ngIf="hasRole('SUPER_ADMIN')" routerLink="/dashboard/admin" (click)="mobileSidebarOpen = false" routerLinkActive="nav-link-active" class="mx-2 flex items-center rounded-lg px-4 py-3 hover:bg-emerald-700 transition cursor-pointer" [class.justify-center]="!isMobile && !sidebarExpanded" title="Dashboard (Admin)">
-        <span class="text-lg" aria-hidden="true">📊</span>
+        <span class="text-lg" aria-hidden="true"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-chart"></use></svg></span>
         <span *ngIf="isMobile || sidebarExpanded" class="ml-3 text-sm">Dashboard (Admin)</span>
       </a>
 
       <a *ngIf="hasRole('OWNER')" routerLink="/dashboard" (click)="mobileSidebarOpen = false" routerLinkActive="nav-link-active" [routerLinkActiveOptions]="{ exact: true }" class="mx-2 flex items-center rounded-lg px-4 py-3 hover:bg-emerald-700 transition cursor-pointer" [class.justify-center]="!isMobile && !sidebarExpanded" title="Dashboard (Owner)">
-        <span class="text-lg" aria-hidden="true">📊</span>
+        <span class="text-lg" aria-hidden="true"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-chart"></use></svg></span>
         <span *ngIf="isMobile || sidebarExpanded" class="ml-3 text-sm">Dashboard (Owner)</span>
       </a>
 
       <a *ngIf="hasRole('OWNER') || hasRole('SUPER_ADMIN')" routerLink="/dashboard/complexes" (click)="mobileSidebarOpen = false" routerLinkActive="nav-link-active" class="mx-2 flex items-center rounded-lg px-4 py-3 hover:bg-emerald-700 transition cursor-pointer" [class.justify-center]="!isMobile && !sidebarExpanded" title="Complejos">
-        <span class="text-lg" aria-hidden="true">🏢</span>
+        <span class="text-lg" aria-hidden="true"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-building"></use></svg></span>
         <span *ngIf="isMobile || sidebarExpanded" class="ml-3 text-sm">Complejos</span>
       </a>
 
       <a *ngIf="hasRole('OWNER') || hasRole('SUPER_ADMIN')" routerLink="/dashboard/departments" (click)="mobileSidebarOpen = false" routerLinkActive="nav-link-active" class="mx-2 flex items-center rounded-lg px-4 py-3 hover:bg-emerald-700 transition cursor-pointer" [class.justify-center]="!isMobile && !sidebarExpanded" title="Departamentos">
-        <span class="text-lg" aria-hidden="true">🚪</span>
+        <span class="text-lg" aria-hidden="true"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-door-open"></use></svg></span>
         <span *ngIf="isMobile || sidebarExpanded" class="ml-3 text-sm">Departamentos</span>
       </a>
 
       <a *ngIf="hasRole('OWNER') || hasRole('SUPER_ADMIN')" routerLink="/dashboard/reservations" (click)="mobileSidebarOpen = false" routerLinkActive="nav-link-active" class="mx-2 flex items-center rounded-lg px-4 py-3 hover:bg-emerald-700 transition cursor-pointer" [class.justify-center]="!isMobile && !sidebarExpanded" title="Reservas">
-        <span class="text-lg" aria-hidden="true">📋</span>
+        <span class="text-lg" aria-hidden="true"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-clipboard"></use></svg></span>
         <span *ngIf="isMobile || sidebarExpanded" class="ml-3 text-sm">Reservas</span>
       </a>
 
       <a *ngIf="hasRole('OWNER') || hasRole('SUPER_ADMIN')" routerLink="/dashboard/check-in" (click)="mobileSidebarOpen = false" routerLinkActive="nav-link-active" class="mx-2 flex items-center rounded-lg px-4 py-3 hover:bg-emerald-700 transition cursor-pointer" [class.justify-center]="!isMobile && !sidebarExpanded" title="Check-in">
-        <span class="text-lg" aria-hidden="true">🛎️</span>
+        <span class="text-lg" aria-hidden="true"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-bell"></use></svg></span>
         <span *ngIf="isMobile || sidebarExpanded" class="ml-3 text-sm">Check-in</span>
       </a>
 
       <a *ngIf="hasRole('OWNER') || hasRole('SUPER_ADMIN')" routerLink="/dashboard/stays" (click)="mobileSidebarOpen = false" routerLinkActive="nav-link-active" class="mx-2 flex items-center rounded-lg px-4 py-3 hover:bg-emerald-700 transition cursor-pointer" [class.justify-center]="!isMobile && !sidebarExpanded" title="Estadías">
-        <span class="text-lg" aria-hidden="true">🛏️</span>
+        <span class="text-lg" aria-hidden="true"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-bed"></use></svg></span>
         <span *ngIf="isMobile || sidebarExpanded" class="ml-3 text-sm">Estadías</span>
       </a>
 
       <a *ngIf="hasRole('OWNER') || hasRole('SUPER_ADMIN')" routerLink="/dashboard/tenants" (click)="mobileSidebarOpen = false" routerLinkActive="nav-link-active" class="mx-2 flex items-center rounded-lg px-4 py-3 hover:bg-emerald-700 transition cursor-pointer" [class.justify-center]="!isMobile && !sidebarExpanded" title="Inquilinos">
-        <span class="text-lg" aria-hidden="true">👥</span>
+        <span class="text-lg" aria-hidden="true"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-users"></use></svg></span>
         <span *ngIf="isMobile || sidebarExpanded" class="ml-3 text-sm">Inquilinos</span>
       </a>
     </nav>
@@ -77,7 +77,7 @@
       </button>
     </div>
     <div *ngIf="!isMobile && !sidebarExpanded" class="border-t border-emerald-700 p-3">
-      <button (click)="logout()" class="w-full rounded py-2 text-white hover:bg-red-600" title="Cerrar sesión" aria-label="Cerrar sesión">↪</button>
+      <button (click)="logout()" class="flex w-full justify-center rounded py-2 text-white hover:bg-red-600" title="Cerrar sesión" aria-label="Cerrar sesión"><svg class="h-5 w-5" aria-hidden="true"><use href="nido-sereno-icons.svg#icon-log-out"></use></svg></button>
     </div>
   </aside>
 

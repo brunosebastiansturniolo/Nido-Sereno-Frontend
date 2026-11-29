@@ -1,5 +1,5 @@
 <div class="p-4 lg:p-6">
-  <h1 class="text-xl lg:text-2xl font-bold text-gray-800 mb-4 lg:mb-6">👥 Inquilinos</h1>
+  <h1 class="text-xl lg:text-2xl font-bold text-gray-800 mb-4 lg:mb-6"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-users"></use></svg> Inquilinos</h1>
 
   <p class="text-sm text-gray-500 mb-4">
     Los inquilinos se registran automáticamente al hacer check-in. Acá podés ver el historial de todos los inquilinos que se hospedaron en tus departamentos.
@@ -53,9 +53,9 @@
           <span *ngIf="t.averageScore === undefined || t.averageScore === null" class="text-gray-400 text-xs ml-2 flex-shrink-0">Sin calificar</span>
         </div>
         <div class="flex flex-wrap gap-2 text-xs text-gray-600">
-          <span *ngIf="t.email" class="px-2 py-1 bg-gray-100 rounded">📧 {{ t.email }}</span>
-          <span *ngIf="t.phoneNumber" class="px-2 py-1 bg-gray-100 rounded">📱 {{ t.phoneNumber }}</span>
-          <span *ngIf="t.dateOfBirth" class="px-2 py-1 bg-gray-100 rounded">🎂 {{ t.dateOfBirth }}</span>
+          <span *ngIf="t.email" class="px-2 py-1 bg-gray-100 rounded"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-mail"></use></svg> {{ t.email }}</span>
+          <span *ngIf="t.phoneNumber" class="px-2 py-1 bg-gray-100 rounded"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-smartphone"></use></svg> {{ t.phoneNumber }}</span>
+          <span *ngIf="t.dateOfBirth" class="px-2 py-1 bg-gray-100 rounded"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-cake"></use></svg> {{ t.dateOfBirth }}</span>
         </div>
         <div class="mt-2 flex justify-end">
           <button (click)="onViewClassifications(t.id)" class="text-blue-600 hover:underline text-xs font-medium">Ver clasificaciones</button>
@@ -104,8 +104,8 @@
   <!-- Panel de clasificaciones de un inquilino -->
   <div *ngIf="selectedTenantId" class="bg-white rounded-xl shadow p-4 lg:p-6 mt-4 lg:mt-6 border-2 border-purple-300">
     <div class="flex items-center justify-between mb-3 lg:mb-4">
-      <h2 class="text-base lg:text-lg font-semibold text-gray-700">⭐ Historial de clasificaciones</h2>
-      <button (click)="selectedTenantId = null" class="text-gray-500 hover:text-gray-700 text-sm">✕ Cerrar</button>
+      <h2 class="text-base lg:text-lg font-semibold text-gray-700"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-star"></use></svg> Historial de clasificaciones</h2>
+      <button (click)="selectedTenantId = null" class="text-gray-500 hover:text-gray-700 text-sm"><svg class="inline-block h-4 w-4" aria-hidden="true"><use href="nido-sereno-icons.svg#icon-x"></use></svg> Cerrar</button>
     </div>
 
     <div *ngIf="loadingClassifications" class="text-gray-500">Cargando...</div>
@@ -116,7 +116,7 @@
       <div *ngFor="let c of classifications" class="border rounded-lg p-3 lg:p-4 bg-gray-50">
         <div class="flex items-center justify-between mb-1">
           <span class="font-semibold text-gray-700 text-sm">
-            {{ '⭐'.repeat(c.score) }} ({{ c.score }}/5)
+            <svg class="mr-1 inline-block h-3 w-3" aria-hidden="true"><use href="nido-sereno-icons.svg#icon-star"></use></svg>({{ c.score }}/5)
           </span>
           <span class="text-xs text-gray-500">{{ c.date | date:'dd/MM/yyyy HH:mm' }}</span>
         </div>
