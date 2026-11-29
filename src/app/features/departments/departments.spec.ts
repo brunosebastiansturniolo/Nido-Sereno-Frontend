@@ -117,6 +117,36 @@ describe('DepartmentsComponent filters and pause confirmation', () => {
     expect(component.filteredDepartments.map(item => item.id)).toEqual([1, 2]);
   });
 
+  it('rejects a name already used in the selected complex, ignoring case and outer spaces', () => {
+    component.departments = [{ ...department(1, 1, false), nombre: 'B1' }];
+    component.createForm.patchValue({ nombre: ' b1 ', complexId: 1 } as any);
+
+    expect(component.createForm.errors?.['duplicateDepartmentName']).toBeTrue();
+  });
+
+  it('allows the same name in another complex and when editing the matching department', () => {
+    component.departments = [{ ...department(1, 1, false), nombre: 'B1' }];
+
+    component.createForm.patchValue({ nombre: 'B1', complexId: 2 } as any);
+    expect(component.createForm.errors?.['duplicateDepartmentName']).toBeUndefined();
+
+    component.editingDepartmentId = 1;
+    component.createForm.patchValue({ complexId: 1 } as any);
+    expect(component.createForm.errors?.['duplicateDepartmentName']).toBeUndefined();
+  });
+
+  it('shows an inline duplicate-name message on the department form', () => {
+    const fixture = TestBed.createComponent(DepartmentsComponent);
+    fixture.detectChanges();
+    fixture.componentInstance.departments = [{ ...department(1, 1, false), nombre: 'B1' }];
+    fixture.componentInstance.createForm.patchValue({ nombre: 'B1', complexId: 1 } as any);
+    fixture.componentInstance.createForm.get('nombre')?.markAsTouched();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('[data-testid="duplicate-department-name"]')?.textContent)
+      .toContain('Ya existe un departamento con ese nombre en este complejo.');
+  });
+
   it('renders a strong visible style for the active department filter tag', () => {
     const fixture = TestBed.createComponent(DepartmentsComponent);
     fixture.detectChanges();

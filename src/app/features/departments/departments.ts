@@ -84,7 +84,10 @@ export class DepartmentsComponent implements OnInit {
     tieneWifi: [false],
     tienePileta: [false],
     complexId: [null, Validators.required]
-  }, { validators: this.validateNightDepositAmount });
+  }, { validators: [
+    this.validateNightDepositAmount,
+    (group: AbstractControl) => this.validateUniqueDepartmentName(group)
+  ] });
 
   ngOnInit(): void {
     this.loadDepartments();
@@ -105,7 +108,11 @@ export class DepartmentsComponent implements OnInit {
   loadDepartments(): void {
     this.loading = true;
     this.deptService.getMyDepartments().subscribe({
-      next: (data) => { this.departments = data; this.loading = false; },
+      next: (data) => {
+        this.departments = data;
+        this.createForm.updateValueAndValidity({ emitEvent: false });
+        this.loading = false;
+      },
       error: (err) => { console.error(err); this.loading = false; }
     });
   }
@@ -400,6 +407,18 @@ export class DepartmentsComponent implements OnInit {
     if (!Number.isFinite(amount) || !Number.isFinite(nightPrice)) return null;
 
     return amount > nightPrice ? { nightDepositExceedsPrice: true } : null;
+  }
+
+  private validateUniqueDepartmentName(group: AbstractControl): ValidationErrors | null {
+    const nombre = String(group.get('nombre')?.value ?? '').trim().toLocaleLowerCase();
+    const complexId = Number(group.get('complexId')?.value);
+    if (!nombre || !complexId) return null;
+
+    const duplicate = this.departments.some(department => department.id !== this.editingDepartmentId
+      && department.complexId === complexId
+      && department.nombre.trim().toLocaleLowerCase() === nombre);
+
+    return duplicate ? { duplicateDepartmentName: true } : null;
   }
 
   private extractErrorMessage(err: any): string {
