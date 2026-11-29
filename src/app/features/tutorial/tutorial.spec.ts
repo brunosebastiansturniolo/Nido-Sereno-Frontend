@@ -282,6 +282,47 @@ describe('TutorialComponent reservation pricing', () => {
     expect(component.showAdvancedTutorial()).toBeFalse();
   });
 
+  it('demonstrates the advanced availability, deposit, and arrival rules interactively', () => {
+    component.startAdvancedTutorial();
+
+    expect(component.getAdvancedAvailabilityGapMinutes()).toBe(240);
+    expect(component.getAdvancedAvailabilityTone()).toBe('green');
+    component.advancedNewCheckInTime.set('');
+    expect(component.getAdvancedAvailabilityGapMinutes()).toBeNull();
+    expect(component.getAdvancedAvailabilityTone()).toBe('unknown');
+    component.advancedNewCheckInTime.set('12:00');
+    expect(component.getAdvancedAvailabilityTone()).toBe('yellow');
+    component.advancedNewCheckInTime.set('11:59');
+    expect(component.getAdvancedAvailabilityTone()).toBe('red');
+    component.advancedNewCheckInTime.set('09:00');
+    expect(component.getAdvancedAvailabilityLabel()).toContain('se pisan');
+
+    expect(component.getAdvancedDepositStatus()).toBe('PENDING');
+    expect(component.getAdvancedDepositRemaining()).toBe(32000);
+    component.advancedDepositAmount.set(64000);
+    expect(component.getAdvancedDepositStatus()).toBe('CONFIRMED');
+    expect(component.getAdvancedDepositRemaining()).toBe(0);
+
+    component.advancedArrivalScenario.set('early');
+    expect(component.getAdvancedArrivalTotal()).toBe(320000);
+    component.advancedArrivalScenario.set('late');
+    expect(component.getAdvancedArrivalTotal()).toBe(240000);
+  });
+
+  it('resets advanced demonstration controls when the walkthrough is reopened', () => {
+    component.advancedDepositAmount.set(64000);
+    component.advancedNewCheckInTime.set('09:00');
+    component.advancedGuestsRevealed.set(true);
+    component.advancedStayCompleted.set(true);
+
+    component.startAdvancedTutorial();
+
+    expect(component.advancedDepositAmount()).toBe(32000);
+    expect(component.advancedNewCheckInTime()).toBe('14:00');
+    expect(component.advancedGuestsRevealed()).toBeFalse();
+    expect(component.advancedStayCompleted()).toBeFalse();
+  });
+
   it('opens the tutorial availability review when another reservation shares a department date', () => {
     const tutorialService = TestBed.inject(TutorialService) as any;
     const existingReservation = {

@@ -18,6 +18,8 @@ export type TutorialSection = 'welcome' | 'hierarchy' | 'flow' | 'dashboard' | '
 type TutorialDepartmentFilter = 'AVAILABLE' | 'KITCHEN' | 'PAUSED';
 type TutorialReservationFilter = 'ARRIVING' | 'IN_STAY' | 'CANCELLED';
 type TutorialStayFilter = 'PROGRAMMED' | 'IN_PROGRESS' | 'COMPLETED';
+type AdvancedArrivalScenario = 'on-time' | 'early' | 'late';
+type AdvancedTutorialDemo = 'dashboard' | 'availability' | 'deposit' | 'guests' | 'dates' | 'checkout';
 type TutorialStayRow = {
   id: number;
   actualStayId: number | null;
@@ -227,39 +229,57 @@ export class TutorialComponent {
   tutorialModalTotalSteps = signal(0);
   showAdvancedTutorial = signal(false);
   advancedTutorialStep = signal(0);
-  readonly advancedTutorialSlides: Array<{ icon: string; title: string; content: string; note?: string }> = [
+  advancedDashboardAtCheckIn = signal(false);
+  advancedDepositAmount = signal(32000);
+  advancedExistingCheckOutTime = signal('10:00');
+  advancedNewCheckInTime = signal('14:00');
+  advancedGuestsRevealed = signal(false);
+  advancedArrivalScenario = signal<AdvancedArrivalScenario>('on-time');
+  advancedStayCompleted = signal(false);
+  advancedDepartmentCondition = signal<'GOOD' | 'CLEANING_REQUIRED'>('GOOD');
+  advancedClassificationScore = signal<number | null>(null);
+  readonly advancedTutorialSlides: Array<{ icon: string; title: string; content: string; note?: string; demo: AdvancedTutorialDemo }> = [
     {
       icon: '📊',
-      title: 'Una mirada general de tu operación',
-      content: 'El Dashboard reúne complejos, departamentos, reservas y estadías. Podés ver cuántas unidades están ocupadas o libres, hasta cuándo se extiende una ocupación y cuál es la próxima reserva registrada. Así consultás la agenda en un solo lugar, en vez de reconstruirla entre papeles y planillas.',
-      note: 'Al coincidir fechas del mismo departamento, Nido Sereno pide horarios para comprobar el solapamiento y mostrar el tiempo disponible para limpieza. Un horario realmente ocupado bloquea la nueva reserva.'
+      title: 'La agenda cambia con lo que ocurre',
+      content: 'Probá avanzar hasta el día de llegada: una unidad que estaba disponible para una reserva futura pasa a estar ocupada cuando se registra el check-in.',
+      note: 'El ejemplo usa datos ficticios y no crea ni modifica registros.',
+      demo: 'dashboard'
+    },
+    {
+      icon: '🧹',
+      title: 'Comprobá el margen para preparar la unidad',
+      content: 'Dos reservas pueden coincidir en el día de salida y llegada. Ajustá los horarios y mirá cuánto tiempo queda para preparar el departamento; si las horas se pisan, la nueva reserva no se puede confirmar.',
+      note: 'Desde 4 horas el indicador es verde; entre 2 y menos de 4, amarillo; por debajo de 2 o con solapamiento, rojo.',
+      demo: 'availability'
     },
     {
       icon: '🧮',
-      title: 'Menos cuentas manuales al reservar',
-      content: 'Al elegir el departamento y las fechas, Nido Sereno calcula las noches y propone el total según el precio por noche. También calcula la seña mínima con la regla configurada para ese departamento.',
-      note: 'Si la seña queda por debajo del mínimo, la reserva queda Pendiente. Cuando alcanza o supera el mínimo, queda Confirmada.'
-    },
-    {
-      icon: '💰',
-      title: 'Sabé cuánto se pagó y cuánto resta',
-      content: 'La reserva muestra el total y lo abonado. Podés registrar señas en varios pagos y ver cuánto falta para alcanzar el mínimo de confirmación. Durante el check-in o el check-out también podés registrar lo recibido y consultar el saldo resultante.'
+      title: 'La seña determina el estado',
+      content: 'En este ejemplo el departamento cuesta $80.000 por noche y pide una seña mínima de $64.000. Probá un importe inferior y luego cubrí el mínimo para ver cómo cambia el estado.',
+      note: 'Los pagos se acumulan al aceptarlos; cancelar un diálogo no registra el importe.',
+      demo: 'deposit'
     },
     {
       icon: '🧳',
-      title: 'Reservante e inquilinos, cada uno en su lugar',
-      content: 'La persona que reserva no necesariamente es quien se hospeda. En el check-in registrás a los inquilinos reales; al buscar por DNI, podés recuperar un perfil existente y consultar su historial y clasificaciones.'
+      title: 'Quien reserva no siempre se aloja',
+      content: 'Carla puede gestionar la reserva y Lucía y Pablo ser quienes se presentan. Mostrá el check-in para ver cómo se registra cada persona sin confundirlas.',
+      note: 'Los nombres son ficticios y sirven para explicar la diferencia entre reservante e inquilinos.',
+      demo: 'guests'
     },
     {
       icon: '🕒',
-      title: 'Fechas reales con contexto',
-      content: 'Si la llegada o la salida ocurre en una fecha distinta a la prevista, el sistema pide una justificación antes de continuar. Las fechas reales y los comentarios quedan asociados a la estadía para que el registro explique lo ocurrido.'
+      title: 'Las fechas reales explican lo ocurrido',
+      content: 'Elegí una llegada a tiempo, un día antes o un día después. Cuando la fecha cambia, se solicita un motivo; llegar antes agrega una noche y llegar tarde conserva el precio pactado.',
+      note: 'Una diferencia de hora dentro del mismo día no es lo mismo que cambiar la fecha.',
+      demo: 'dates'
     },
     {
       icon: '✅',
-      title: 'Un ciclo completo, con información útil',
-      content: 'Podés iniciar una estadía desde una reserva, hacer un check-in express o cargar un alquiler retroactivo. Al finalizar, registrás comentarios, la condición observada del departamento y, si querés, una clasificación del huésped.',
-      note: 'Nido Sereno centraliza el seguimiento operativo; no reemplaza un sistema contable ni registra automáticamente movimientos de dinero que no cargues.'
+      title: 'Cerrá la estadía y dejá el registro completo',
+      content: 'Al hacer el check-out, la estadía deja de estar en curso. También podés registrar la condición del departamento y una clasificación opcional para conservar contexto útil.',
+      note: 'El ejemplo no gestiona cobros ni sustituye un sistema contable.',
+      demo: 'checkout'
     }
   ];
 
@@ -439,6 +459,15 @@ export class TutorialComponent {
 
   startAdvancedTutorial(): void {
     this.advancedTutorialStep.set(0);
+    this.advancedDashboardAtCheckIn.set(false);
+    this.advancedDepositAmount.set(32000);
+    this.advancedExistingCheckOutTime.set('10:00');
+    this.advancedNewCheckInTime.set('14:00');
+    this.advancedGuestsRevealed.set(false);
+    this.advancedArrivalScenario.set('on-time');
+    this.advancedStayCompleted.set(false);
+    this.advancedDepartmentCondition.set('GOOD');
+    this.advancedClassificationScore.set(null);
     this.showAdvancedTutorial.set(true);
   }
 
@@ -456,6 +485,69 @@ export class TutorialComponent {
 
   closeAdvancedTutorial(): void {
     this.showAdvancedTutorial.set(false);
+  }
+
+  getAdvancedDepositMinimum(): number {
+    return 64000;
+  }
+
+  getAdvancedDepositRemaining(): number {
+    return Math.max(0, this.getAdvancedDepositMinimum() - this.advancedDepositAmount());
+  }
+
+  getAdvancedDepositStatus(): 'PENDING' | 'CONFIRMED' {
+    return this.advancedDepositAmount() >= this.getAdvancedDepositMinimum() ? 'CONFIRMED' : 'PENDING';
+  }
+
+  getAdvancedAvailabilityGapMinutes(): number | null {
+    const oldTime = this.advancedExistingCheckOutTime();
+    const newTime = this.advancedNewCheckInTime();
+    if (!/^\d{2}:\d{2}$/.test(oldTime) || !/^\d{2}:\d{2}$/.test(newTime)) return null;
+    const [oldHours, oldMinutes] = oldTime.split(':').map(Number);
+    const [newHours, newMinutes] = newTime.split(':').map(Number);
+    return newHours * 60 + newMinutes - (oldHours * 60 + oldMinutes);
+  }
+
+  getAdvancedAvailabilityTone(): 'green' | 'yellow' | 'red' | 'unknown' {
+    const gap = this.getAdvancedAvailabilityGapMinutes();
+    if (gap === null) return 'unknown';
+    if (gap < 120) return 'red';
+    return gap < 240 ? 'yellow' : 'green';
+  }
+
+  getAdvancedAvailabilityLabel(): string {
+    const gap = this.getAdvancedAvailabilityGapMinutes();
+    if (gap === null) return 'No se puede comprobar la disponibilidad sin ambos horarios.';
+    if (gap < 0) return `Los horarios se pisan por ${this.formatAdvancedDuration(Math.abs(gap))}`;
+    return `${this.formatAdvancedDuration(gap)} disponibles para preparar el departamento`;
+  }
+
+  hasAdvancedAvailabilityOverlap(): boolean {
+    const gap = this.getAdvancedAvailabilityGapMinutes();
+    return gap !== null && gap < 0;
+  }
+
+  hasAdvancedShortCleaningMargin(): boolean {
+    const gap = this.getAdvancedAvailabilityGapMinutes();
+    return gap !== null && gap >= 0 && gap < 240;
+  }
+
+  getAdvancedArrivalTotal(): number {
+    return this.advancedArrivalScenario() === 'early' ? 320000 : 240000;
+  }
+
+  getAdvancedArrivalDescription(): string {
+    switch (this.advancedArrivalScenario()) {
+      case 'early': return 'Llegada un día antes: se agrega una noche de $80.000.';
+      case 'late': return 'Llegada un día después: se conserva el total pactado.';
+      default: return 'Llegada en la fecha reservada: no cambia el precio.';
+    }
+  }
+
+  private formatAdvancedDuration(minutes: number): string {
+    const hours = Math.floor(minutes / 60);
+    const remainingMinutes = minutes % 60;
+    return remainingMinutes === 0 ? `${hours} h` : `${hours} h ${remainingMinutes} min`;
   }
 
   // ==========================================

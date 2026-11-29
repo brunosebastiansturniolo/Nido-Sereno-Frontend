@@ -5,9 +5,9 @@
 
 ## Resumen
 
-No están automatizados todos los casos que definimos. En el inventario actual Playwright lista **20 pruebas en 4 archivos**: 3 de autenticación y 17 de complejos, departamentos, reservas y estadías. Hay buena cobertura de varios recorridos normales y de algunas variaciones de check-in/check-out, pero quedan sin probar áreas completas —sobre todo horarios y disponibilidad de reservas, edición, cambios de perfiles de inquilinos y alertas operativas—, además de comportamientos parciales que no cubren todos los criterios acordados.
+No están automatizados todos los casos que definimos. En el inventario actual Playwright lista **27 pruebas en 6 archivos**: 3 de autenticación, 1 de marca/imagen, 21 de complejos, departamentos, reservas y estadías, y 2 del tutorial avanzado. Hay buena cobertura de los recorridos principales y de varias reglas de fechas, pagos y disponibilidad; siguen pendientes áreas completas como edición de reservas, cambios de perfiles de inquilinos y alertas operativas.
 
-La lista se obtuvo con `PLAYWRIGHT_LOCAL_STACK=true npx playwright test --list` desde `Nido-Sereno-Frontend`. **Listar no ejecuta las pruebas**: esta revisión no confirma que las 20 pasen. El último resultado registrado en la conversación fue 19/19 para una versión anterior; no debe tomarse como evidencia de que el inventario actual de 20 pasó.
+La lista se obtuvo con `PLAYWRIGHT_LOCAL_STACK=true npx playwright test --list` desde `Nido-Sereno-Frontend`. La suite local completa se ejecutó y **las 27/27 pruebas pasaron**; las 47 pruebas unitarias de Angular también pasaron.
 
 ### Cómo leer el estado
 
@@ -26,10 +26,17 @@ La lista se obtuvo con `PLAYWRIGHT_LOCAL_STACK=true npx playwright test --list` 
 | `e2e/auth-workflow.local.spec.ts` | Registra una cuenta, recibe y usa el código de activación de MailDev, inicia sesión, rechaza un email duplicado, solicita recuperación, cambia la contraseña y comprueba que la anterior ya no sirve y la nueva sí. |
 | `e2e/auth-refresh.local.spec.ts` | Espera el vencimiento del access token, dispara una petición protegida, verifica el refresh exitoso, la rotación de tokens y que la sesión no vuelva al login. |
 
-### Complejos, departamentos, reservas y estadías — 17 pruebas
+### Marca — 1 prueba
+
+| Archivo | Qué comprueba |
+|---|---|
+| `e2e/branding.spec.ts` | Muestra el logo de Nido Sereno y verifica que la imagen se cargue. |
+
+### Complejos, departamentos, reservas y estadías — 21 pruebas
 
 | Caso E2E | Qué comprueba |
 |---|---|
+| Separación Check-in / Estadías | Comprueba que las secciones reales tengan rutas y opciones activas distintas. |
 | Crear complejo | El formulario crea un complejo y la lista muestra nombre, ubicación y descripción. |
 | Crear y editar departamento | Crea una unidad desde la interfaz, comprueba el cálculo del mínimo de seña y asociación al complejo; modifica cocina y verifica la respuesta/listado. |
 | Pausar departamento | Con una reserva futura, muestra una advertencia con la reserva, pausa sin cancelarla, refleja el estado y limita selectores de nuevas reservas/check-in express; permite reactivar. |
@@ -45,12 +52,19 @@ La lista se obtuvo con `PLAYWRIGHT_LOCAL_STACK=true npx playwright test --list` 
 | Check-out un día tarde | Suma una noche, recalcula el saldo, exige justificación y finaliza el checkout. |
 | Check-in express el mismo día | Comprueba salida planeada a las `10:00`, rechazo de una hora de salida igual a la llegada, una noche de precio, envío/persistencia de la hora y dos inquilinos. También prueba la recomendación de clasificación opcional y cancelar/continuar. |
 | Check-out anticipado | Exige motivo por la fecha distinta, conserva el precio reservado y finaliza la estadía. |
+| Horarios y disponibilidad | Tres pruebas: completa horarios faltantes de la reserva anterior, muestra el margen verde de 4 horas, bloquea horarios superpuestos y crea una reserva del mismo día por una noche completa. |
 
 **Nota sobre fixtures:** el `beforeAll` prepara la cuenta e inserta el complejo/departamento base mediante API. Hay pruebas separadas de creación por interfaz, pero no todos los escenarios recrean esas entidades por la pantalla.
 
+### Tutorial avanzado — 2 pruebas
+
+| Archivo | Qué comprueba |
+|---|---|
+| `e2e/tutorial-advanced.spec.ts` | Recorre las seis demostraciones interactivas: ocupación del panel, margen/solapamiento, mínimo de seña, reservante e inquilinos, ajustes por llegada en otra fecha y cierre con condición/clasificación. También valida que los ejemplos quepan en un viewport móvil de 390 px. |
+
 ## Casos conversados que todavía faltan o tienen cobertura parcial
 
-### Reservas: horarios y disponibilidad — Pendiente
+### Reservas: horarios y disponibilidad — Parcial
 
 - Checkbox para elegir solo fechas o fecha y hora; horarios propuestos de llegada `13:00` y salida `10:00`.
 - Reserva de entrada y salida el mismo día con horarios obligatorios, salida posterior a la entrada y cobro de una noche completa.
@@ -62,7 +76,7 @@ La lista se obtuvo con `PLAYWRIGHT_LOCAL_STACK=true npx playwright test --list` 
 - Reserva pendiente bloqueando disponibilidad hasta cancelación, con estado/nombre/teléfono del reservante en el aviso y recomendación de contactarlo.
 - Mostrar horas en “Mis reservas” cuando existan.
 
-La prueba actual solo cubre fechas, noches y precio por fecha. **No** prueba todavía solapamientos, horas de limpieza, modal de disponibilidad ni persistencia de horarios.
+Ya hay cobertura E2E para completar horarios faltantes, guardar horarios en ambas reservas, calcular un margen de 4 horas, bloquear un solapamiento real y crear una reserva del mismo día. Siguen faltando los colores/límites amarillo y rojo por margen corto, cancelar desde el modal, conflictos con estadías en curso y verificar que una reserva pendiente bloquee disponibilidad.
 
 ### Crear/cancelar reservas — Parcial
 
@@ -102,9 +116,14 @@ No hay prueba de editar el total acumulado pagado durante una estadía en curso,
 ### Check-out y clasificación — Parcial / A confirmar
 
 - Se prueban el pago total al salir, tres importes parciales/cero, clasificación guardada y la recomendación si falta puntuación o comentario por separado.
-- La regla de deuda cambió durante la conversación: el test actual exige un motivo de deuda dentro del modal; después aclaraste que no querés gestionar esa deuda y que queda el estado del departamento y la nota que el usuario decida dejar en comentarios del check-out. **Hay que confirmar si el motivo obligatorio sigue vigente** o si el criterio final lo reemplaza por comentarios opcionales antes de ampliar esa prueba.
+- **Desfase conocido:** el test actual exige un motivo de deuda dentro del modal. Después aclaraste que no querés gestionar la deuda y que solo quede la nota que el usuario decida dejar en los comentarios del check-out; hay que alinear la prueba y la interfaz con ese criterio antes de considerar este caso cerrado.
 - No se comprueba la secuencia combinada acordada de deuda/pago primero y recomendación de clasificación después, conservando el pago si se cancela la segunda confirmación.
 - La clasificación se prueba sin comentario y sin puntuación en casos distintos; no hay una aserción específica para omitir ambos a la vez.
+
+### Tutorial avanzado — Cubierto en sus ejemplos
+
+- Las pruebas recorren las seis demostraciones y comprueban resultados representativos, además de medir el desbordamiento horizontal en móvil.
+- Las demostraciones son ejemplos locales y ficticios; no crean registros ni reemplazan las pruebas E2E contra la aplicación real.
 
 ### Estado operativo del departamento — Parcial / Pendiente
 
