@@ -52,8 +52,18 @@ export class StaysComponent implements OnInit {
     return this.departments.length === 0;
   }
 
+  get noAvailableDepartments(): boolean {
+    return !this.departments.some(department => !department.pausado);
+  }
+
   get noReservations(): boolean {
     return this.reservations.length === 0;
+  }
+
+  get checkInDateMismatch(): boolean {
+    const actualCheckInDate = this.existingForm?.get('fechaHoraCheckInReal')?.value?.slice(0, 10);
+    return Boolean(this.selectedReservation && actualCheckInDate
+      && actualCheckInDate !== this.selectedReservation.fechaCheckIn);
   }
 
   get filteredStays(): StayResponse[] {
@@ -146,6 +156,7 @@ export class StaysComponent implements OnInit {
       departmentId: [null, [Validators.required]],
       fechaHoraCheckInReal: [getCurrentLocalDateTimeString()],
       fechaCheckOutPlaneada: ['', [Validators.required]],
+      cantidadNoches: [null, [Validators.required, Validators.min(1)]],
       horaCheckOutPlaneada: [''],
       cantidadPersonas: [1, [Validators.required, Validators.min(1)]],
       cantidadVehiculos: [0, [Validators.min(0)]],
@@ -162,13 +173,18 @@ export class StaysComponent implements OnInit {
     this.expressForm.get('departmentId')?.valueChanges.subscribe(() => this.calculateExpressPricing());
     this.expressForm.get('fechaCheckOutPlaneada')?.valueChanges.subscribe(() => {
       this.updateExpressCheckOutTimeDefault();
+      this.calculateExpressNights();
+      this.calculateExpressPricing();
+    });
+    this.expressForm.get('cantidadNoches')?.valueChanges.subscribe((nights: number | null) => {
+      this.onExpressNightsChange(nights);
       this.calculateExpressPricing();
     });
     this.calculateExpressPricing();
 
     this.existingForm = this.fb.group({
       reservationId: [null, [Validators.required]],
-      fechaHoraCheckInReal: [getCurrentLocalDateTimeString()],
+      fechaHoraCheckInReal: [getCurrentLocalDateTimeString(), [Validators.required]],
       comentariosCheckIn: [''],
       montoPagadoEnCheckIn: [0, [Validators.min(0)]],
       tenants: this.fb.array([this.createTenant()])
@@ -451,6 +467,26 @@ export class StaysComponent implements OnInit {
     return checkIn.slice(0, 10);
   }
 
+  calculateExpressNights(): void {
+    const checkInDate = this.expressForm.get('fechaHoraCheckInReal')?.value?.slice(0, 10);
+    const checkOutDate = this.expressForm.get('fechaCheckOutPlaneada')?.value;
+    const nights = checkInDate && checkInDate === checkOutDate
+      ? 1
+      : calculateNightCount(checkInDate, checkOutDate);
+    this.expressForm.get('cantidadNoches')?.setValue(nights, { emitEvent: false });
+  }
+
+  onExpressNightsChange(nights: number | null): void {
+    const checkInDate = this.expressForm.get('fechaHoraCheckInReal')?.value?.slice(0, 10);
+    const count = Number(nights);
+    if (!checkInDate || !Number.isInteger(count) || count < 1) return;
+
+    const checkOutDate = addNightsToDate(checkInDate, count);
+    if (!checkOutDate) return;
+    this.expressForm.get('fechaCheckOutPlaneada')?.setValue(checkOutDate, { emitEvent: false });
+    this.updateExpressCheckOutTimeDefault();
+  }
+
   isExpressSameDayCheckOut(): boolean {
     const checkIn = this.expressForm.get('fechaHoraCheckInReal')?.value;
     const checkOut = this.expressForm.get('fechaCheckOutPlaneada')?.value;
@@ -485,13 +521,10 @@ export class StaysComponent implements OnInit {
    */
   calculateExpressPricing(): void {
     const deptId = this.expressForm.get('departmentId')?.value;
-    const checkOut = this.expressForm.get('fechaCheckOutPlaneada')?.value;
-    const checkIn = this.expressForm.get('fechaHoraCheckInReal')?.value;
+    const nights = Number(this.expressForm.get('cantidadNoches')?.value);
     const dept = this.departments.find(d => d.id === Number(deptId));
     this.selectedDepartmentPrice = dept?.precioPorNoche ?? null;
-    this.calculatedNights = checkIn && checkOut && checkIn.slice(0, 10) === checkOut
-      ? 1
-      : calculateNightCount(checkIn, checkOut);
+    this.calculatedNights = Number.isInteger(nights) && nights >= 1 ? nights : null;
     this.calculatedTotal = this.selectedDepartmentPrice !== null && this.calculatedNights !== null
       ? this.calculatedNights * this.selectedDepartmentPrice
       : null;
@@ -654,19 +687,16 @@ export class StaysComponent implements OnInit {
       return;
     }
 
-    // Check if check-in date matches the reservation's check-in date.
-    // Usamos la fecha del simulador (dateCtrl.getDateStr()) como referencia,
-    // igual que el tutorial, para que la validación funcione correctamente
-    // incluso si el usuario editó manualmente el campo datetime-local.
+    // Compare the actual check-in date entered in the form with the planned date.
     if (this.selectedReservation) {
-      const simDate = getCurrentLocalDateString();
-      if (simDate !== this.selectedReservation.fechaCheckIn) {
+      const actualCheckInDate = formValue.fechaHoraCheckInReal?.slice(0, 10);
+      if (actualCheckInDate !== this.selectedReservation.fechaCheckIn) {
         // Show justification modal instead of blocking
-        const direction = simDate < this.selectedReservation.fechaCheckIn ? 'antes' : 'después';
+        const direction = actualCheckInDate < this.selectedReservation.fechaCheckIn ? 'antes' : 'después';
         this.justificationContext = 'checkIn';
         this.justificationMessage =
           `La reserva tiene fecha de check-in: <strong>${this.selectedReservation.fechaCheckIn}</strong>. ` +
-          `El huésped llegó <strong>${direction}</strong> del día planeado (fecha actual: <strong>${simDate}</strong>).`;
+          `El huésped llegó <strong>${direction}</strong> del día planeado (fecha real: <strong>${actualCheckInDate}</strong>).`;
         this.justificationComment = '';
         this.justificationError = '';
 
@@ -1113,6 +1143,31 @@ export class StaysComponent implements OnInit {
   // ----------------------------------------------------------------------
   // Auto-relleno con datos de ejemplo
   // ----------------------------------------------------------------------
+
+  onAutoFillExpressDetails(): void {
+    const availableDepartments = this.departments.filter(department => !department.pausado);
+    if (availableDepartments.length === 0) return;
+
+    const reservationDetails = this.autoFill.autoFillReservation();
+    const checkInDateTime = getCurrentLocalDateTimeString();
+    const nights = 1 + Math.floor(Math.random() * 7);
+    const checkOutDate = addNightsToDate(checkInDateTime, nights);
+    const department = availableDepartments[Math.floor(Math.random() * availableDepartments.length)];
+    const guestCount = Math.max(reservationDetails.cantidadPersonas, this.expressTenants.length);
+
+    this.expressForm.patchValue({
+      departmentId: department.id,
+      fechaHoraCheckInReal: checkInDateTime,
+      fechaCheckOutPlaneada: checkOutDate,
+      cantidadNoches: nights,
+      cantidadPersonas: guestCount,
+      cantidadVehiculos: reservationDetails.cantidadVehiculos,
+      precioTotal: null
+    }, { emitEvent: false });
+    this.syncExpressTenantCount(guestCount);
+    this.expressForm.get('precioTotal')?.markAsPristine();
+    this.calculateExpressPricing();
+  }
 
   onAutoFillExpress(): void {
     const tenant = this.autoFill.autoFillTenant();

@@ -23,7 +23,13 @@ function randomPhone(): string {
 
 function randomEmail(first: string, last: string): string {
   const domain = randomFrom(dominiosEmail);
-  return `${first.toLowerCase()}.${last.toLowerCase()}@${domain}`;
+  const normalizePart = (value: string) => value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '.')
+    .replace(/^\.+|\.+$/g, '');
+  return `${normalizePart(first)}.${normalizePart(last)}@${domain}`;
 }
 
 @Injectable({

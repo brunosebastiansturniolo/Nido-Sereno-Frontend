@@ -1,9 +1,11 @@
-import { TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FormBuilder } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import { of } from 'rxjs';
 import { DepartmentService } from '../../services/department.service';
 import { ReservationService } from '../../services/reservation.service';
+import { ReservationResponse } from '../../models/reservation.models';
+import { addNightsToDate, getCurrentLocalDateString } from '../../shared/pricing.utils';
 import { StayService } from '../../services/stay.service';
 import { TenantService } from '../../services/tenant.service';
 import { AutoFillService } from '../../services/auto-fill.service';
@@ -13,21 +15,40 @@ import { StaysComponent } from './stays';
 
 describe('StaysComponent pricing', () => {
   let component: StaysComponent;
+  let fixture: ComponentFixture<StaysComponent>;
 
   beforeEach(() => {
     TestBed.configureTestingModule({
+      imports: [StaysComponent],
       providers: [
         FormBuilder,
         { provide: ActivatedRoute, useValue: { snapshot: { data: { view: 'check-in' } } } },
-        { provide: StayService, useValue: { getMyStays: () => of([]) } },
+        {
+          provide: StayService,
+          useValue: { getMyStays: () => of([]), checkInFromReservation: () => of({}) }
+        },
         { provide: ReservationService, useValue: { getMyReservations: () => of([]) } },
         { provide: DepartmentService, useValue: { getMyDepartments: () => of([]) } },
         { provide: TenantService, useValue: { searchTenantByDocumentNumber: () => of(null) } },
-        { provide: AutoFillService, useValue: {} }
+        {
+          provide: AutoFillService,
+          useValue: {
+            autoFillReservation: () => ({
+              firstName: 'Ana',
+              lastName: 'García',
+              documentNumber: '12345678',
+              phoneNumber: '1123456789',
+              cantidadPersonas: 2,
+              cantidadVehiculos: 1
+            }),
+            autoFillTenant: () => ({})
+          }
+        }
       ]
     });
-    component = TestBed.runInInjectionContext(() => new StaysComponent());
-    component.ngOnInit();
+    fixture = TestBed.createComponent(StaysComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
     component.departments = [{ id: 9, precioPorNoche: 12000 } as DepartmentResponse];
   });
 
@@ -45,6 +66,104 @@ describe('StaysComponent pricing', () => {
 
   it('uses the route view to identify the check-in screen', () => {
     expect(component.isCheckInView).toBeTrue();
+  });
+
+  it('renders a nights input and a separate express details autofill button', () => {
+    expect(fixture.nativeElement.querySelector('input[formcontrolname="cantidadNoches"]')).not.toBeNull();
+    expect(fixture.nativeElement.textContent).toContain('Rellenar datos');
+    expect(fixture.nativeElement.textContent).toContain('Rellenar inquilino');
+  });
+
+  it('updates the express checkout date and total when the number of nights changes', () => {
+    component.expressForm.patchValue({
+      fechaHoraCheckInReal: '2025-01-10T15:00',
+      departmentId: '9'
+    });
+    component.expressForm.get('cantidadNoches')?.setValue(3);
+
+    expect(component.expressForm.get('fechaCheckOutPlaneada')?.value).toBe('2025-01-13');
+    expect(component.calculatedNights).toBe(3);
+    expect(component.calculatedTotal).toBe(36000);
+  });
+
+  it('autofills express booking details without selecting a paused department', () => {
+    component.departments = [
+      { id: 8, precioPorNoche: 5000, pausado: true } as DepartmentResponse,
+      { id: 9, precioPorNoche: 12000, pausado: false } as DepartmentResponse
+    ];
+
+    component.onAutoFillExpressDetails();
+
+    const nights = component.expressForm.get('cantidadNoches')?.value;
+    const checkInDate = component.expressForm.get('fechaHoraCheckInReal')?.value.slice(0, 10);
+    expect(component.expressForm.get('departmentId')?.value).toBe(9);
+    expect(component.expressForm.get('fechaCheckOutPlaneada')?.value)
+      .toBe(addNightsToDate(checkInDate, nights));
+    expect(nights).toBeGreaterThanOrEqual(1);
+    expect(nights).toBeLessThanOrEqual(7);
+    expect(component.calculatedTotal).toBe(nights * 12000);
+    expect(component.expressTenants.length).toBe(2);
+    expect(checkInDate).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  });
+
+  it('shows the planned checkout and a red warning when actual reservation check-in differs', () => {
+    component.checkInMode = 'existing';
+    component.selectedReservation = {
+      id: 1,
+      fechaCheckIn: '2025-01-10',
+      fechaCheckOut: '2025-01-13'
+    } as ReservationResponse;
+    component.existingForm.patchValue({ fechaHoraCheckInReal: '2025-01-11T15:00' });
+    fixture.detectChanges();
+
+    const dateInput = fixture.nativeElement.querySelector(
+      'input[formcontrolname="fechaHoraCheckInReal"]'
+    ) as HTMLInputElement;
+    const warning = fixture.nativeElement.querySelector('[data-testid="checkin-date-mismatch"]');
+    const plannedCheckout = fixture.nativeElement.querySelector('[data-testid="reservation-planned-checkout"]');
+
+    expect(dateInput.classList).toContain('border-red-500');
+    expect(warning?.textContent).toContain('No coincide con el check-in planeado');
+    expect(plannedCheckout?.textContent.trim()).toBe('2025-01-13');
+
+    component.existingForm.patchValue({ fechaHoraCheckInReal: '2025-01-10T15:00' });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[data-testid="checkin-date-mismatch"]')).toBeNull();
+  });
+
+  it('uses the check-in date entered in the form when requiring a mismatch justification', () => {
+    const plannedDate = getCurrentLocalDateString();
+    const actualDate = addNightsToDate(plannedDate, 1);
+    const reservation = {
+      id: 1,
+      fechaCheckIn: plannedDate,
+      fechaCheckOut: addNightsToDate(plannedDate, 3),
+      departmentId: 9,
+      cantidadPersonas: 1,
+      precioTotal: 0,
+      montoSenia: 0
+    } as ReservationResponse;
+    component.reservations = [reservation];
+    component.selectedReservation = reservation;
+    component.existingForm.patchValue({
+      reservationId: 1,
+      fechaHoraCheckInReal: `${actualDate}T15:00`,
+      montoPagadoEnCheckIn: 0,
+      tenants: [{
+        documentNumber: '12345678',
+        firstName: 'Ana',
+        lastName: 'García',
+        email: 'ana.garcia@example.com',
+        phoneNumber: '1123456789',
+        dateOfBirth: ''
+      }]
+    });
+
+    expect(component.checkInDateMismatch).toBeTrue();
+    component.onCheckInFromReservation();
+
+    expect(component.showJustificationModal).toBeTrue();
+    expect(component.justificationMessage).toContain(`fecha real: <strong>${actualDate}</strong>`);
   });
 
   it('maps checkout conditions to their matching SVG icon', () => {
