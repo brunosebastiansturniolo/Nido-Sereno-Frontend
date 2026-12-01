@@ -451,6 +451,54 @@ test.describe('Flujos E2E de reservas y estadías', () => {
     await expect(row).toContainText('Alojamiento para pruebas E2E');
   });
 
+  test('alinea los campos de complejo en escritorio y bloquea otra ubicación mientras carga la dirección', async ({ page }) => {
+    await page.context().grantPermissions(['geolocation']);
+    await page.context().setGeolocation({ latitude: -41.1335, longitude: -71.3103 });
+    await page.route('https://*.tile.openstreetmap.org/**', route => route.abort());
+    await page.route('https://nominatim.openstreetmap.org/reverse**', async route => {
+      await new Promise(resolve => setTimeout(resolve, 1200));
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          address: {
+            road: 'Calle San Martín',
+            house_number: '123',
+            city: 'Bariloche'
+          }
+        })
+      });
+    });
+    await page.goto('/#/dashboard/complexes');
+
+    const nameInput = page.getByLabel('Nombre', { exact: true });
+    const locationInput = page.getByLabel('Ubicación', { exact: true });
+    const descriptionInput = page.getByLabel('Descripción', { exact: true });
+    const fieldBounds = await Promise.all([
+      nameInput.boundingBox(),
+      locationInput.boundingBox(),
+      descriptionInput.boundingBox()
+    ]);
+    expect(fieldBounds.every(Boolean)).toBe(true);
+    const inputTopPositions = fieldBounds.map(bounds => bounds!.y);
+    expect(Math.max(...inputTopPositions) - Math.min(...inputTopPositions)).toBeLessThanOrEqual(1);
+
+    await page.getByRole('button', { name: 'Ubicar en mapa' }).click();
+    await expect(page.getByTestId('map-location-status')).toContainText('Ubicación actual encontrada');
+    await expect(page.getByTestId('map-tile-status')).toContainText('Algunas partes del mapa no se pudieron cargar', { timeout: 10_000 });
+    await page.locator('.leaflet-control-zoom-in').click();
+    await expect(page.locator('#complex-location-map')).toBeVisible();
+    await page.locator('#complex-location-map').click({ position: { x: 120, y: 120 } });
+    await page.getByTestId('confirm-map-location').click();
+
+    await expect(page.getByTestId('location-geocoding-loading')).toContainText('Cargando ubicación');
+    await expect(page.getByRole('button', { name: 'Ubicar en mapa' })).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'Crear complejo' })).toBeDisabled();
+    await expect(locationInput).toHaveValue('Calle San Martín 123, Bariloche', { timeout: 10_000 });
+    await expect(page.getByRole('button', { name: 'Ubicar en mapa' })).toBeEnabled();
+    await expect(page.getByRole('button', { name: 'Crear complejo' })).toBeEnabled();
+  });
+
   test('el selector de ubicación se adapta a móvil y solo guarda al confirmar', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.context().grantPermissions(['geolocation']);

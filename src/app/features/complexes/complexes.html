@@ -11,14 +11,15 @@
     <h2 class="text-base lg:text-lg font-semibold text-gray-700 mb-3 lg:mb-4">Crear complejo</h2>
     <form (ngSubmit)="onCreate()" [formGroup]="createForm" class="grid grid-cols-1 md:grid-cols-3 gap-3 lg:gap-4">
       <div>
-        <input formControlName="nombre" class="w-full px-3 lg:px-4 py-2.5 lg:py-2 border rounded-lg placeholder:text-gray-400 placeholder:italic text-base lg:text-sm" placeholder="Nombre" />
+        <label for="complex-name-input" class="mb-1 block text-sm font-medium text-gray-700">Nombre</label>
+        <input id="complex-name-input" formControlName="nombre" class="w-full px-3 lg:px-4 py-2.5 lg:py-2 border rounded-lg placeholder:text-gray-400 placeholder:italic text-base lg:text-sm" placeholder="Nombre" />
         <p *ngIf="createForm.get('nombre')?.touched && createForm.get('nombre')?.errors?.['required']" class="text-red-500 text-xs mt-1">El nombre es obligatorio.</p>
       </div>
       <div>
         <label for="complex-location-input" class="mb-1 block text-sm font-medium text-gray-700">Ubicación</label>
         <div class="flex gap-2">
           <input id="complex-location-input" formControlName="ubicacion" aria-label="Ubicación" class="min-w-0 flex-1 px-3 lg:px-4 py-2.5 lg:py-2 border rounded-lg placeholder:text-gray-400 placeholder:italic text-base lg:text-sm" placeholder="Calle y altura, ciudad" />
-          <button type="button" (click)="openLocationMap()" aria-label="Ubicar en mapa" class="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg border border-emerald-700 px-3 py-2 text-sm font-medium text-emerald-800 transition hover:bg-emerald-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700">
+          <button type="button" (click)="openLocationMap()" aria-label="Ubicar en mapa" [disabled]="isResolvingLocation" class="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg border border-emerald-700 px-3 py-2 text-sm font-medium text-emerald-800 transition hover:bg-emerald-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 disabled:cursor-not-allowed disabled:opacity-50" data-testid="open-location-map">
             <svg class="size-5" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-map-pin"></use></svg>
             <span>Mapa</span>
           </button>
@@ -27,10 +28,19 @@
           Escribí una dirección o seleccioná un punto en el mapa.
         </p>
       </div>
-      <input formControlName="descripcion" class="w-full px-3 lg:px-4 py-2.5 lg:py-2 border rounded-lg placeholder:text-gray-400 placeholder:italic text-base lg:text-sm" placeholder="Descripción (opcional)" />
+      <div>
+        <label for="complex-description-input" class="mb-1 block text-sm font-medium text-gray-700">Descripción</label>
+        <input id="complex-description-input" formControlName="descripcion" class="w-full px-3 lg:px-4 py-2.5 lg:py-2 border rounded-lg placeholder:text-gray-400 placeholder:italic text-base lg:text-sm" placeholder="Descripción (opcional)" />
+      </div>
       <span *ngIf="selectedLocation as location" class="sr-only" data-testid="selected-complex-coordinates"
         [attr.data-latitude]="location.latitud" [attr.data-longitude]="location.longitud" aria-hidden="true"></span>
-      <p class="md:col-span-3 text-xs text-gray-500">{{ locationStatus }} La sugerencia de dirección usa datos de <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer" class="underline">OpenStreetMap / Nominatim</a>.</p>
+      <p *ngIf="isResolvingLocation" class="md:col-span-3 flex items-center gap-2 text-xs text-emerald-800" role="status" aria-live="polite" data-testid="location-geocoding-loading">
+        <span class="location-spinner" aria-hidden="true"></span>
+        Cargando ubicación...
+      </p>
+      <p *ngIf="!isResolvingLocation" class="md:col-span-3 text-xs text-gray-500" role="status" aria-live="polite" data-testid="location-status">
+        {{ locationStatus }} La sugerencia de dirección usa datos de <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer" class="underline">OpenStreetMap / Nominatim</a>.
+      </p>
       <div *ngIf="isLocationModalOpen" class="location-modal-backdrop" (click)="$event.target === $event.currentTarget && closeLocationMap()">
         <section class="location-modal" role="dialog" aria-modal="true" aria-labelledby="complex-location-title" data-testid="location-map-modal">
           <header class="flex items-start justify-between gap-3 border-b border-emerald-100 p-4 sm:px-6">
@@ -45,11 +55,13 @@
           <div class="location-modal-content">
             <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
               <p class="text-sm text-gray-600" role="status" aria-live="polite" data-testid="map-location-status">{{ mapStatus }}</p>
-              <button type="button" (click)="onUseCurrentLocation()" class="rounded-lg border border-emerald-700 px-3 py-2 text-sm font-medium text-emerald-800 hover:bg-emerald-50">
-                Usar mi ubicación
+              <button type="button" (click)="onUseCurrentLocation()" [disabled]="isLocating" class="inline-flex items-center gap-2 rounded-lg border border-emerald-700 px-3 py-2 text-sm font-medium text-emerald-800 hover:bg-emerald-50 disabled:cursor-wait disabled:opacity-60" data-testid="use-current-location">
+                <span *ngIf="isLocating" class="location-spinner" aria-hidden="true"></span>
+                {{ isLocating ? 'Buscando ubicación...' : 'Usar mi ubicación' }}
               </button>
             </div>
             <div #locationMap id="complex-location-map" class="complex-location-map" role="application" aria-label="Mapa para seleccionar la ubicación del complejo"></div>
+            <p *ngIf="mapTileStatus" class="mt-2 text-xs text-amber-800" role="status" aria-live="polite" data-testid="map-tile-status">{{ mapTileStatus }}</p>
             <p class="mt-2 text-xs text-gray-500">La dirección sugerida puede editarse luego en el formulario. Mapa: OpenStreetMap.</p>
           </div>
           <footer class="flex flex-col-reverse gap-2 border-t border-emerald-100 p-4 sm:flex-row sm:justify-end sm:px-6">
@@ -59,8 +71,8 @@
         </section>
       </div>
       <div class="md:col-span-3 flex flex-col gap-2 sm:flex-row">
-        <button type="button" (click)="onAutoFill()" class="flex-1 bg-amber-400 hover:bg-amber-500 text-amber-900 font-semibold py-2.5 lg:py-2 rounded-lg transition text-base lg:text-sm"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-dice"></use></svg> Rellenar con ejemplo</button>
-        <button type="submit" class="flex-1 bg-emerald-500 hover:bg-emerald-600 text-white py-2.5 lg:py-2 rounded-lg text-base lg:text-sm">Crear complejo</button>
+        <button type="button" (click)="onAutoFill()" [disabled]="isResolvingLocation" class="flex-1 bg-amber-400 hover:bg-amber-500 text-amber-900 font-semibold py-2.5 lg:py-2 rounded-lg transition text-base lg:text-sm disabled:cursor-not-allowed disabled:opacity-50"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-dice"></use></svg> Rellenar con ejemplo</button>
+        <button type="submit" [disabled]="isResolvingLocation" class="flex-1 bg-emerald-500 hover:bg-emerald-600 text-white py-2.5 lg:py-2 rounded-lg text-base lg:text-sm disabled:cursor-not-allowed disabled:opacity-50">Crear complejo</button>
       </div>
     </form>
   </div>

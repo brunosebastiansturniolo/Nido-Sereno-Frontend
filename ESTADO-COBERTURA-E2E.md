@@ -6,9 +6,9 @@
 
 ## Resumen
 
-No están automatizados todos los casos que definimos. Playwright lista **45 pruebas en 9 archivos**: 3 de autenticación, 2 de marca/imagen, 2 de iconos, 33 de complejos, departamentos, reservas y estadías, 3 del tutorial avanzado, 1 de guía de ubicación y 1 de jerarquía. La ubicación se elige desde un modal, se confirma explícitamente y tiene una prueba en viewport móvil; el tutorial explica el flujo sin invocar servicios externos. Siguen pendientes funciones como cambios auditados de perfiles de inquilinos, pagos durante la estadía y alertas operativas.
+No están automatizados todos los casos que definimos. Playwright lista **46 pruebas en 9 archivos**: 3 de autenticación, 2 de marca/imagen, 2 de iconos, 34 de complejos, departamentos, reservas y estadías, 3 del tutorial avanzado, 1 de guía de ubicación y 1 de jerarquía. La ubicación se elige desde un modal, se confirma explícitamente y tiene pruebas de alineación en escritorio, carga de dirección y viewport móvil; el tutorial explica el flujo sin invocar servicios externos. Siguen pendientes funciones como cambios auditados de perfiles de inquilinos, pagos durante la estadía y alertas operativas.
 
-La lista se obtuvo con `PLAYWRIGHT_LOCAL_STACK=true npx playwright test --list` desde `Nido-Sereno-Frontend`; listar pruebas no implica que todas se hayan ejecutado. La última suite local E2E completa registrada tuvo **37/37 aprobadas** el 29 de noviembre. Para el selector real de ubicación pasaron tres E2E dirigidos (**3/3**) y las pruebas unitarias dirigidas de `ComplexesComponent` (**6/6**); para esta guía nueva pasó el E2E dirigido (**1/1**). El build de producción pasó. No se volvió a ejecutar la suite E2E completa ni todas las pruebas unitarias.
+La lista se obtuvo con `PLAYWRIGHT_LOCAL_STACK=true npx playwright test --list` desde `Nido-Sereno-Frontend`; listar pruebas no implica que todas se hayan ejecutado. La última suite local E2E completa registrada tuvo **37/37 aprobadas** el 29 de noviembre. Para el selector real de ubicación pasaron tres E2E dirigidos (**3/3**) y las pruebas unitarias dirigidas de `ComplexesComponent` (**9/9**); para la guía nueva pasó el E2E dirigido (**1/1**). En esta actualización también pasaron los tres E2E de ubicación (**3/3**), las pruebas unitarias dirigidas (**9/9**) y el build de producción. No se volvió a ejecutar la suite E2E completa ni todas las pruebas unitarias.
 
 ### Cómo leer el estado
 
@@ -40,12 +40,12 @@ La lista se obtuvo con `PLAYWRIGHT_LOCAL_STACK=true npx playwright test --list` 
 |---|---|
 | `e2e/icons.spec.ts` | Comprueba que la interfaz use iconos SVG locales en vez de emojis y que el sprite se cargue en el tutorial. |
 
-### Complejos, departamentos, reservas y estadías — 33 pruebas
+### Complejos, departamentos, reservas y estadías — 34 pruebas
 
 | Caso E2E | Qué comprueba |
 |---|---|
 | Separación Check-in / Estadías | Comprueba que las secciones reales tengan rutas y opciones activas distintas. |
-| Crear complejo y elegir o escribir ubicación | Abre el mapa desde el botón junto a la dirección, confirma el punto y comprueba la dirección sugerida y persistida; en móvil mide el modal, verifica cancelar sin persistir y confirmar; otro caso crea el complejo con dirección manual y sin coordenadas. |
+| Crear complejo y elegir o escribir ubicación | Abre el mapa desde el botón junto a la dirección, confirma el punto y comprueba la dirección sugerida y persistida; mide la alineación de los campos en escritorio y bloquea nuevas selecciones/envío mientras carga la dirección; en móvil mide el modal, verifica cancelar sin persistir y confirmar; otro caso crea el complejo con dirección manual y sin coordenadas. |
 | Crear y editar departamento | Crea una unidad desde la interfaz, comprueba el cálculo del mínimo de seña y asociación al complejo; modifica cocina y verifica la respuesta/listado. |
 | Pausar departamento | Con una reserva futura, muestra una advertencia con la reserva, pausa sin cancelarla, refleja el estado y limita selectores de nuevas reservas/check-in express; permite reactivar. |
 | Crear reserva y recalcular fechas | Comprueba valores iniciales (hoy/mañana, una noche), total al elegir unidad, recálculo al cambiar fechas/noches y la fila de una reserva pendiente para dos personas. |
@@ -64,18 +64,18 @@ La lista se obtuvo con `PLAYWRIGHT_LOCAL_STACK=true npx playwright test --list` 
 | Check-out anticipado | Exige motivo por la fecha distinta, conserva el precio reservado y finaliza la estadía. |
 | Horarios y disponibilidad | Seis pruebas: completa horarios faltantes, muestra el margen verde de 4 horas, amarillo de 2 horas y rojo debajo de 2, bloquea solapamientos y estadías activas, y crea una reserva del mismo día por una noche completa. |
 
-**Cobertura automatizada complementaria para ubicación (no suma al total E2E):** las pruebas de `ComplexesComponent` cubren validación, dirección manual sin coordenadas, selección provisional, cancelación sin cambios, sugerencia tras confirmar un punto, preservación de correcciones manuales y envío de coordenadas. `ReverseGeocodingService` comprueba el formato de la calle/altura, el fallback al nombre del lugar y la caché. `ComplexServiceTest` verifica la persistencia tanto de coordenadas como de una dirección sin coordenadas.
+**Cobertura automatizada complementaria para ubicación (no suma al total E2E):** las pruebas de `ComplexesComponent` cubren validación, dirección manual sin coordenadas, selección provisional, cancelación sin cambios, loader y bloqueo durante geocodificación, preservación de correcciones manuales, rechazo de geolocalización y envío de coordenadas. `ReverseGeocodingService` comprueba el formato de la calle/altura, el fallback al nombre del lugar y la caché. `ComplexServiceTest` verifica la persistencia tanto de coordenadas como de una dirección sin coordenadas.
 
 **Nota sobre fixtures:** el `beforeAll` prepara la cuenta e inserta el complejo/departamento base mediante API. Hay pruebas separadas de creación por interfaz, pero no todos los escenarios recrean esas entidades por la pantalla.
 
 ### Crear complejos y seleccionar o escribir ubicación — Cubierto
 
-- Se puede escribir una dirección sin elegir coordenadas, o abrir el mapa con el botón junto al campo, ajustar un punto y confirmarlo; cancelar o cerrar el modal descarta el punto provisional. En el flujo confirmado, latitud y longitud se guardan internamente para conservar precisión.
+- Se puede escribir una dirección sin elegir coordenadas, o abrir el mapa con el botón junto al campo, ajustar un punto y confirmarlo; cancelar o cerrar el modal descarta el punto provisional. En el flujo confirmado, latitud y longitud se guardan internamente para conservar precisión. En escritorio los campos de nombre, ubicación y descripción quedan alineados.
 - El diálogo se ajusta al viewport móvil y pide geolocalización solo al abrir el mapa; si el permiso no está disponible, se puede elegir el punto manualmente.
-- Al elegir un punto, la aplicación intenta completar calle, altura y localidad con geocodificación inversa de OpenStreetMap. La sugerencia es editable; si falla o no hay dirección disponible, se guarda el punto con una etiqueta descriptiva.
+- Al elegir un punto, la aplicación intenta completar calle, altura y localidad con geocodificación inversa de OpenStreetMap. Mientras carga, muestra un indicador y bloquea otro cambio de ubicación y el envío; la sugerencia es editable y, si falla o no hay dirección disponible, se guarda el punto con una etiqueta descriptiva.
 - Los E2E simulan la respuesta de geocodificación y comprueban confirmación, cancelación, layout móvil, dirección sugerida y creación solo con texto; el backend conserva las coordenadas nulas en este último caso.
-- Si la persona modifica el texto mientras se obtiene la sugerencia, la respuesta tardía no sobrescribe su edición. Se aplica una espera de un segundo y caché en memoria para limitar solicitudes repetidas.
-- La geocodificación depende de la cobertura y disponibilidad del servicio público Nominatim; las pruebas no dependen de su red ni calidad real. El E2E tampoco cubre rechazo de geolocalización ni selección mediante controles de accesibilidad.
+- Si la persona modifica el texto mientras se obtiene la sugerencia, la respuesta tardía no sobrescribe su edición. Se consulta al confirmar el punto y la caché en memoria evita repetir solicitudes de coordenadas ya consultadas.
+- La geocodificación depende de la cobertura y disponibilidad del servicio público Nominatim; las pruebas no dependen de su red ni calidad real. El permiso de geolocalización se prueba a nivel unitario; el E2E no cubre rechazo real del navegador ni selección mediante controles de accesibilidad.
 
 ### Tutorial avanzado — 3 pruebas
 
@@ -186,4 +186,4 @@ Desde la carpeta del frontend, la suite E2E local completa se ejecuta con:
 npm run test:e2e:local
 ```
 
-Última ejecución completa registrada: 29 de noviembre de 2026, 37/37 E2E locales aprobadas. Últimas E2E dirigidas registradas: 1 de diciembre de 2026, selector real de ubicación 3/3 y guía tutorial de ubicación 1/1 aprobadas. El inventario distingue esas ejecuciones de las funcionalidades todavía pendientes.
+Última ejecución completa registrada: 29 de noviembre de 2026, 37/37 E2E locales aprobadas. Últimas ejecuciones dirigidas registradas: 1 de diciembre de 2026, selector real de ubicación 3/3, pruebas unitarias de `ComplexesComponent` 9/9 y guía tutorial de ubicación 1/1 aprobadas; el build de producción también pasó. El inventario distingue esas ejecuciones de las funcionalidades todavía pendientes.

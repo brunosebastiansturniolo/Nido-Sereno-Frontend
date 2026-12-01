@@ -9,6 +9,27 @@
   z-index: 0;
 }
 
+.location-spinner {
+  display: inline-block;
+  width: 1rem;
+  height: 1rem;
+  flex: 0 0 auto;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: location-spinner-rotate 0.7s linear infinite;
+}
+
+@keyframes location-spinner-rotate {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .location-spinner {
+    animation-duration: 1.5s;
+  }
+}
+
 .location-modal-backdrop {
   position: fixed;
   inset: 0;

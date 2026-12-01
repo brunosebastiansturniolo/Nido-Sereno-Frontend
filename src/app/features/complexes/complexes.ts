@@ -2,8 +2,8 @@ import { Component, ElementRef, HostListener, inject, OnDestroy, OnInit, ViewChi
 import { CommonModule } from '@angular/common';
 import { AbstractControl, ReactiveFormsModule, FormBuilder, ValidationErrors, Validators } from '@angular/forms';
 import * as L from 'leaflet';
-import { Subject, Subscription } from 'rxjs';
-import { debounceTime, map, switchMap } from 'rxjs/operators';
+import { of, Subscription } from 'rxjs';
+import { catchError, timeout } from 'rxjs/operators';
 import { ComplexService } from '../../services/complex.service';
 import { AutoFillService } from '../../services/auto-fill.service';
 import { ReverseGeocodingService } from '../../services/reverse-geocoding.service';
@@ -41,16 +41,11 @@ export class ComplexesComponent implements OnDestroy, OnInit {
   private map?: L.Map;
   private draftMarker?: L.CircleMarker;
   private readonly fallbackMapCenter: L.LatLngExpression = [-34.6037, -58.3816];
-  private readonly locationSelections = new Subject<{
-    latitud: number;
-    longitud: number;
-    requestId: number;
-    addressEditVersion: number;
-  }>();
-  private locationSelectionSubscription?: Subscription;
+  private reverseGeocodeSubscription?: Subscription;
   private addressSubscription?: Subscription;
   private reverseGeocodeRequestId = 0;
   private addressEditVersion = 0;
+  private currentLocationRequestId = 0;
 
   complexes: ComplexResponse[] = [];
   loading = false;
@@ -59,9 +54,12 @@ export class ComplexesComponent implements OnDestroy, OnInit {
   showErrorModal = false;
   errorMessage = '';
   isLocationModalOpen = false;
+  isResolvingLocation = false;
+  isLocating = false;
   draftLocation: { latitud: number; longitud: number } | null = null;
   locationStatus = 'Escribí una dirección o elegí un punto en el mapa.';
   mapStatus = '';
+  mapTileStatus = '';
 
   createForm = this.fb.group({
     nombre: ['', Validators.required],
@@ -75,28 +73,13 @@ export class ComplexesComponent implements OnDestroy, OnInit {
     this.addressSubscription = this.createForm.controls.ubicacion.valueChanges.subscribe(() => {
       this.addressEditVersion++;
     });
-    this.locationSelectionSubscription = this.locationSelections.pipe(
-      debounceTime(1000),
-      switchMap(selection => this.reverseGeocoding.reverseGeocode(selection.latitud, selection.longitud).pipe(
-        map(address => ({ selection, address }))
-      ))
-    ).subscribe(({ selection, address }) => {
-      if (selection.requestId !== this.reverseGeocodeRequestId ||
-          selection.addressEditVersion !== this.addressEditVersion) return;
-
-      this.createForm.controls.ubicacion.setValue(address || MAP_LOCATION_LABEL, { emitEvent: false });
-      this.locationStatus = address
-        ? 'Dirección sugerida por OpenStreetMap. Revisala y editála si hace falta.'
-        : 'No encontramos una calle para este punto. Se guardará el punto del mapa; también podés escribir una dirección.';
-    });
     this.loadComplexs();
   }
 
   ngOnDestroy(): void {
     this.removeMap();
-    this.locationSelectionSubscription?.unsubscribe();
+    this.reverseGeocodeSubscription?.unsubscribe();
     this.addressSubscription?.unsubscribe();
-    this.locationSelections.complete();
   }
 
   get selectedLocation(): { latitud: number; longitud: number } | null {
@@ -106,6 +89,7 @@ export class ComplexesComponent implements OnDestroy, OnInit {
   }
 
   openLocationMap(): void {
+    if (this.isResolvingLocation) return;
     this.draftLocation = this.selectedLocation;
     this.isLocationModalOpen = true;
     this.mapStatus = this.draftLocation
@@ -117,22 +101,46 @@ export class ComplexesComponent implements OnDestroy, OnInit {
 
   closeLocationMap(): void {
     this.isLocationModalOpen = false;
+    this.currentLocationRequestId++;
+    this.isLocating = false;
     this.removeMap();
     this.draftLocation = null;
   }
 
   confirmLocation(): void {
-    if (!this.draftLocation) return;
+    if (!this.draftLocation || this.isResolvingLocation) return;
     const { latitud, longitud } = this.draftLocation;
     const requestId = ++this.reverseGeocodeRequestId;
+    const addressEditVersion = this.addressEditVersion;
     this.createForm.patchValue({ latitud, longitud, ubicacion: MAP_LOCATION_LABEL }, { emitEvent: false });
-    this.locationStatus = 'Punto guardado. Buscando una dirección para sugerir…';
-    this.locationSelections.next({ latitud, longitud, requestId, addressEditVersion: this.addressEditVersion });
+    this.isResolvingLocation = true;
+    this.locationStatus = 'Cargando ubicación...';
     this.closeLocationMap();
+    this.reverseGeocodeSubscription?.unsubscribe();
+    this.reverseGeocodeSubscription = this.reverseGeocoding.reverseGeocode(latitud, longitud).pipe(
+      timeout({ first: 15000 }),
+      catchError(() => of(null))
+    ).subscribe(address => {
+      if (requestId !== this.reverseGeocodeRequestId) return;
+      this.isResolvingLocation = false;
+      if (addressEditVersion !== this.addressEditVersion) {
+        this.locationStatus = 'Dirección editada manualmente; se conservará el texto ingresado.';
+        return;
+      }
+
+      this.createForm.controls.ubicacion.setValue(address || MAP_LOCATION_LABEL, { emitEvent: false });
+      this.locationStatus = address
+        ? 'Dirección sugerida por OpenStreetMap. Revisala y editála si hace falta.'
+        : 'No encontramos una calle para este punto. Se guardará el punto del mapa; también podés escribir una dirección.';
+    });
   }
 
   updateDraftLocation(latitud: number, longitud: number, centerMap = false): void {
     if (!Number.isFinite(latitud) || !Number.isFinite(longitud)) return;
+    if (!centerMap && this.isLocating) {
+      this.currentLocationRequestId++;
+      this.isLocating = false;
+    }
 
     this.draftLocation = { latitud, longitud };
     if (this.map) {
@@ -155,6 +163,7 @@ export class ComplexesComponent implements OnDestroy, OnInit {
   }
 
   onUseCurrentLocation(): void {
+    if (this.isLocating) return;
     this.mapStatus = 'Buscando tu ubicación…';
     this.requestCurrentLocation();
   }
@@ -179,6 +188,7 @@ export class ComplexesComponent implements OnDestroy, OnInit {
   }
 
   onCreate(): void {
+    if (this.isResolvingLocation) return;
     if (this.createForm.invalid) {
       this.createForm.markAllAsTouched();
       return;
@@ -225,6 +235,7 @@ export class ComplexesComponent implements OnDestroy, OnInit {
   }
 
   onAutoFill(): void {
+    if (this.isResolvingLocation) return;
     const data = this.autoFill.autoFillComplex();
     this.createForm.patchValue(data);
   }
@@ -236,28 +247,64 @@ export class ComplexesComponent implements OnDestroy, OnInit {
       initialLocation ? [initialLocation.latitud, initialLocation.longitud] : this.fallbackMapCenter,
       initialLocation ? 15 : 5
     );
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    this.mapTileStatus = 'Cargando mapa...';
+    let tileLoadFailed = false;
+    const tileLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19,
+      updateWhenZooming: false,
+      updateWhenIdle: true,
+      keepBuffer: 3,
       attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-    }).addTo(this.map);
+    });
+    tileLayer.on('loading', () => {
+      tileLoadFailed = false;
+      this.mapTileStatus = 'Cargando mapa...';
+    });
+    tileLayer.on('load', () => {
+      if (!tileLoadFailed) this.mapTileStatus = '';
+    });
+    tileLayer.on('tileerror', () => {
+      tileLoadFailed = true;
+      this.mapTileStatus = 'Algunas partes del mapa no se pudieron cargar; podés seguir eligiendo el punto.';
+    });
+    tileLayer.addTo(this.map);
     this.map.on('click', event => this.updateDraftLocation(event.latlng.lat, event.latlng.lng));
     if (initialLocation) this.updateDraftLocation(initialLocation.latitud, initialLocation.longitud);
-    setTimeout(() => this.map?.invalidateSize(), 0);
+    setTimeout(() => this.map?.invalidateSize(), 100);
   }
 
   private requestCurrentLocation(): void {
+    if (!window.isSecureContext) {
+      this.isLocating = false;
+      this.mapStatus = 'El navegador solo permite ubicación en HTTPS o localhost. Elegí el punto manualmente en el mapa.';
+      return;
+    }
+
     if (!navigator.geolocation) {
+      this.isLocating = false;
       this.mapStatus = 'No se pudo detectar tu ubicación. Elegí el punto haciendo clic en el mapa.';
       return;
     }
 
+    const requestId = ++this.currentLocationRequestId;
+    this.isLocating = true;
     navigator.geolocation.getCurrentPosition(
       position => {
+        if (requestId !== this.currentLocationRequestId) return;
+        this.isLocating = false;
         if (!this.isLocationModalOpen) return;
         this.updateDraftLocation(position.coords.latitude, position.coords.longitude, true);
       },
-      () => {
-        this.mapStatus = 'No se pudo acceder a tu ubicación. Elegí el punto haciendo clic en el mapa.';
+      error => {
+        if (requestId !== this.currentLocationRequestId) return;
+        this.isLocating = false;
+        if (error.code === 1) {
+          this.mapStatus = 'El navegador no permitió acceder a tu ubicación. Revisá el permiso del sitio o elegí el punto manualmente.';
+        } else if (error.code === 3) {
+          this.mapStatus = 'La búsqueda de ubicación tardó demasiado. Podés volver a intentarlo o elegir el punto manualmente.';
+        } else {
+          this.mapStatus = 'No se pudo obtener tu ubicación. Comprobá el servicio de ubicación o elegí el punto manualmente.';
+        }
       },
       { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
     );

@@ -1,6 +1,6 @@
 import { FormBuilder } from '@angular/forms';
-import { fakeAsync, TestBed, tick } from '@angular/core/testing';
-import { of } from 'rxjs';
+import { TestBed } from '@angular/core/testing';
+import { of, Subject } from 'rxjs';
 import { AutoFillService } from '../../services/auto-fill.service';
 import { ComplexService } from '../../services/complex.service';
 import { ReverseGeocodingService } from '../../services/reverse-geocoding.service';
@@ -63,7 +63,7 @@ describe('ComplexesComponent location selection', () => {
     }));
   });
 
-  it('fills in the suggested address after a map point is selected', fakeAsync(() => {
+  it('fills in the suggested address after a map point is selected', () => {
     spyOn(navigator.geolocation, 'getCurrentPosition').and.stub();
     component.openLocationMap();
     component.updateDraftLocation(-41.1335, -71.3103);
@@ -72,11 +72,31 @@ describe('ComplexesComponent location selection', () => {
     expect(component.createForm.controls.longitud.value).toBeNull();
     component.confirmLocation();
 
-    tick(1000);
-
     expect(reverseGeocodeSpy).toHaveBeenCalledWith(-41.1335, -71.3103);
     expect(component.createForm.controls.ubicacion.value).toBe('Av. Exequiel Bustillo 1234');
-  }));
+    expect(component.isResolvingLocation).toBeFalse();
+  });
+
+  it('shows loading and prevents another map selection until the address is resolved', () => {
+    const pendingAddress = new Subject<string | null>();
+    reverseGeocodeSpy.and.returnValue(pendingAddress.asObservable());
+    spyOn(navigator.geolocation, 'getCurrentPosition').and.stub();
+    component.openLocationMap();
+    component.updateDraftLocation(-41.1335, -71.3103);
+
+    component.confirmLocation();
+
+    expect(component.isResolvingLocation).toBeTrue();
+    expect(component.locationStatus).toBe('Cargando ubicación...');
+    component.openLocationMap();
+    expect(component.isLocationModalOpen).toBeFalse();
+
+    pendingAddress.next('Av. Exequiel Bustillo 1234');
+    pendingAddress.complete();
+
+    expect(component.isResolvingLocation).toBeFalse();
+    expect(component.createForm.controls.ubicacion.value).toBe('Av. Exequiel Bustillo 1234');
+  });
 
   it('discards the provisional map point when the map is cancelled', () => {
     spyOn(navigator.geolocation, 'getCurrentPosition').and.stub();
@@ -91,17 +111,43 @@ describe('ComplexesComponent location selection', () => {
     expect(component.createForm.controls.longitud.value).toBeNull();
   });
 
-  it('does not replace a manually corrected address with a pending map suggestion', fakeAsync(() => {
+  it('does not replace a manually corrected address with a pending map suggestion', () => {
+    const pendingAddress = new Subject<string | null>();
+    reverseGeocodeSpy.and.returnValue(pendingAddress.asObservable());
     spyOn(navigator.geolocation, 'getCurrentPosition').and.stub();
     component.openLocationMap();
     component.updateDraftLocation(-41.1335, -71.3103);
     component.confirmLocation();
     component.createForm.controls.ubicacion.setValue('Dirección corregida a mano');
 
-    tick(1000);
+    pendingAddress.next('Av. Exequiel Bustillo 1234');
+    pendingAddress.complete();
 
     expect(component.createForm.controls.ubicacion.value).toBe('Dirección corregida a mano');
-  }));
+    expect(component.isResolvingLocation).toBeFalse();
+  });
+
+  it('explains when the browser denies geolocation and leaves manual map selection available', () => {
+    const geolocationSpy = spyOn(navigator.geolocation, 'getCurrentPosition');
+    component.openLocationMap();
+
+    const errorCallback = geolocationSpy.calls.mostRecent().args[1];
+    expect(errorCallback).toBeDefined();
+    errorCallback?.({ code: 1, message: 'Permission denied' } as GeolocationPositionError);
+
+    expect(component.isLocating).toBeFalse();
+    expect(component.mapStatus).toContain('Revisá el permiso del sitio');
+    expect(component.isLocationModalOpen).toBeTrue();
+  });
+
+  it('does not request browser geolocation more than once while the first request is pending', () => {
+    const geolocationSpy = spyOn(navigator.geolocation, 'getCurrentPosition');
+    component.openLocationMap();
+    component.onUseCurrentLocation();
+
+    expect(geolocationSpy).toHaveBeenCalledTimes(1);
+    expect(component.isLocating).toBeTrue();
+  });
 
   it('sends the selected map coordinates when creating a complex', () => {
     component.createForm.patchValue({ nombre: 'Complejo', ubicacion: 'Bariloche' });
@@ -114,7 +160,7 @@ describe('ComplexesComponent location selection', () => {
 
     expect(createComplexSpy).toHaveBeenCalledWith(jasmine.objectContaining({
       nombre: 'Complejo',
-      ubicacion: 'Ubicación seleccionada en el mapa',
+      ubicacion: 'Av. Exequiel Bustillo 1234',
       latitud: -41.1335,
       longitud: -71.3103
     }));
