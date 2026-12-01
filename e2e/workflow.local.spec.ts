@@ -459,6 +459,32 @@ test.describe('Flujos E2E de reservas y estadías', () => {
     await expect(row).toContainText('Alojamiento para pruebas E2E');
   });
 
+  test('rechaza un nombre repetido y muestra una sugerencia sin revelar detalles internos', async ({ page }) => {
+    await page.goto('/#/dashboard/complexes');
+    await page.getByPlaceholder('Nombre').fill(complexName);
+    await page.getByPlaceholder('Calle y altura, ciudad').fill('Calle Mitre 200, Bariloche');
+
+    const responsePromise = page.waitForResponse(response =>
+      response.request().method() === 'POST' && response.url().endsWith('/complexs')
+    );
+    await page.getByRole('button', { name: 'Crear complejo' }).click();
+    const response = await responsePromise;
+    expect(response.status()).toBe(409);
+    const conflict = await response.json();
+    expect(conflict.suggestedName).toBeTruthy();
+
+    const modal = page.getByTestId('duplicate-complex-name-modal');
+    await expect(modal).toBeVisible();
+    await expect(modal).toContainText('Nombre no disponible');
+    await expect(modal).toContainText('Ese nombre no está disponible');
+    await expect(modal).not.toContainText(/otros propietarios|comparten base de datos/i);
+    await expect(page.getByTestId('suggested-complex-name')).toHaveText(conflict.suggestedName);
+    await expect(page.getByTestId('report-complex-name-issue')).toHaveCount(0);
+    await page.getByTestId('use-suggested-complex-name').click();
+    await expect(page.getByTestId('duplicate-complex-name-modal')).toHaveCount(0);
+    await expect(page.getByPlaceholder('Nombre')).toHaveValue(conflict.suggestedName);
+  });
+
   test('alinea los campos de complejo en escritorio y bloquea otra ubicación mientras carga la dirección', async ({ page }) => {
     await page.context().grantPermissions(['geolocation']);
     await page.context().setGeolocation({ latitude: -41.1335, longitude: -71.3103 });

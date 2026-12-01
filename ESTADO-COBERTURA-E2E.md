@@ -6,9 +6,9 @@
 
 ## Resumen
 
-No están automatizados todos los casos que definimos. Playwright lista **47 pruebas en 9 archivos**: 3 de autenticación, 2 de marca/imagen, 2 de iconos, 34 de complejos, departamentos, reservas y estadías, 3 del tutorial avanzado, 2 del selector de ubicación del tutorial y 1 de jerarquía. La ubicación se elige desde un modal, se confirma explícitamente y tiene pruebas de alineación en escritorio, carga de dirección y viewport móvil; el formulario del tutorial replica esta interacción con solicitudes de mapa simuladas en la prueba. También se hace visible si el punto está adjunto, permite revisarlo o quitarlo conservando solo el texto. Siguen pendientes funciones como cambios auditados de perfiles de inquilinos, pagos durante la estadía y alertas operativas.
+No están automatizados todos los casos que definimos. Playwright lista **48 pruebas en 9 archivos**: 3 de autenticación, 2 de marca/imagen, 2 de iconos, 35 de complejos, departamentos, reservas y estadías, 3 del tutorial avanzado, 2 del selector de ubicación del tutorial y 1 de jerarquía. La ubicación se elige desde un modal, se confirma explícitamente y tiene pruebas de alineación en escritorio, carga de dirección y viewport móvil; el formulario del tutorial replica esta interacción con solicitudes de mapa simuladas en la prueba. También se hace visible si el punto está adjunto, permite revisarlo o quitarlo conservando solo el texto. Siguen pendientes funciones como cambios auditados de perfiles de inquilinos, pagos durante la estadía y alertas operativas.
 
-La lista se obtuvo con `PLAYWRIGHT_LOCAL_STACK=true npx playwright test --list` desde `Nido-Sereno`; listar pruebas no implica que todas se hayan ejecutado. La última suite local E2E completa registrada tuvo **37/37 aprobadas** el 29 de noviembre. Para el selector real de ubicación pasaron tres E2E dirigidos (**3/3**) y las pruebas unitarias dirigidas de `ComplexesComponent` (**9/9**). En esta actualización pasaron el E2E de creación real con revisión del punto (**1/1**), los dos E2E del selector del tutorial (**2/2**), las pruebas unitarias dirigidas de complejos y tutorial (**26/26**) y el build de producción. No se volvió a ejecutar la suite E2E completa ni todas las pruebas unitarias.
+La lista se obtuvo con `PLAYWRIGHT_LOCAL_STACK=true npx playwright test --list` desde `Nido-Sereno`; listar pruebas no implica que todas se hayan ejecutado. La última suite local E2E completa registrada tuvo **37/37 aprobadas** el 29 de noviembre. Para el selector real de ubicación pasaron tres E2E dirigidos (**3/3**) y las pruebas unitarias dirigidas de `ComplexesComponent` (**9/9**). En el cambio de nombres por owner pasaron `ComplexServiceTest` (**4/4**), las pruebas de `ComplexesComponent` (**12/12**), el E2E del modal (**1/1**) y el build de producción; antes del arreglo, la prueba de regresión falló al reproducir el rechazo global. En el ajuste actual del mensaje neutral volvieron a pasar `ComplexServiceTest` (**4/4**), las pruebas de `ComplexesComponent` (**12/12**) y el E2E del modal (**1/1**). La suite backend completa (**69/69**) se había ejecutado antes de estos cambios. Playwright descubre ahora **48 pruebas**; no se repitieron la suite E2E completa ni todas las pruebas unitarias del frontend.
 
 ### Cómo leer el estado
 
@@ -40,12 +40,13 @@ La lista se obtuvo con `PLAYWRIGHT_LOCAL_STACK=true npx playwright test --list` 
 |---|---|
 | `e2e/icons.spec.ts` | Comprueba que la interfaz use iconos SVG locales en vez de emojis y que el sprite se cargue en el tutorial. |
 
-### Complejos, departamentos, reservas y estadías — 34 pruebas
+### Complejos, departamentos, reservas y estadías — 35 pruebas
 
 | Caso E2E | Qué comprueba |
 |---|---|
 | Separación Check-in / Estadías | Comprueba que las secciones reales tengan rutas y opciones activas distintas. |
 | Crear complejo y elegir o escribir ubicación | Abre el mapa desde el botón junto a la dirección, confirma el punto y comprueba la dirección sugerida y persistida; el formulario identifica el punto adjunto y permite reabrir el mapa para revisar sus coordenadas; mide la alineación de los campos en escritorio y bloquea nuevas selecciones/envío mientras carga la dirección; en móvil mide el modal, verifica cancelar sin persistir y confirmar; otro caso crea el complejo con dirección manual y sin coordenadas. |
+| Nombre duplicado de complejo | Un `409` muestra un mensaje neutral y la sugerencia siguiente, sin exponer detalles internos sobre el alcance de validación; «Usar sugerencia» completa el formulario y ya no aparece el botón de reporte. |
 | Crear y editar departamento | Crea una unidad desde la interfaz, comprueba el cálculo del mínimo de seña y asociación al complejo; modifica cocina y verifica la respuesta/listado. |
 | Pausar departamento | Con una reserva futura, muestra una advertencia con la reserva, pausa sin cancelarla, refleja el estado y limita selectores de nuevas reservas/check-in express; permite reactivar. |
 | Crear reserva y recalcular fechas | Comprueba valores iniciales (hoy/mañana, una noche), total al elegir unidad, recálculo al cambiar fechas/noches y la fila de una reserva pendiente para dos personas. |
@@ -76,6 +77,12 @@ La lista se obtuvo con `PLAYWRIGHT_LOCAL_STACK=true npx playwright test --list` 
 - Los E2E simulan la respuesta de geocodificación y comprueban confirmación, cancelación, layout móvil, dirección sugerida, revisión de las coordenadas guardadas, quitar el punto conservando el texto y creación solo con texto; el backend conserva las coordenadas nulas en este último caso.
 - Si la persona modifica el texto mientras se obtiene la sugerencia, la respuesta tardía no sobrescribe su edición. Se consulta al confirmar el punto y la caché en memoria evita repetir solicitudes de coordenadas ya consultadas.
 - La geocodificación depende de la cobertura y disponibilidad del servicio público Nominatim; las pruebas no dependen de su red ni calidad real. El permiso de geolocalización se prueba a nivel unitario; el E2E no cubre rechazo real del navegador ni selección mediante controles de accesibilidad.
+
+### Nombre de complejo duplicado — Cubierto
+
+- Criterio de aceptación: el backend evita nombres repetidos entre los complejos del owner autenticado, ignorando mayúsculas y espacios externos.
+- Si el nombre no está disponible, la API responde `409` con una sugerencia basada en los complejos del owner (por ejemplo, `Bosque 4` cuando ya están ocupados `Bosque 1`, `Bosque 2` y `Bosque 3`).
+- El modal usa un mensaje neutral, permite aplicar la sugerencia y no muestra detalles del alcance interno de validación ni un botón de reporte.
 
 ### Tutorial avanzado — 3 pruebas
 
@@ -186,4 +193,4 @@ Desde la carpeta del frontend, la suite E2E local completa se ejecuta con:
 npm run test:e2e:local
 ```
 
-Última ejecución completa registrada: 29 de noviembre de 2026, 37/37 E2E locales aprobadas. Ejecuciones dirigidas registradas el 1 de diciembre de 2026: selector real de ubicación 3/3, E2E de creación/revisión del punto 1/1, pruebas unitarias de `ComplexesComponent` 9/9, selector de ubicación del tutorial 2/2, pruebas unitarias dirigidas de `ComplexesComponent` y `TutorialComponent` 26/26 y build de producción aprobado. El inventario distingue esas ejecuciones de las funcionalidades todavía pendientes.
+Última ejecución completa registrada: 29 de noviembre de 2026, 37/37 E2E locales aprobadas. Ejecuciones dirigidas previas del 1 de diciembre: selector real de ubicación 3/3, E2E de creación/revisión del punto 1/1, pruebas Angular de complejos 9/9 y luego 12/12, selector de ubicación del tutorial 2/2, pruebas de `ComplexesComponent` y `TutorialComponent` 26/26, y suite backend completa 69/69 con PostgreSQL E2E. En el cambio de nombres por owner, la prueba de regresión falló antes del arreglo y luego `ComplexServiceTest` pasó 4/4; `ComplexesComponent` pasó 12/12; el E2E del modal pasó 1/1 y `npm run build` finalizó correctamente. Para el ajuste del mensaje neutral volvieron a pasar `ComplexServiceTest` 4/4, `ComplexesComponent` 12/12 y el E2E del modal 1/1; no se repitieron la suite backend completa ni la suite E2E completa.

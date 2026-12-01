@@ -53,6 +53,9 @@ export class ComplexesComponent implements OnDestroy, OnInit {
   success = '';
   showErrorModal = false;
   errorMessage = '';
+  showDuplicateNameModal = false;
+  duplicateNameMessage = '';
+  suggestedComplexName = '';
   isLocationModalOpen = false;
   isResolvingLocation = false;
   isLocating = false;
@@ -229,6 +232,12 @@ export class ComplexesComponent implements OnDestroy, OnInit {
         this.locationStatus = 'Escribí una ubicación o elegí un punto en el mapa.';
       },
       error: (err) => {
+        if (err.status === 409 && typeof err.error?.suggestedName === 'string') {
+          this.duplicateNameMessage = err.error.error || 'Ese nombre no está disponible. Probá con la sugerencia.';
+          this.suggestedComplexName = err.error.suggestedName;
+          this.showDuplicateNameModal = true;
+          return;
+        }
         this.errorMessage = this.extractErrorMessage(err);
         this.showErrorModal = true;
         console.error(err);
@@ -239,6 +248,18 @@ export class ComplexesComponent implements OnDestroy, OnInit {
   closeErrorModal(): void {
     this.showErrorModal = false;
     this.errorMessage = '';
+  }
+
+  closeDuplicateNameModal(): void {
+    this.showDuplicateNameModal = false;
+    this.duplicateNameMessage = '';
+    this.suggestedComplexName = '';
+  }
+
+  useSuggestedComplexName(): void {
+    if (!this.suggestedComplexName) return;
+    this.createForm.controls.nombre.setValue(this.suggestedComplexName);
+    this.closeDuplicateNameModal();
   }
 
   onAutoFill(): void {

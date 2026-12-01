@@ -4,6 +4,32 @@
   <!-- Modal de error -->
   <app-error-modal [visible]="showErrorModal" [message]="errorMessage" (closed)="closeErrorModal()"></app-error-modal>
 
+  <div *ngIf="showDuplicateNameModal" class="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-4" data-testid="duplicate-complex-name-backdrop">
+    <section class="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl" role="dialog" aria-modal="true" aria-labelledby="duplicate-complex-name-title" data-testid="duplicate-complex-name-modal">
+      <div class="mb-4 flex items-start gap-3">
+        <div class="flex size-11 shrink-0 items-center justify-center rounded-full bg-amber-100 text-amber-800">
+          <svg class="size-6" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-alert-triangle"></use></svg>
+        </div>
+        <div class="pr-6">
+          <h2 id="duplicate-complex-name-title" class="text-lg font-bold text-gray-900">Nombre no disponible</h2>
+          <p class="mt-2 text-sm leading-relaxed text-gray-700">{{ duplicateNameMessage }}</p>
+        </div>
+      </div>
+      <div class="mb-5 rounded-lg border border-emerald-200 bg-emerald-50 p-4">
+        <p class="text-sm font-semibold text-emerald-900">Sugerencia disponible</p>
+        <p class="mt-1 break-words text-base text-emerald-800" data-testid="suggested-complex-name">{{ suggestedComplexName }}</p>
+      </div>
+      <div class="flex flex-col gap-2">
+        <button type="button" (click)="useSuggestedComplexName()" class="w-full rounded-lg bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-800" data-testid="use-suggested-complex-name">
+          Usar sugerencia
+        </button>
+        <button type="button" (click)="closeDuplicateNameModal()" class="mt-1 self-end px-3 py-2 text-sm font-medium text-gray-600 hover:text-gray-900">
+          Cerrar
+        </button>
+      </div>
+    </section>
+  </div>
+
   <p *ngIf="success" class="text-emerald-500 text-sm bg-emerald-50 p-2 rounded mb-4"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-check"></use></svg> {{ success }}</p>
 
   <!-- Formulario crear -->

@@ -1,13 +1,13 @@
 import { FormBuilder } from '@angular/forms';
 import { TestBed } from '@angular/core/testing';
-import { of, Subject } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { AutoFillService } from '../../services/auto-fill.service';
 import { ComplexService } from '../../services/complex.service';
 import { ReverseGeocodingService } from '../../services/reverse-geocoding.service';
 import { ComplexResponse } from '../../models/complex.models';
 import { ComplexesComponent } from './complexes';
 
-describe('ComplexesComponent location selection', () => {
+describe('ComplexesComponent complex creation and location selection', () => {
   let component: ComplexesComponent;
   let createComplexSpy: jasmine.Spy;
   let reverseGeocodeSpy: jasmine.Spy;
@@ -61,6 +61,36 @@ describe('ComplexesComponent location selection', () => {
       latitud: null,
       longitud: null
     }));
+  });
+
+  it('shows a dedicated duplicate-name modal with the backend suggestion', () => {
+    createComplexSpy.and.returnValue(throwError(() => ({
+      status: 409,
+      error: {
+        error: 'Ese nombre no está disponible. Probá con: Bosque 4',
+        suggestedName: 'Bosque 4'
+      }
+    })));
+    component.createForm.patchValue({ nombre: 'Bosque 3', ubicacion: 'Bariloche' });
+
+    component.onCreate();
+
+    expect(component.showDuplicateNameModal).toBeTrue();
+    expect(component.suggestedComplexName).toBe('Bosque 4');
+    expect(component.duplicateNameMessage).toBe('Ese nombre no está disponible. Probá con: Bosque 4');
+    expect(component.duplicateNameMessage).not.toContain('propietarios');
+    expect(component.showErrorModal).toBeFalse();
+  });
+
+  it('uses the suggested complex name when chosen in the duplicate-name modal', () => {
+    component.showDuplicateNameModal = true;
+    component.suggestedComplexName = 'Bosque 4';
+    component.createForm.controls.nombre.setValue('Bosque 3');
+
+    component.useSuggestedComplexName();
+
+    expect(component.createForm.controls.nombre.value).toBe('Bosque 4');
+    expect(component.showDuplicateNameModal).toBeFalse();
   });
 
   it('removes the map point without changing the address and creates a text-only location', () => {
