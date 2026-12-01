@@ -1,14 +1,14 @@
 # Estado de cobertura de pruebas E2E
 
-**Revisión:** 29 de noviembre de 2026
+**Revisión:** 1 de diciembre de 2026
 
 **Alcance:** pruebas de navegador Playwright del frontend y comparación con los casos de uso conversados.
 
 ## Resumen
 
-No están automatizados todos los casos que definimos. Playwright lista **40 pruebas en 7 archivos**: 3 de autenticación, 1 de marca/imagen, 2 de iconos, 31 de complejos, departamentos, reservas y estadías, y 3 del tutorial avanzado. Se amplió la cobertura de edición de reservas, cancelación, disponibilidad, cantidad de personas en Express y recorrido temporal del Dashboard; siguen pendientes funciones como cambios auditados de perfiles de inquilinos, pagos durante la estadía y alertas operativas.
+No están automatizados todos los casos que definimos. Playwright lista **42 pruebas en 8 archivos**: 3 de autenticación, 2 de marca/imagen, 2 de iconos, 31 de complejos, departamentos, reservas y estadías, 3 del tutorial avanzado y 1 de jerarquía. Se amplió la cobertura de selección y persistencia de ubicación de complejos; siguen pendientes funciones como cambios auditados de perfiles de inquilinos, pagos durante la estadía y alertas operativas.
 
-La lista se obtuvo con `PLAYWRIGHT_LOCAL_STACK=true npx playwright test --list` desde `Nido-Sereno-Frontend`; listar pruebas no implica que todas se hayan ejecutado. La última suite local completa anterior a estos cambios tuvo **37/37 aprobadas** el 29 de noviembre. En esta actualización pasaron las 3 pruebas de `tutorial-advanced.spec.ts`, las 51 pruebas unitarias de Angular y el build de producción.
+La lista se obtuvo con `PLAYWRIGHT_LOCAL_STACK=true npx playwright test --list` desde `Nido-Sereno-Frontend`; listar pruebas no implica que todas se hayan ejecutado. La última suite local E2E completa registrada tuvo **37/37 aprobadas** el 29 de noviembre. En esta actualización, la prueba E2E dirigida de creación de complejo pasó **1/1**, las pruebas unitarias de Angular **68/68**, la suite backend **67/67** y el build de producción fue exitoso. No se volvió a ejecutar la suite E2E completa.
 
 ### Cómo leer el estado
 
@@ -27,11 +27,12 @@ La lista se obtuvo con `PLAYWRIGHT_LOCAL_STACK=true npx playwright test --list` 
 | `e2e/auth-workflow.local.spec.ts` | Registra una cuenta, recibe y usa el código de activación de MailDev, inicia sesión, rechaza un email duplicado, solicita recuperación, cambia la contraseña y comprueba que la anterior ya no sirve y la nueva sí. |
 | `e2e/auth-refresh.local.spec.ts` | Espera el vencimiento del access token, dispara una petición protegida, verifica el refresh exitoso, la rotación de tokens y que la sesión no vuelva al login. |
 
-### Marca — 1 prueba
+### Marca — 2 pruebas
 
 | Archivo | Qué comprueba |
 |---|---|
 | `e2e/branding.spec.ts` | Muestra el logo de Nido Sereno y verifica que la imagen se cargue. |
+| `e2e/branding.spec.ts` | Comprueba que se publique el favicon PNG de marca en un formato indexable por Google. |
 
 ### Iconos — 2 pruebas
 
@@ -44,7 +45,7 @@ La lista se obtuvo con `PLAYWRIGHT_LOCAL_STACK=true npx playwright test --list` 
 | Caso E2E | Qué comprueba |
 |---|---|
 | Separación Check-in / Estadías | Comprueba que las secciones reales tengan rutas y opciones activas distintas. |
-| Crear complejo | El formulario crea un complejo y la lista muestra nombre, ubicación y descripción. |
+| Crear complejo y elegir ubicación | Simula el permiso y la ubicación actual del navegador; permite cambiar el punto con un clic en el mapa, envía las coordenadas elegidas al crear, las recibe en la respuesta y comprueba que quedan persistidas al volver a consultar los complejos. También verifica nombre, ubicación descriptiva y descripción en la lista. |
 | Crear y editar departamento | Crea una unidad desde la interfaz, comprueba el cálculo del mínimo de seña y asociación al complejo; modifica cocina y verifica la respuesta/listado. |
 | Pausar departamento | Con una reserva futura, muestra una advertencia con la reserva, pausa sin cancelarla, refleja el estado y limita selectores de nuevas reservas/check-in express; permite reactivar. |
 | Crear reserva y recalcular fechas | Comprueba valores iniciales (hoy/mañana, una noche), total al elegir unidad, recálculo al cambiar fechas/noches y la fila de una reserva pendiente para dos personas. |
@@ -63,13 +64,29 @@ La lista se obtuvo con `PLAYWRIGHT_LOCAL_STACK=true npx playwright test --list` 
 | Check-out anticipado | Exige motivo por la fecha distinta, conserva el precio reservado y finaliza la estadía. |
 | Horarios y disponibilidad | Seis pruebas: completa horarios faltantes, muestra el margen verde de 4 horas, amarillo de 2 horas y rojo debajo de 2, bloquea solapamientos y estadías activas, y crea una reserva del mismo día por una noche completa. |
 
+**Cobertura automatizada complementaria para ubicación (no suma al total E2E):** `src/app/features/complexes/complexes.spec.ts` comprueba que no se pueda crear sin seleccionar coordenadas y que se envíen las coordenadas elegidas; `ComplexServiceTest` del backend comprueba que las coordenadas se persistan y se devuelvan en la respuesta.
+
 **Nota sobre fixtures:** el `beforeAll` prepara la cuenta e inserta el complejo/departamento base mediante API. Hay pruebas separadas de creación por interfaz, pero no todos los escenarios recrean esas entidades por la pantalla.
+
+### Crear complejos y seleccionar ubicación — Cubierto
+
+- Al abrir la creación, el mapa intenta centrarse en la ubicación actual del navegador; el E2E simula el permiso y verifica que se seleccione ese punto inicialmente.
+- El usuario puede elegir otro punto haciendo clic en el mapa; el formulario envía latitud y longitud seleccionadas y la API las devuelve.
+- La ubicación elegida queda persistida y se recupera mediante la consulta de complejos del propietario.
+- La interfaz no permite crear sin coordenadas; las pruebas unitarias cubren este requisito y el envío de las coordenadas.
+- La prueba E2E no cubre el rechazo del permiso de geolocalización ni la elección de una ubicación alternativa mediante controles de accesibilidad; son variantes posibles para ampliar después.
 
 ### Tutorial avanzado — 3 pruebas
 
 | Archivo | Qué comprueba |
 |---|---|
 | `e2e/tutorial-advanced.spec.ts` | Recorre las seis demostraciones interactivas; carga cuatro reservas y tres estadías ficticias en la memoria del tutorial y permite avanzar por hitos para observar estados y disponibilidad en el Dashboard; también valida la vista móvil de 390 px. |
+
+### Jerarquía — 1 prueba
+
+| Archivo | Qué comprueba |
+|---|---|
+| `e2e/tutorial-hierarchy.spec.ts` | Explica los estados de una estadía y cómo se relacionan con una reserva en la sección “Jerarquía” del tutorial. |
 
 ## Casos conversados que todavía faltan o tienen cobertura parcial
 
@@ -162,4 +179,4 @@ Desde la carpeta del frontend, la suite E2E local completa se ejecuta con:
 npm run test:e2e:local
 ```
 
-Última ejecución completa registrada: 29 de noviembre de 2026, 37/37 E2E locales aprobadas. El inventario distingue esa cobertura probada de las funcionalidades todavía pendientes.
+Última ejecución completa registrada: 29 de noviembre de 2026, 37/37 E2E locales aprobadas. Última E2E dirigida registrada: 1 de diciembre de 2026, prueba de creación de complejo con ubicación, 1/1 aprobada. El inventario distingue esas ejecuciones de las funcionalidades todavía pendientes.
