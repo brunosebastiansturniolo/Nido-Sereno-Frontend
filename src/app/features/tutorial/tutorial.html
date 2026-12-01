@@ -1144,6 +1144,24 @@
         </div>
       </div>
 
+      <section aria-labelledby="tutorial-location-title" data-testid="tutorial-location-guide" class="mb-6 rounded-xl border border-emerald-200 bg-emerald-50 p-4 lg:p-5">
+        <div class="flex items-start gap-3">
+          <svg class="mt-0.5 size-6 shrink-0 text-emerald-700" aria-hidden="true"><use href="nido-sereno-icons.svg#icon-map-pin"></use></svg>
+          <div>
+            <h2 id="tutorial-location-title" class="text-lg font-semibold text-emerald-950">Ubicación manual o con mapa</h2>
+            <p class="mt-1 text-sm text-emerald-900">En la aplicación real podés escribir la dirección o abrir “Mapa” para elegir el punto del complejo.</p>
+          </div>
+        </div>
+        <ol class="mt-4 grid grid-cols-1 gap-3 text-sm text-gray-700 md:grid-cols-3">
+          <li class="rounded-lg bg-white p-3"><strong class="text-emerald-900">1. Elegí el método.</strong> Escribí una dirección, o abrí el mapa. El navegador puede pedir permiso para centrarlo en tu ubicación; si no lo das, podés mover el mapa y elegir el punto manualmente.</li>
+          <li class="rounded-lg bg-white p-3"><strong class="text-emerald-900">2. Confirmá el punto.</strong> Elegí un lugar y tocá “Confirmar ubicación”. “Cancelar” descarta el punto provisional y no cambia el formulario.</li>
+          <li class="rounded-lg bg-white p-3"><strong class="text-emerald-900">3. Revisá la dirección.</strong> OpenStreetMap/Nominatim puede sugerir calle y altura; podés corregir el texto. Si no encuentra una dirección, el punto igual se conserva con una etiqueta descriptiva.</li>
+        </ol>
+        <p class="mt-3 text-sm text-gray-700"><strong>Qué se guarda:</strong> la dirección va en <code>ubicacion</code>; al confirmar el mapa también se guardan <code>latitud</code> y <code>longitud</code>. Si escribís solo una dirección, las coordenadas quedan vacías. Si corregís la dirección después de elegir el punto, se conservan las coordenadas.</p>
+        <p class="mt-3 rounded-lg border border-emerald-100 bg-white p-3 text-sm text-gray-700">En la aplicación real, el mapa y la búsqueda de dirección consultan servicios públicos desde el navegador: no pasan por el backend ni generan invocaciones de Cloud Run. No tienen cobro por consulta en este flujo, pero dependen de las políticas, límites y disponibilidad de OpenStreetMap/Nominatim.</p>
+        <p class="mt-2 text-xs text-emerald-800">Esta guía usa ejemplos en memoria: no solicita tu ubicación, no carga mapas ni realiza consultas externas.</p>
+      </section>
+
       <div class="bg-white rounded-xl shadow overflow-hidden">
         <h2 class="p-4 lg:p-6 text-lg font-semibold text-gray-700">Mis complejos</h2>
         <div *ngIf="complexes().length === 0" class="px-4 pb-6 text-sm text-gray-500">No hay complejos creados aún.</div>

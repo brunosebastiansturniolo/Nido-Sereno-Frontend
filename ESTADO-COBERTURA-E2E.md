@@ -6,9 +6,9 @@
 
 ## Resumen
 
-No están automatizados todos los casos que definimos. Playwright lista **44 pruebas en 8 archivos**: 3 de autenticación, 2 de marca/imagen, 2 de iconos, 33 de complejos, departamentos, reservas y estadías, 3 del tutorial avanzado y 1 de jerarquía. La ubicación se elige desde un modal, se confirma explícitamente y tiene una prueba en viewport móvil; siguen pendientes funciones como cambios auditados de perfiles de inquilinos, pagos durante la estadía y alertas operativas.
+No están automatizados todos los casos que definimos. Playwright lista **45 pruebas en 9 archivos**: 3 de autenticación, 2 de marca/imagen, 2 de iconos, 33 de complejos, departamentos, reservas y estadías, 3 del tutorial avanzado, 1 de guía de ubicación y 1 de jerarquía. La ubicación se elige desde un modal, se confirma explícitamente y tiene una prueba en viewport móvil; el tutorial explica el flujo sin invocar servicios externos. Siguen pendientes funciones como cambios auditados de perfiles de inquilinos, pagos durante la estadía y alertas operativas.
 
-La lista se obtuvo con `PLAYWRIGHT_LOCAL_STACK=true npx playwright test --list` desde `Nido-Sereno-Frontend`; listar pruebas no implica que todas se hayan ejecutado. La última suite local E2E completa registrada tuvo **37/37 aprobadas** el 29 de noviembre. En esta actualización pasaron los tres E2E dirigidos de ubicación (**3/3**), las pruebas unitarias dirigidas de `ComplexesComponent` (**6/6**) y el build de producción. No se volvió a ejecutar la suite E2E completa ni todas las pruebas unitarias.
+La lista se obtuvo con `PLAYWRIGHT_LOCAL_STACK=true npx playwright test --list` desde `Nido-Sereno-Frontend`; listar pruebas no implica que todas se hayan ejecutado. La última suite local E2E completa registrada tuvo **37/37 aprobadas** el 29 de noviembre. Para el selector real de ubicación pasaron tres E2E dirigidos (**3/3**) y las pruebas unitarias dirigidas de `ComplexesComponent` (**6/6**); para esta guía nueva pasó el E2E dirigido (**1/1**). El build de producción pasó. No se volvió a ejecutar la suite E2E completa ni todas las pruebas unitarias.
 
 ### Cómo leer el estado
 
@@ -82,6 +82,12 @@ La lista se obtuvo con `PLAYWRIGHT_LOCAL_STACK=true npx playwright test --list` 
 | Archivo | Qué comprueba |
 |---|---|
 | `e2e/tutorial-advanced.spec.ts` | Recorre las seis demostraciones interactivas; carga cuatro reservas y tres estadías ficticias en la memoria del tutorial y permite avanzar por hitos para observar estados y disponibilidad en el Dashboard; también valida la vista móvil de 390 px. |
+
+### Tutorial de ubicación — 1 prueba
+
+| Archivo | Qué comprueba |
+|---|---|
+| `e2e/tutorial-location.spec.ts` | Explica la selección manual o con mapa, el permiso de geolocalización, la confirmación/cancelación, la sugerencia de dirección, qué valores se guardan y el uso de servicios externos; comprueba que el tutorial no envíe solicitudes a OpenStreetMap. |
 
 ### Jerarquía — 1 prueba
 
@@ -180,4 +186,4 @@ Desde la carpeta del frontend, la suite E2E local completa se ejecuta con:
 npm run test:e2e:local
 ```
 
-Última ejecución completa registrada: 29 de noviembre de 2026, 37/37 E2E locales aprobadas. Última E2E dirigida registrada: 1 de diciembre de 2026, tres pruebas de ubicación de complejo, 3/3 aprobadas. El inventario distingue esas ejecuciones de las funcionalidades todavía pendientes.
+Última ejecución completa registrada: 29 de noviembre de 2026, 37/37 E2E locales aprobadas. Últimas E2E dirigidas registradas: 1 de diciembre de 2026, selector real de ubicación 3/3 y guía tutorial de ubicación 1/1 aprobadas. El inventario distingue esas ejecuciones de las funcionalidades todavía pendientes.
