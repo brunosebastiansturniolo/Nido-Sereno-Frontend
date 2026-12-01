@@ -19,7 +19,27 @@
         <p *ngIf="createForm.get('ubicacion')?.touched && createForm.get('ubicacion')?.errors?.['required']" class="text-red-500 text-xs mt-1">La ubicación es obligatoria.</p>
       </div>
       <input formControlName="descripcion" class="w-full px-3 lg:px-4 py-2.5 lg:py-2 border rounded-lg placeholder:text-gray-400 placeholder:italic text-base lg:text-sm" placeholder="Descripción (opcional)" />
-      <div class="md:col-span-3 flex gap-2">
+      <section class="md:col-span-3" aria-labelledby="complex-location-title">
+        <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 id="complex-location-title" class="text-sm font-semibold text-gray-700">Ubicación en el mapa *</h3>
+            <p class="text-xs text-gray-500">El mapa intenta centrarse en tu ubicación actual. También podés elegir el punto con un clic.</p>
+          </div>
+          <button type="button" (click)="onUseCurrentLocation()" class="rounded-lg border border-emerald-700 px-3 py-2 text-sm font-medium text-emerald-800 hover:bg-emerald-50">
+            Usar mi ubicación
+          </button>
+        </div>
+        <p class="mb-2 text-xs text-gray-600" role="status" aria-live="polite" data-testid="location-status">{{ locationStatus }}</p>
+        <div #locationMap id="complex-location-map" class="complex-location-map" role="application" aria-label="Mapa para seleccionar la ubicación del complejo"></div>
+        <p *ngIf="selectedLocation as location" class="mt-2 text-xs text-gray-600" data-testid="selected-complex-coordinates"
+          [attr.data-latitude]="location.latitud" [attr.data-longitude]="location.longitud">
+          Punto seleccionado: {{ location.latitud | number:'1.5-6' }}, {{ location.longitud | number:'1.5-6' }}
+        </p>
+        <p *ngIf="createForm.controls.latitud.touched && createForm.controls.latitud.invalid" class="mt-1 text-xs text-red-600" data-testid="location-required-error">
+          Seleccioná la ubicación del complejo en el mapa.
+        </p>
+      </section>
+      <div class="md:col-span-3 flex flex-col gap-2 sm:flex-row">
         <button type="button" (click)="onAutoFill()" class="flex-1 bg-amber-400 hover:bg-amber-500 text-amber-900 font-semibold py-2.5 lg:py-2 rounded-lg transition text-base lg:text-sm"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-dice"></use></svg> Rellenar con ejemplo</button>
         <button type="submit" class="flex-1 bg-emerald-500 hover:bg-emerald-600 text-white py-2.5 lg:py-2 rounded-lg text-base lg:text-sm">Crear complejo</button>
       </div>

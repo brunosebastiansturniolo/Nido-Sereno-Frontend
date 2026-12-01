@@ -1,1 +1,15 @@
 /* complexes.css */
+
+.complex-location-map {
+  width: 100%;
+  height: 300px;
+  border: 1px solid #d1d5db;
+  border-radius: 0.75rem;
+  z-index: 0;
+}
+
+@media (max-width: 640px) {
+  .complex-location-map {
+    height: 260px;
+  }
+}

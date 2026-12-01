@@ -387,9 +387,19 @@ test.describe('Flujos E2E de reservas y estadías', () => {
     await expect(checkInLink).not.toHaveClass(/nav-link-active/);
   });
 
-  test('crea un complejo y muestra sus datos en la lista', async ({ page }) => {
+  test('crea un complejo y muestra sus datos en la lista', async ({ page, request }) => {
     const uiComplexName = `Complejo interfaz ${Date.now()}`;
+    await page.context().grantPermissions(['geolocation']);
+    await page.context().setGeolocation({ latitude: -41.1335, longitude: -71.3103 });
+    await page.route('https://*.tile.openstreetmap.org/**', route => route.abort());
     await page.goto('/#/dashboard/complexes');
+    const selectedCoordinates = page.getByTestId('selected-complex-coordinates');
+    await expect(selectedCoordinates).toHaveAttribute('data-latitude', '-41.1335');
+    await expect(selectedCoordinates).toHaveAttribute('data-longitude', '-71.3103');
+    await page.locator('#complex-location-map').click({ position: { x: 120, y: 120 } });
+    await expect.poll(() => selectedCoordinates.getAttribute('data-latitude')).not.toBe('-41.1335');
+    const selectedLatitude = Number(await selectedCoordinates.getAttribute('data-latitude'));
+    const selectedLongitude = Number(await selectedCoordinates.getAttribute('data-longitude'));
     await page.getByPlaceholder('Nombre').fill(uiComplexName);
     await page.getByPlaceholder('Ubicación').fill('Bariloche, Río Negro');
     await page.getByPlaceholder('Descripción (opcional)').fill('Alojamiento para pruebas E2E');
@@ -397,7 +407,24 @@ test.describe('Flujos E2E de reservas y estadías', () => {
       response.request().method() === 'POST' && response.url().endsWith('/complexs')
     );
     await page.getByRole('button', { name: 'Crear complejo' }).click();
-    expect((await responsePromise).status()).toBe(201);
+    const response = await responsePromise;
+    expect(response.status()).toBe(201);
+    const requestBody = response.request().postDataJSON();
+    expect(requestBody.latitud).toBe(selectedLatitude);
+    expect(requestBody.longitud).toBe(selectedLongitude);
+    const createdComplex = await response.json();
+    expect(createdComplex.latitud).toBe(selectedLatitude);
+    expect(createdComplex.longitud).toBe(selectedLongitude);
+    const token = await page.evaluate(() => localStorage.getItem('token'));
+    expect(token).toBeTruthy();
+    const complexesResponse = await request.get('http://localhost:8081/api/v1/complexs/myComplexs', {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+    expect(complexesResponse.status()).toBe(200);
+    const complexes = await complexesResponse.json();
+    const persistedComplex = complexes.find((complex: { nombre: string }) => complex.nombre === uiComplexName);
+    expect(persistedComplex.latitud).toBe(selectedLatitude);
+    expect(persistedComplex.longitud).toBe(selectedLongitude);
     await expect(page.getByText('Complejo creado exitosamente.')).toBeVisible();
     const row = page.getByRole('row').filter({ hasText: uiComplexName });
     await expect(row).toContainText('Bariloche, Río Negro');
