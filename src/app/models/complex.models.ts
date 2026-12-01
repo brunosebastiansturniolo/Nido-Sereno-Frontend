@@ -2,8 +2,8 @@ export interface ComplexRequest {
   nombre: string;
   ubicacion: string;
   descripcion?: string;
-  latitud: number;
-  longitud: number;
+  latitud: number | null;
+  longitud: number | null;
 }
 
 export interface ComplexResponse {

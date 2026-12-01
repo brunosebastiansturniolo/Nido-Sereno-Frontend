@@ -6,9 +6,9 @@
 
 ## Resumen
 
-No están automatizados todos los casos que definimos. Playwright lista **42 pruebas en 8 archivos**: 3 de autenticación, 2 de marca/imagen, 2 de iconos, 31 de complejos, departamentos, reservas y estadías, 3 del tutorial avanzado y 1 de jerarquía. Se amplió la cobertura de selección y persistencia de ubicación de complejos; siguen pendientes funciones como cambios auditados de perfiles de inquilinos, pagos durante la estadía y alertas operativas.
+No están automatizados todos los casos que definimos. Playwright lista **43 pruebas en 8 archivos**: 3 de autenticación, 2 de marca/imagen, 2 de iconos, 32 de complejos, departamentos, reservas y estadías, 3 del tutorial avanzado y 1 de jerarquía. Se amplió la cobertura de ubicación manual y selección de un punto con sugerencia de dirección; siguen pendientes funciones como cambios auditados de perfiles de inquilinos, pagos durante la estadía y alertas operativas.
 
-La lista se obtuvo con `PLAYWRIGHT_LOCAL_STACK=true npx playwright test --list` desde `Nido-Sereno-Frontend`; listar pruebas no implica que todas se hayan ejecutado. La última suite local E2E completa registrada tuvo **37/37 aprobadas** el 29 de noviembre. En esta actualización, la prueba E2E dirigida de creación de complejo pasó **1/1**, las pruebas unitarias de Angular **68/68**, la suite backend **67/67** y el build de producción fue exitoso. No se volvió a ejecutar la suite E2E completa.
+La lista se obtuvo con `PLAYWRIGHT_LOCAL_STACK=true npx playwright test --list` desde `Nido-Sereno-Frontend`; listar pruebas no implica que todas se hayan ejecutado. La última suite local E2E completa registrada tuvo **37/37 aprobadas** el 29 de noviembre. En esta actualización pasaron los dos E2E dirigidos de ubicación (**2/2**), las pruebas unitarias de Angular (**73/73**), `ComplexServiceTest` (**2/2**) y el build de producción. No se volvió a ejecutar la suite E2E completa.
 
 ### Cómo leer el estado
 
@@ -40,12 +40,12 @@ La lista se obtuvo con `PLAYWRIGHT_LOCAL_STACK=true npx playwright test --list` 
 |---|---|
 | `e2e/icons.spec.ts` | Comprueba que la interfaz use iconos SVG locales en vez de emojis y que el sprite se cargue en el tutorial. |
 
-### Complejos, departamentos, reservas y estadías — 31 pruebas
+### Complejos, departamentos, reservas y estadías — 32 pruebas
 
 | Caso E2E | Qué comprueba |
 |---|---|
 | Separación Check-in / Estadías | Comprueba que las secciones reales tengan rutas y opciones activas distintas. |
-| Crear complejo y elegir ubicación | Simula el permiso y la ubicación actual del navegador; permite cambiar el punto con un clic en el mapa, envía las coordenadas elegidas al crear, las recibe en la respuesta y comprueba que quedan persistidas al volver a consultar los complejos. También verifica nombre, ubicación descriptiva y descripción en la lista. |
+| Crear complejo y elegir o escribir ubicación | Comprueba que el mapa complete una dirección simulada con calle y altura, persista el punto elegido y muestre la dirección en la lista; en otro caso crea el complejo con una dirección manual y sin coordenadas. |
 | Crear y editar departamento | Crea una unidad desde la interfaz, comprueba el cálculo del mínimo de seña y asociación al complejo; modifica cocina y verifica la respuesta/listado. |
 | Pausar departamento | Con una reserva futura, muestra una advertencia con la reserva, pausa sin cancelarla, refleja el estado y limita selectores de nuevas reservas/check-in express; permite reactivar. |
 | Crear reserva y recalcular fechas | Comprueba valores iniciales (hoy/mañana, una noche), total al elegir unidad, recálculo al cambiar fechas/noches y la fila de una reserva pendiente para dos personas. |
@@ -64,17 +64,17 @@ La lista se obtuvo con `PLAYWRIGHT_LOCAL_STACK=true npx playwright test --list` 
 | Check-out anticipado | Exige motivo por la fecha distinta, conserva el precio reservado y finaliza la estadía. |
 | Horarios y disponibilidad | Seis pruebas: completa horarios faltantes, muestra el margen verde de 4 horas, amarillo de 2 horas y rojo debajo de 2, bloquea solapamientos y estadías activas, y crea una reserva del mismo día por una noche completa. |
 
-**Cobertura automatizada complementaria para ubicación (no suma al total E2E):** `src/app/features/complexes/complexes.spec.ts` comprueba que no se pueda crear sin seleccionar coordenadas y que se envíen las coordenadas elegidas; `ComplexServiceTest` del backend comprueba que las coordenadas se persistan y se devuelvan en la respuesta.
+**Cobertura automatizada complementaria para ubicación (no suma al total E2E):** las pruebas de `ComplexesComponent` cubren validación, dirección manual sin coordenadas, sugerencia tras seleccionar un punto, preservación de correcciones manuales y envío de coordenadas. `ReverseGeocodingService` comprueba el formato de la calle/altura, el fallback al nombre del lugar y la caché. `ComplexServiceTest` verifica la persistencia tanto de coordenadas como de una dirección sin coordenadas.
 
 **Nota sobre fixtures:** el `beforeAll` prepara la cuenta e inserta el complejo/departamento base mediante API. Hay pruebas separadas de creación por interfaz, pero no todos los escenarios recrean esas entidades por la pantalla.
 
-### Crear complejos y seleccionar ubicación — Cubierto
+### Crear complejos y seleccionar o escribir ubicación — Cubierto
 
-- Al abrir la creación, el mapa intenta centrarse en la ubicación actual del navegador; el E2E simula el permiso y verifica que se seleccione ese punto inicialmente.
-- El usuario puede elegir otro punto haciendo clic en el mapa; el formulario envía latitud y longitud seleccionadas y la API las devuelve.
-- La ubicación elegida queda persistida y se recupera mediante la consulta de complejos del propietario.
-- La interfaz no permite crear sin coordenadas; las pruebas unitarias cubren este requisito y el envío de las coordenadas.
-- La prueba E2E no cubre el rechazo del permiso de geolocalización ni la elección de una ubicación alternativa mediante controles de accesibilidad; son variantes posibles para ampliar después.
+- Se puede escribir una dirección sin elegir coordenadas, o elegir un punto del mapa; en este último caso latitud y longitud se guardan internamente para conservar precisión.
+- Al elegir un punto, la aplicación intenta completar calle, altura y localidad con geocodificación inversa de OpenStreetMap. La sugerencia es editable; si falla o no hay dirección disponible, se guarda el punto con una etiqueta descriptiva.
+- El E2E simula la respuesta de geocodificación y comprueba tanto la dirección sugerida como la creación solo con texto; el backend conserva las coordenadas nulas en este último caso.
+- Si la persona modifica el texto mientras se obtiene la sugerencia, la respuesta tardía no sobrescribe su edición. Se aplica una espera de un segundo y caché en memoria para limitar solicitudes repetidas.
+- La geocodificación depende de la cobertura y disponibilidad del servicio público Nominatim; las pruebas no dependen de su red ni calidad real. El E2E tampoco cubre rechazo de geolocalización ni selección mediante controles de accesibilidad.
 
 ### Tutorial avanzado — 3 pruebas
 
@@ -179,4 +179,4 @@ Desde la carpeta del frontend, la suite E2E local completa se ejecuta con:
 npm run test:e2e:local
 ```
 
-Última ejecución completa registrada: 29 de noviembre de 2026, 37/37 E2E locales aprobadas. Última E2E dirigida registrada: 1 de diciembre de 2026, prueba de creación de complejo con ubicación, 1/1 aprobada. El inventario distingue esas ejecuciones de las funcionalidades todavía pendientes.
+Última ejecución completa registrada: 29 de noviembre de 2026, 37/37 E2E locales aprobadas. Última E2E dirigida registrada: 1 de diciembre de 2026, dos pruebas de ubicación de complejo, 2/2 aprobadas. El inventario distingue esas ejecuciones de las funcionalidades todavía pendientes.

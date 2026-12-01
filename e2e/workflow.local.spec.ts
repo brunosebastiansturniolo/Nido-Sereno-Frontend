@@ -392,6 +392,19 @@ test.describe('Flujos E2E de reservas y estadías', () => {
     await page.context().grantPermissions(['geolocation']);
     await page.context().setGeolocation({ latitude: -41.1335, longitude: -71.3103 });
     await page.route('https://*.tile.openstreetmap.org/**', route => route.abort());
+    await page.route('https://nominatim.openstreetmap.org/reverse**', route => route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        address: {
+          road: 'Av. Exequiel Bustillo',
+          house_number: '1234',
+          city: 'San Carlos de Bariloche',
+          state: 'Río Negro',
+          country: 'Argentina'
+        }
+      })
+    }));
     await page.goto('/#/dashboard/complexes');
     const selectedCoordinates = page.getByTestId('selected-complex-coordinates');
     await expect(selectedCoordinates).toHaveAttribute('data-latitude', '-41.1335');
@@ -401,7 +414,8 @@ test.describe('Flujos E2E de reservas y estadías', () => {
     const selectedLatitude = Number(await selectedCoordinates.getAttribute('data-latitude'));
     const selectedLongitude = Number(await selectedCoordinates.getAttribute('data-longitude'));
     await page.getByPlaceholder('Nombre').fill(uiComplexName);
-    await page.getByPlaceholder('Ubicación').fill('Bariloche, Río Negro');
+    const locationInput = page.getByPlaceholder('Calle y altura, ciudad');
+    await expect(locationInput).toHaveValue('Av. Exequiel Bustillo 1234, San Carlos de Bariloche, Río Negro, Argentina');
     await page.getByPlaceholder('Descripción (opcional)').fill('Alojamiento para pruebas E2E');
     const responsePromise = page.waitForResponse(response =>
       response.request().method() === 'POST' && response.url().endsWith('/complexs')
@@ -410,6 +424,7 @@ test.describe('Flujos E2E de reservas y estadías', () => {
     const response = await responsePromise;
     expect(response.status()).toBe(201);
     const requestBody = response.request().postDataJSON();
+    expect(requestBody.ubicacion).toBe('Av. Exequiel Bustillo 1234, San Carlos de Bariloche, Río Negro, Argentina');
     expect(requestBody.latitud).toBe(selectedLatitude);
     expect(requestBody.longitud).toBe(selectedLongitude);
     const createdComplex = await response.json();
@@ -427,8 +442,30 @@ test.describe('Flujos E2E de reservas y estadías', () => {
     expect(persistedComplex.longitud).toBe(selectedLongitude);
     await expect(page.getByText('Complejo creado exitosamente.')).toBeVisible();
     const row = page.getByRole('row').filter({ hasText: uiComplexName });
-    await expect(row).toContainText('Bariloche, Río Negro');
+    await expect(row).toContainText('Av. Exequiel Bustillo 1234, San Carlos de Bariloche, Río Negro, Argentina');
     await expect(row).toContainText('Alojamiento para pruebas E2E');
+  });
+
+  test('crea un complejo con la dirección escrita, sin coordenadas', async ({ page }) => {
+    const uiComplexName = `Complejo dirección manual ${Date.now()}`;
+    await page.route('https://*.tile.openstreetmap.org/**', route => route.abort());
+    await page.goto('/#/dashboard/complexes');
+    await page.getByPlaceholder('Nombre').fill(uiComplexName);
+    await page.getByPlaceholder('Calle y altura, ciudad').fill('Calle Mitre 200, Bariloche');
+    const responsePromise = page.waitForResponse(response =>
+      response.request().method() === 'POST' && response.url().endsWith('/complexs')
+    );
+
+    await page.getByRole('button', { name: 'Crear complejo' }).click();
+
+    const response = await responsePromise;
+    expect(response.status()).toBe(201);
+    const requestBody = response.request().postDataJSON();
+    expect(requestBody.ubicacion).toBe('Calle Mitre 200, Bariloche');
+    expect(requestBody.latitud).toBeNull();
+    expect(requestBody.longitud).toBeNull();
+    const row = page.getByRole('row').filter({ hasText: uiComplexName });
+    await expect(row).toContainText('Calle Mitre 200, Bariloche');
   });
 
   test('crea y actualiza la cocina de un departamento, conservando el valor en el formulario y la respuesta', async ({ page }) => {

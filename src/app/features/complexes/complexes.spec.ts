@@ -1,14 +1,16 @@
 import { FormBuilder } from '@angular/forms';
-import { TestBed } from '@angular/core/testing';
+import { fakeAsync, TestBed, tick } from '@angular/core/testing';
 import { of } from 'rxjs';
 import { AutoFillService } from '../../services/auto-fill.service';
 import { ComplexService } from '../../services/complex.service';
+import { ReverseGeocodingService } from '../../services/reverse-geocoding.service';
 import { ComplexResponse } from '../../models/complex.models';
 import { ComplexesComponent } from './complexes';
 
 describe('ComplexesComponent location selection', () => {
   let component: ComplexesComponent;
   let createComplexSpy: jasmine.Spy;
+  let reverseGeocodeSpy: jasmine.Spy;
 
   beforeEach(() => {
     const response: ComplexResponse = {
@@ -20,6 +22,7 @@ describe('ComplexesComponent location selection', () => {
       longitud: -71.3103
     };
     createComplexSpy = jasmine.createSpy('createComplex').and.returnValue(of(response));
+    reverseGeocodeSpy = jasmine.createSpy('reverseGeocode').and.returnValue(of('Av. Exequiel Bustillo 1234'));
 
     TestBed.configureTestingModule({
       providers: [
@@ -31,6 +34,7 @@ describe('ComplexesComponent location selection', () => {
             createComplex: createComplexSpy
           }
         },
+        { provide: ReverseGeocodingService, useValue: { reverseGeocode: reverseGeocodeSpy } },
         { provide: AutoFillService, useValue: { autoFillComplex: () => ({}) } }
       ]
     });
@@ -38,15 +42,44 @@ describe('ComplexesComponent location selection', () => {
     component.ngOnInit();
   });
 
-  it('requires a selected map location before creating a complex', () => {
-    component.createForm.patchValue({ nombre: 'Complejo', ubicacion: 'Bariloche' });
+  it('requires either a typed address or a selected map point', () => {
+    component.createForm.patchValue({ nombre: 'Complejo' });
 
     component.onCreate();
 
     expect(createComplexSpy).not.toHaveBeenCalled();
-    expect(component.createForm.controls.latitud.hasError('required')).toBeTrue();
-    expect(component.createForm.controls.longitud.hasError('required')).toBeTrue();
+    expect(component.createForm.hasError('locationRequired')).toBeTrue();
   });
+
+  it('creates a complex with a manually entered address and no coordinates', () => {
+    component.createForm.patchValue({ nombre: 'Complejo', ubicacion: 'Calle Mitre 200, Bariloche' });
+
+    component.onCreate();
+
+    expect(createComplexSpy).toHaveBeenCalledWith(jasmine.objectContaining({
+      ubicacion: 'Calle Mitre 200, Bariloche',
+      latitud: null,
+      longitud: null
+    }));
+  });
+
+  it('fills in the suggested address after a map point is selected', fakeAsync(() => {
+    component.selectLocation(-41.1335, -71.3103);
+
+    tick(1000);
+
+    expect(reverseGeocodeSpy).toHaveBeenCalledWith(-41.1335, -71.3103);
+    expect(component.createForm.controls.ubicacion.value).toBe('Av. Exequiel Bustillo 1234');
+  }));
+
+  it('does not replace a manually corrected address with a pending map suggestion', fakeAsync(() => {
+    component.selectLocation(-41.1335, -71.3103);
+    component.createForm.controls.ubicacion.setValue('Dirección corregida a mano');
+
+    tick(1000);
+
+    expect(component.createForm.controls.ubicacion.value).toBe('Dirección corregida a mano');
+  }));
 
   it('sends the selected map coordinates when creating a complex', () => {
     component.createForm.patchValue({ nombre: 'Complejo', ubicacion: 'Bariloche' });
@@ -56,7 +89,7 @@ describe('ComplexesComponent location selection', () => {
 
     expect(createComplexSpy).toHaveBeenCalledWith(jasmine.objectContaining({
       nombre: 'Complejo',
-      ubicacion: 'Bariloche',
+      ubicacion: 'Ubicación seleccionada en el mapa',
       latitud: -41.1335,
       longitud: -71.3103
     }));
