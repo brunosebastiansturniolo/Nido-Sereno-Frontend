@@ -406,11 +406,16 @@ test.describe('Flujos E2E de reservas y estadías', () => {
       })
     }));
     await page.goto('/#/dashboard/complexes');
-    const selectedCoordinates = page.getByTestId('selected-complex-coordinates');
-    await expect(selectedCoordinates).toHaveAttribute('data-latitude', '-41.1335');
-    await expect(selectedCoordinates).toHaveAttribute('data-longitude', '-71.3103');
+    await page.getByRole('button', { name: 'Ubicar en mapa' }).click();
+    const mapModal = page.getByTestId('location-map-modal');
+    await expect(mapModal).toBeVisible();
+    await expect(page.getByTestId('map-location-status')).toContainText('Ubicación actual encontrada');
     await page.locator('#complex-location-map').click({ position: { x: 120, y: 120 } });
-    await expect.poll(() => selectedCoordinates.getAttribute('data-latitude')).not.toBe('-41.1335');
+    await page.getByTestId('confirm-map-location').click();
+    await expect(mapModal).toBeHidden();
+    const selectedCoordinates = page.getByTestId('selected-complex-coordinates');
+    await expect(selectedCoordinates).toHaveAttribute('data-latitude', /-?\d/);
+    await expect(selectedCoordinates).not.toHaveAttribute('data-latitude', '-41.1335');
     const selectedLatitude = Number(await selectedCoordinates.getAttribute('data-latitude'));
     const selectedLongitude = Number(await selectedCoordinates.getAttribute('data-longitude'));
     await page.getByPlaceholder('Nombre').fill(uiComplexName);
@@ -444,6 +449,45 @@ test.describe('Flujos E2E de reservas y estadías', () => {
     const row = page.getByRole('row').filter({ hasText: uiComplexName });
     await expect(row).toContainText('Av. Exequiel Bustillo 1234, San Carlos de Bariloche, Río Negro, Argentina');
     await expect(row).toContainText('Alojamiento para pruebas E2E');
+  });
+
+  test('el selector de ubicación se adapta a móvil y solo guarda al confirmar', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.context().grantPermissions(['geolocation']);
+    await page.context().setGeolocation({ latitude: -41.1335, longitude: -71.3103 });
+    await page.route('https://*.tile.openstreetmap.org/**', route => route.abort());
+    await page.route('https://nominatim.openstreetmap.org/reverse**', route => route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ display_name: 'Bariloche, Río Negro, Argentina' })
+    }));
+    await page.goto('/#/dashboard/complexes');
+    await page.getByRole('button', { name: 'Ubicar en mapa' }).click();
+
+    const mapModal = page.getByTestId('location-map-modal');
+    await expect(mapModal).toBeVisible();
+    await expect(page.getByTestId('map-location-status')).toContainText('Ubicación actual encontrada');
+    const modalBounds = await mapModal.boundingBox();
+    const mapBounds = await page.locator('#complex-location-map').boundingBox();
+    expect(modalBounds).not.toBeNull();
+    expect(mapBounds).not.toBeNull();
+    expect(modalBounds!.x).toBeGreaterThanOrEqual(0);
+    expect(modalBounds!.y).toBeGreaterThanOrEqual(0);
+    expect(modalBounds!.x + modalBounds!.width).toBeLessThanOrEqual(390);
+    expect(modalBounds!.y + modalBounds!.height).toBeLessThanOrEqual(844);
+    expect(mapBounds!.width).toBeGreaterThan(300);
+
+    await page.locator('#complex-location-map').click({ position: { x: 120, y: 120 } });
+    await page.getByRole('button', { name: 'Cancelar' }).click();
+    await expect(mapModal).toBeHidden();
+    await expect(page.getByTestId('selected-complex-coordinates')).toHaveCount(0);
+
+    await page.getByRole('button', { name: 'Ubicar en mapa' }).click();
+    await expect(page.getByTestId('map-location-status')).toContainText('Ubicación actual encontrada');
+    await page.getByTestId('confirm-map-location').click();
+    await expect(mapModal).toBeHidden();
+    await expect(page.getByTestId('selected-complex-coordinates')).toHaveAttribute('data-latitude', '-41.1335');
+    await expect(page.getByPlaceholder('Calle y altura, ciudad')).toHaveValue('Bariloche, Río Negro, Argentina');
   });
 
   test('crea un complejo con la dirección escrita, sin coordenadas', async ({ page }) => {

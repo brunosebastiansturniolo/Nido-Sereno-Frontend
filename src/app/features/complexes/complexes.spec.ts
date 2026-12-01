@@ -64,7 +64,13 @@ describe('ComplexesComponent location selection', () => {
   });
 
   it('fills in the suggested address after a map point is selected', fakeAsync(() => {
-    component.selectLocation(-41.1335, -71.3103);
+    spyOn(navigator.geolocation, 'getCurrentPosition').and.stub();
+    component.openLocationMap();
+    component.updateDraftLocation(-41.1335, -71.3103);
+
+    expect(component.createForm.controls.latitud.value).toBeNull();
+    expect(component.createForm.controls.longitud.value).toBeNull();
+    component.confirmLocation();
 
     tick(1000);
 
@@ -72,8 +78,24 @@ describe('ComplexesComponent location selection', () => {
     expect(component.createForm.controls.ubicacion.value).toBe('Av. Exequiel Bustillo 1234');
   }));
 
+  it('discards the provisional map point when the map is cancelled', () => {
+    spyOn(navigator.geolocation, 'getCurrentPosition').and.stub();
+    component.createForm.controls.ubicacion.setValue('Dirección manual');
+
+    component.openLocationMap();
+    component.updateDraftLocation(-41.1335, -71.3103);
+    component.closeLocationMap();
+
+    expect(component.createForm.controls.ubicacion.value).toBe('Dirección manual');
+    expect(component.createForm.controls.latitud.value).toBeNull();
+    expect(component.createForm.controls.longitud.value).toBeNull();
+  });
+
   it('does not replace a manually corrected address with a pending map suggestion', fakeAsync(() => {
-    component.selectLocation(-41.1335, -71.3103);
+    spyOn(navigator.geolocation, 'getCurrentPosition').and.stub();
+    component.openLocationMap();
+    component.updateDraftLocation(-41.1335, -71.3103);
+    component.confirmLocation();
     component.createForm.controls.ubicacion.setValue('Dirección corregida a mano');
 
     tick(1000);
@@ -83,7 +105,10 @@ describe('ComplexesComponent location selection', () => {
 
   it('sends the selected map coordinates when creating a complex', () => {
     component.createForm.patchValue({ nombre: 'Complejo', ubicacion: 'Bariloche' });
-    component.selectLocation(-41.1335, -71.3103);
+    spyOn(navigator.geolocation, 'getCurrentPosition').and.stub();
+    component.openLocationMap();
+    component.updateDraftLocation(-41.1335, -71.3103);
+    component.confirmLocation();
 
     component.onCreate();
 

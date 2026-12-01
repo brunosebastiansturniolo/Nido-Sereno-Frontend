@@ -1,4 +1,4 @@
-import { AfterViewInit, Component, ElementRef, inject, OnDestroy, OnInit, ViewChild } from '@angular/core';
+import { Component, ElementRef, HostListener, inject, OnDestroy, OnInit, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { AbstractControl, ReactiveFormsModule, FormBuilder, ValidationErrors, Validators } from '@angular/forms';
 import * as L from 'leaflet';
@@ -28,15 +28,18 @@ function locationRequiredValidator(control: AbstractControl): ValidationErrors |
   templateUrl: './complexes.html',
   styleUrl: './complexes.css'
 })
-export class ComplexesComponent implements AfterViewInit, OnDestroy, OnInit {
+export class ComplexesComponent implements OnDestroy, OnInit {
   private fb = inject(FormBuilder);
   private complexService = inject(ComplexService);
   private autoFill = inject(AutoFillService);
   private reverseGeocoding = inject(ReverseGeocodingService);
-  @ViewChild('locationMap') private locationMap?: ElementRef<HTMLDivElement>;
+  @ViewChild('locationMap')
+  set locationMap(element: ElementRef<HTMLDivElement> | undefined) {
+    if (element && this.isLocationModalOpen) this.initializeMap(element.nativeElement);
+  }
 
   private map?: L.Map;
-  private marker?: L.CircleMarker;
+  private draftMarker?: L.CircleMarker;
   private readonly fallbackMapCenter: L.LatLngExpression = [-34.6037, -58.3816];
   private readonly locationSelections = new Subject<{
     latitud: number;
@@ -55,7 +58,10 @@ export class ComplexesComponent implements AfterViewInit, OnDestroy, OnInit {
   success = '';
   showErrorModal = false;
   errorMessage = '';
-  locationStatus = 'Solicitando permiso para detectar tu ubicación…';
+  isLocationModalOpen = false;
+  draftLocation: { latitud: number; longitud: number } | null = null;
+  locationStatus = 'Escribí una dirección o elegí un punto en el mapa.';
+  mapStatus = '';
 
   createForm = this.fb.group({
     nombre: ['', Validators.required],
@@ -86,13 +92,8 @@ export class ComplexesComponent implements AfterViewInit, OnDestroy, OnInit {
     this.loadComplexs();
   }
 
-  ngAfterViewInit(): void {
-    this.initializeMap();
-    this.requestCurrentLocation();
-  }
-
   ngOnDestroy(): void {
-    this.map?.remove();
+    this.removeMap();
     this.locationSelectionSubscription?.unsubscribe();
     this.addressSubscription?.unsubscribe();
     this.locationSelections.complete();
@@ -104,17 +105,42 @@ export class ComplexesComponent implements AfterViewInit, OnDestroy, OnInit {
     return typeof latitud === 'number' && typeof longitud === 'number' ? { latitud, longitud } : null;
   }
 
-  selectLocation(latitud: number, longitud: number, centerMap = false): void {
-    if (!Number.isFinite(latitud) || !Number.isFinite(longitud)) return;
+  openLocationMap(): void {
+    this.draftLocation = this.selectedLocation;
+    this.isLocationModalOpen = true;
+    this.mapStatus = this.draftLocation
+      ? 'Ajustá el punto si hace falta y confirmá para guardar los cambios.'
+      : 'Buscando tu ubicación; también podés mover el mapa manualmente.';
 
+    if (!this.draftLocation) this.requestCurrentLocation();
+  }
+
+  closeLocationMap(): void {
+    this.isLocationModalOpen = false;
+    this.removeMap();
+    this.draftLocation = null;
+  }
+
+  confirmLocation(): void {
+    if (!this.draftLocation) return;
+    const { latitud, longitud } = this.draftLocation;
     const requestId = ++this.reverseGeocodeRequestId;
     this.createForm.patchValue({ latitud, longitud, ubicacion: MAP_LOCATION_LABEL }, { emitEvent: false });
+    this.locationStatus = 'Punto guardado. Buscando una dirección para sugerir…';
+    this.locationSelections.next({ latitud, longitud, requestId, addressEditVersion: this.addressEditVersion });
+    this.closeLocationMap();
+  }
+
+  updateDraftLocation(latitud: number, longitud: number, centerMap = false): void {
+    if (!Number.isFinite(latitud) || !Number.isFinite(longitud)) return;
+
+    this.draftLocation = { latitud, longitud };
     if (this.map) {
       const location = L.latLng(latitud, longitud);
       if (centerMap) this.map.setView(location, 15);
-      if (this.marker) this.marker.setLatLng(location);
+      if (this.draftMarker) this.draftMarker.setLatLng(location);
       else {
-        this.marker = L.circleMarker(location, {
+        this.draftMarker = L.circleMarker(location, {
           radius: 9,
           color: '#174a35',
           weight: 3,
@@ -123,15 +149,19 @@ export class ComplexesComponent implements AfterViewInit, OnDestroy, OnInit {
         }).addTo(this.map);
       }
     }
-    this.locationStatus = centerMap
-      ? 'Ubicación actual detectada. Buscando la dirección; podés ajustar el punto haciendo clic en el mapa.'
-      : 'Punto seleccionado. Buscando la dirección…';
-    this.locationSelections.next({ latitud, longitud, requestId, addressEditVersion: this.addressEditVersion });
+    this.mapStatus = centerMap
+      ? 'Ubicación actual encontrada. Confirmá para guardarla o elegí otro punto.'
+      : 'Punto seleccionado. Confirmá para guardarlo.';
   }
 
   onUseCurrentLocation(): void {
-    this.locationStatus = 'Buscando tu ubicación…';
+    this.mapStatus = 'Buscando tu ubicación…';
     this.requestCurrentLocation();
+  }
+
+  @HostListener('document:keydown.escape')
+  onEscapeKey(): void {
+    if (this.isLocationModalOpen) this.closeLocationMap();
   }
 
   loadComplexs(): void {
@@ -176,8 +206,9 @@ export class ComplexesComponent implements AfterViewInit, OnDestroy, OnInit {
           latitud: null,
           longitud: null
         });
-        this.marker?.remove();
-        this.marker = undefined;
+        this.draftMarker?.remove();
+        this.draftMarker = undefined;
+        this.draftLocation = null;
         this.locationStatus = 'Escribí una ubicación o elegí un punto en el mapa.';
       },
       error: (err) => {
@@ -198,31 +229,44 @@ export class ComplexesComponent implements AfterViewInit, OnDestroy, OnInit {
     this.createForm.patchValue(data);
   }
 
-  private initializeMap(): void {
-    const mapElement = this.locationMap?.nativeElement;
-    if (!mapElement) return;
-
-    this.map = L.map(mapElement, { scrollWheelZoom: false }).setView(this.fallbackMapCenter, 5);
+  private initializeMap(mapElement: HTMLDivElement): void {
+    this.removeMap();
+    const initialLocation = this.draftLocation;
+    this.map = L.map(mapElement, { scrollWheelZoom: false }).setView(
+      initialLocation ? [initialLocation.latitud, initialLocation.longitud] : this.fallbackMapCenter,
+      initialLocation ? 15 : 5
+    );
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19,
       attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
     }).addTo(this.map);
-    this.map.on('click', event => this.selectLocation(event.latlng.lat, event.latlng.lng));
+    this.map.on('click', event => this.updateDraftLocation(event.latlng.lat, event.latlng.lng));
+    if (initialLocation) this.updateDraftLocation(initialLocation.latitud, initialLocation.longitud);
+    setTimeout(() => this.map?.invalidateSize(), 0);
   }
 
   private requestCurrentLocation(): void {
     if (!navigator.geolocation) {
-      this.locationStatus = 'No se pudo detectar tu ubicación. Elegí el punto haciendo clic en el mapa.';
+      this.mapStatus = 'No se pudo detectar tu ubicación. Elegí el punto haciendo clic en el mapa.';
       return;
     }
 
     navigator.geolocation.getCurrentPosition(
-      position => this.selectLocation(position.coords.latitude, position.coords.longitude, true),
+      position => {
+        if (!this.isLocationModalOpen) return;
+        this.updateDraftLocation(position.coords.latitude, position.coords.longitude, true);
+      },
       () => {
-        this.locationStatus = 'No se pudo acceder a tu ubicación. Elegí el punto haciendo clic en el mapa.';
+        this.mapStatus = 'No se pudo acceder a tu ubicación. Elegí el punto haciendo clic en el mapa.';
       },
       { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
     );
+  }
+
+  private removeMap(): void {
+    this.map?.remove();
+    this.map = undefined;
+    this.draftMarker = undefined;
   }
 
   private extractErrorMessage(err: any): string {
