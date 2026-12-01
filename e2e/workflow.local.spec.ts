@@ -370,7 +370,7 @@ test.describe('Flujos E2E de reservas y estadías', () => {
 
   test('separa Check-in de Estadías y marca la opción activa en el menú lateral', async ({ page }) => {
     await page.goto('/#/dashboard/check-in');
-    await expect(page.getByRole('heading', { name: '🛏️ Check-in', level: 1 })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Check-in', level: 1 })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Mis estadías' })).toHaveCount(0);
     await page.getByRole('button', { name: 'Abrir menú' }).click();
     const checkInLink = page.getByRole('link', { name: 'Check-in', exact: true });
@@ -379,7 +379,7 @@ test.describe('Flujos E2E de reservas y estadías', () => {
     const staysLink = page.getByRole('link', { name: 'Estadías', exact: true });
     await staysLink.click();
     await expect(page).toHaveURL(/#\/dashboard\/stays$/);
-    await expect(page.getByRole('heading', { name: '🛏️ Estadías', level: 1 })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Estadías', level: 1 })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Mis estadías' })).toBeVisible();
     await expect(page.locator('select[formcontrolname="departmentId"]')).toHaveCount(0);
     await page.getByRole('button', { name: 'Abrir menú' }).click();
