@@ -141,12 +141,20 @@ export class TutorialService {
   // COMPLEXES
   // ==========================================
 
-  createComplex(nombre: string, ubicacion: string, descripcion: string = ''): TutorialComplex {
+  createComplex(
+    nombre: string,
+    ubicacion: string,
+    descripcion: string = '',
+    latitud: number | null = null,
+    longitud: number | null = null
+  ): TutorialComplex {
     const complex: TutorialComplex = {
       id: ++this._complexId,
       nombre,
       ubicacion,
       descripcion,
+      latitud,
+      longitud,
       createdAt: this.currentTime()
     };
     this._complexes.set([...this._complexes(), complex]);

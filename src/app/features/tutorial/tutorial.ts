@@ -1,9 +1,13 @@
-import { Component, inject, signal, computed, HostListener } from '@angular/core';
+import { Component, ElementRef, inject, signal, computed, HostListener, OnDestroy, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
+import * as L from 'leaflet';
+import { of, Subscription } from 'rxjs';
+import { catchError, timeout } from 'rxjs/operators';
 import { TutorialService } from '../../services/tutorial/tutorial.service';
 import { DateControllerService } from '../../services/tutorial/date-controller.service';
+import { ReverseGeocodingService } from '../../services/reverse-geocoding.service';
 import { ReplaceNewlinesPipe } from '../../shared/replace-newlines-pipe/replace-newlines-pipe';
 import {
   TutorialComplex,
@@ -65,10 +69,23 @@ type TutorialAvailabilityAssessment = {
   templateUrl: './tutorial.html',
   styleUrl: './tutorial.css'
 })
-export class TutorialComponent {
+export class TutorialComponent implements OnDestroy {
   private router = inject(Router);
   private tutorialService = inject(TutorialService);
   private dateController = inject(DateControllerService);
+  private reverseGeocoding = inject(ReverseGeocodingService);
+  private map?: L.Map;
+  private draftMarker?: L.CircleMarker;
+  private reverseGeocodeSubscription?: Subscription;
+  private reverseGeocodeRequestId = 0;
+  private addressEditVersion = 0;
+  private currentLocationRequestId = 0;
+  private readonly fallbackMapCenter: L.LatLngExpression = [-34.6037, -58.3816];
+
+  @ViewChild('tutorialLocationMap')
+  set tutorialLocationMap(element: ElementRef<HTMLDivElement> | undefined) {
+    if (element && this.isLocationModalOpen()) this.initializeLocationMap(element.nativeElement);
+  }
 
   // Navigation
   currentSection = signal<TutorialSection>('welcome');
@@ -328,7 +345,14 @@ export class TutorialComponent {
   useReservanteAsTenant = signal(false);
 
   // Form data for interactive flow
-  complexForm = signal({ nombre: '', ubicacion: '', descripcion: '' });
+  complexForm = signal({ nombre: '', ubicacion: '', descripcion: '', latitud: null as number | null, longitud: null as number | null });
+  isLocationModalOpen = signal(false);
+  isResolvingLocation = signal(false);
+  isLocating = signal(false);
+  draftLocation = signal<{ latitud: number; longitud: number } | null>(null);
+  locationStatus = signal('Escribí una dirección o elegí un punto en el mapa.');
+  mapStatus = signal('');
+  mapTileStatus = signal('');
   departmentForm = signal({
     nombre: '',
     numeroHabitaciones: 1,
@@ -400,11 +424,17 @@ export class TutorialComponent {
     });
   }
 
+  ngOnDestroy(): void {
+    this.removeLocationMap();
+    this.reverseGeocodeSubscription?.unsubscribe();
+  }
+
   // ==========================================
   // NAVIGATION
   // ==========================================
 
   navigate(section: TutorialSection): void {
+    if (section !== 'complexes' && this.isLocationModalOpen()) this.closeLocationMap();
     this.currentSection.set(section);
     this.mobileSidebarOpen.set(false);
   }
@@ -428,6 +458,11 @@ export class TutorialComponent {
   @HostListener('window:resize')
   onResize(): void {
     this.isMobile.set(window.innerWidth < 1024);
+  }
+
+  @HostListener('document:keydown.escape')
+  onEscapeLocationMap(): void {
+    if (this.isLocationModalOpen()) this.closeLocationMap();
   }
 
   // ==========================================
@@ -605,7 +640,8 @@ export class TutorialComponent {
   startInteractiveFlow(): void {
     this.tutorialService.resetAll();
     this.dateController.resetToReal();
-    this.complexForm.set({ nombre: '', ubicacion: '', descripcion: '' });
+    this.closeLocationMap();
+    this.complexForm.set({ nombre: '', ubicacion: '', descripcion: '', latitud: null, longitud: null });
     this.departmentForm.set({
       nombre: '', numeroHabitaciones: 1, precioPorNoche: 10000,
       baseCalculoSenia: 'RESERVATION_TOTAL', porcentajeSeniaRequerida: 20,
@@ -684,10 +720,11 @@ export class TutorialComponent {
 
   autoFillComplexForm(): void {
     const filled = this.tutorialService.autoFillComplex();
-    this.complexForm.set(filled);
+    this.complexForm.update(form => ({ ...form, ...filled }));
   }
 
   autoFillComplexPanel(): void {
+    if (this.isResolvingLocation()) return;
     this.autoFillComplexForm();
     this.complexPanelSuccess.set('');
   }
@@ -698,7 +735,7 @@ export class TutorialComponent {
       this.showInfoModal(' Campos requeridos', 'Completá al menos el nombre y la ubicación del complejo.');
       return;
     }
-    const complex = this.tutorialService.createComplex(form.nombre, form.ubicacion, form.descripcion);
+    const complex = this.tutorialService.createComplex(form.nombre, form.ubicacion, form.descripcion, form.latitud, form.longitud);
     this.selectedComplexId.set(complex.id);
     this.flowStep.set(1);
 
@@ -717,8 +754,10 @@ export class TutorialComponent {
       this.complexPanelSuccess.set('Completá el nombre y la ubicación del complejo.');
       return;
     }
-    this.tutorialService.createComplex(form.nombre.trim(), form.ubicacion.trim(), form.descripcion.trim());
-    this.complexForm.set({ nombre: '', ubicacion: '', descripcion: '' });
+    if (this.isResolvingLocation()) return;
+    this.tutorialService.createComplex(form.nombre.trim(), form.ubicacion.trim(), form.descripcion.trim(), form.latitud, form.longitud);
+    this.complexForm.set({ nombre: '', ubicacion: '', descripcion: '', latitud: null, longitud: null });
+    this.locationStatus.set('Escribí una dirección o elegí un punto en el mapa.');
     this.complexPanelSuccess.set('Complejo creado correctamente.');
   }
 
@@ -1881,8 +1920,173 @@ export class TutorialComponent {
 
   // Complex form
   setComplexNombre(v: string): void { this.complexForm.update(f => ({...f, nombre: v})); }
-  setComplexUbicacion(v: string): void { this.complexForm.update(f => ({...f, ubicacion: v})); }
+  setComplexUbicacion(v: string): void {
+    this.addressEditVersion++;
+    this.complexForm.update(f => ({...f, ubicacion: v}));
+  }
   setComplexDescripcion(v: string): void { this.complexForm.update(f => ({...f, descripcion: v})); }
+
+  removeSelectedMapLocation(): void {
+    if (this.isResolvingLocation()) return;
+    this.complexForm.update(form => ({ ...form, latitud: null, longitud: null }));
+    this.locationStatus.set('Punto de mapa quitado. Solo se guardará la dirección escrita.');
+  }
+
+  openLocationMap(): void {
+    if (this.isResolvingLocation()) return;
+    const form = this.complexForm();
+    this.draftLocation.set(typeof form.latitud === 'number' && typeof form.longitud === 'number'
+      ? { latitud: form.latitud, longitud: form.longitud }
+      : null);
+    this.isLocationModalOpen.set(true);
+    this.mapStatus.set(this.draftLocation()
+      ? 'Ajustá el punto si hace falta y confirmá para guardar los cambios.'
+      : 'Buscando tu ubicación; también podés mover el mapa manualmente.');
+    if (!this.draftLocation()) this.requestCurrentLocation();
+  }
+
+  closeLocationMap(): void {
+    this.isLocationModalOpen.set(false);
+    this.currentLocationRequestId++;
+    this.isLocating.set(false);
+    this.removeLocationMap();
+    this.draftLocation.set(null);
+  }
+
+  confirmLocation(): void {
+    const location = this.draftLocation();
+    if (!location || this.isResolvingLocation()) return;
+    const requestId = ++this.reverseGeocodeRequestId;
+    const addressEditVersion = this.addressEditVersion;
+    this.complexForm.update(form => ({
+      ...form,
+      latitud: location.latitud,
+      longitud: location.longitud,
+      ubicacion: 'Ubicación seleccionada en el mapa'
+    }));
+    this.isResolvingLocation.set(true);
+    this.locationStatus.set('Cargando ubicación...');
+    this.closeLocationMap();
+    this.reverseGeocodeSubscription?.unsubscribe();
+    this.reverseGeocodeSubscription = this.reverseGeocoding.reverseGeocode(location.latitud, location.longitud).pipe(
+      timeout({ first: 15000 }),
+      catchError(() => of(null))
+    ).subscribe(address => {
+      if (requestId !== this.reverseGeocodeRequestId) return;
+      this.isResolvingLocation.set(false);
+      if (addressEditVersion !== this.addressEditVersion) {
+        this.locationStatus.set('Dirección editada manualmente; se conservará el texto ingresado.');
+        return;
+      }
+      this.complexForm.update(form => ({ ...form, ubicacion: address || 'Ubicación seleccionada en el mapa' }));
+      this.locationStatus.set(address
+        ? 'Dirección sugerida por OpenStreetMap. Revisala y editála si hace falta.'
+        : 'No encontramos una calle para este punto. Se guardará el punto del mapa; también podés escribir una dirección.');
+    });
+  }
+
+  updateDraftLocation(latitud: number, longitud: number, centerMap = false): void {
+    if (!Number.isFinite(latitud) || !Number.isFinite(longitud)) return;
+    if (!centerMap && this.isLocating()) {
+      this.currentLocationRequestId++;
+      this.isLocating.set(false);
+    }
+    this.draftLocation.set({ latitud, longitud });
+    if (!this.map) return;
+    if (centerMap) this.map.setView([latitud, longitud], 15);
+    if (!this.draftMarker) {
+      this.draftMarker = L.circleMarker([latitud, longitud], {
+        radius: 9,
+        color: '#065f46',
+        weight: 3,
+        fillColor: '#34d399',
+        fillOpacity: 0.8
+      }).addTo(this.map);
+    } else {
+      this.draftMarker.setLatLng([latitud, longitud]);
+    }
+    this.mapStatus.set(`Punto seleccionado: ${latitud.toFixed(5)}, ${longitud.toFixed(5)}.`);
+  }
+
+  onUseCurrentLocation(): void {
+    if (this.isLocating()) return;
+    this.mapStatus.set('Buscando tu ubicación…');
+    this.requestCurrentLocation();
+  }
+
+  private initializeLocationMap(mapElement: HTMLDivElement): void {
+    this.removeLocationMap();
+    const initialLocation = this.draftLocation();
+    this.map = L.map(mapElement, { scrollWheelZoom: false }).setView(
+      initialLocation ? [initialLocation.latitud, initialLocation.longitud] : this.fallbackMapCenter,
+      initialLocation ? 15 : 5
+    );
+    this.mapTileStatus.set('Cargando mapa...');
+    let tileLoadFailed = false;
+    const tileLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      updateWhenZooming: false,
+      updateWhenIdle: true,
+      keepBuffer: 3,
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+    });
+    tileLayer.on('loading', () => {
+      tileLoadFailed = false;
+      this.mapTileStatus.set('Cargando mapa...');
+    });
+    tileLayer.on('load', () => {
+      if (!tileLoadFailed) this.mapTileStatus.set('');
+    });
+    tileLayer.on('tileerror', () => {
+      tileLoadFailed = true;
+      this.mapTileStatus.set('Algunas partes del mapa no se pudieron cargar; podés seguir eligiendo el punto.');
+    });
+    tileLayer.addTo(this.map);
+    this.map.on('click', event => this.updateDraftLocation(event.latlng.lat, event.latlng.lng));
+    if (initialLocation) this.updateDraftLocation(initialLocation.latitud, initialLocation.longitud);
+    setTimeout(() => this.map?.invalidateSize(), 100);
+  }
+
+  private requestCurrentLocation(): void {
+    if (!window.isSecureContext) {
+      this.isLocating.set(false);
+      this.mapStatus.set('El navegador solo permite ubicación en HTTPS o localhost. Elegí el punto manualmente en el mapa.');
+      return;
+    }
+    if (!navigator.geolocation) {
+      this.isLocating.set(false);
+      this.mapStatus.set('No se pudo detectar tu ubicación. Elegí el punto haciendo clic en el mapa.');
+      return;
+    }
+    const requestId = ++this.currentLocationRequestId;
+    this.isLocating.set(true);
+    navigator.geolocation.getCurrentPosition(
+      position => {
+        if (requestId !== this.currentLocationRequestId) return;
+        this.isLocating.set(false);
+        if (!this.isLocationModalOpen()) return;
+        this.updateDraftLocation(position.coords.latitude, position.coords.longitude, true);
+      },
+      error => {
+        if (requestId !== this.currentLocationRequestId) return;
+        this.isLocating.set(false);
+        if (error.code === 1) {
+          this.mapStatus.set('El navegador no permitió acceder a tu ubicación. Revisá el permiso del sitio o elegí el punto manualmente.');
+        } else if (error.code === 3) {
+          this.mapStatus.set('La búsqueda de ubicación tardó demasiado. Podés volver a intentarlo o elegir el punto manualmente.');
+        } else {
+          this.mapStatus.set('No se pudo obtener tu ubicación. Comprobá el servicio de ubicación o elegí el punto manualmente.');
+        }
+      },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
+    );
+  }
+
+  private removeLocationMap(): void {
+    this.map?.remove();
+    this.map = undefined;
+    this.draftMarker = undefined;
+  }
 
   // Department form
   setDeptNombre(v: string): void { this.departmentForm.update(f => ({...f, nombre: v})); }

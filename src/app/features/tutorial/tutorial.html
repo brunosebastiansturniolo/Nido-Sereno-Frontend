@@ -1127,40 +1127,86 @@
       <div class="bg-white rounded-xl shadow p-4 lg:p-6 mb-6">
         <h2 class="text-lg font-semibold text-gray-700 mb-4">Crear complejo</h2>
         <div class="grid grid-cols-1 md:grid-cols-3 gap-3 lg:gap-4">
-          <label class="text-sm font-medium text-gray-700">Nombre *
-            <input type="text" [ngModel]="complexForm().nombre" (ngModelChange)="setComplexNombre($event)" placeholder="Ej: Los Arrayanes" class="mt-1 w-full px-3 py-2.5 lg:py-2 border rounded-lg text-base lg:text-sm" />
-          </label>
-          <label class="text-sm font-medium text-gray-700">Ubicación *
-            <input type="text" [ngModel]="complexForm().ubicacion" (ngModelChange)="setComplexUbicacion($event)" placeholder="Ej: Bariloche, Río Negro" class="mt-1 w-full px-3 py-2.5 lg:py-2 border rounded-lg text-base lg:text-sm" />
-          </label>
-          <label class="text-sm font-medium text-gray-700">Descripción
-            <textarea [ngModel]="complexForm().descripcion" (ngModelChange)="setComplexDescripcion($event)" rows="1" placeholder="Opcional" class="mt-1 w-full px-3 py-2.5 lg:py-2 border rounded-lg text-base lg:text-sm"></textarea>
-          </label>
-        </div>
-        <p *ngIf="complexPanelSuccess()" class="mt-3 text-sm text-emerald-700">{{ complexPanelSuccess() }}</p>
-        <div class="mt-4 flex flex-wrap gap-2">
-          <button type="button" (click)="autoFillComplexPanel()" class="px-5 py-2.5 lg:py-2 bg-amber-400 hover:bg-amber-500 text-amber-900 rounded-lg font-semibold text-base lg:text-sm"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-dice"></use></svg> Rellenar con ejemplo</button>
-          <button type="button" (click)="createComplexFromPanel()" class="px-5 py-2.5 lg:py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-semibold text-base lg:text-sm">Crear complejo</button>
-        </div>
-      </div>
-
-      <section aria-labelledby="tutorial-location-title" data-testid="tutorial-location-guide" class="mb-6 rounded-xl border border-emerald-200 bg-emerald-50 p-4 lg:p-5">
-        <div class="flex items-start gap-3">
-          <svg class="mt-0.5 size-6 shrink-0 text-emerald-700" aria-hidden="true"><use href="nido-sereno-icons.svg#icon-map-pin"></use></svg>
           <div>
-            <h2 id="tutorial-location-title" class="text-lg font-semibold text-emerald-950">Ubicación manual o con mapa</h2>
-            <p class="mt-1 text-sm text-emerald-900">En la aplicación real podés escribir la dirección o abrir “Mapa” para elegir el punto del complejo.</p>
+            <label for="tutorial-complex-name-input" class="mb-1 block text-sm font-medium text-gray-700">Nombre</label>
+            <input id="tutorial-complex-name-input" type="text" [ngModel]="complexForm().nombre" (ngModelChange)="setComplexNombre($event)" placeholder="Nombre" class="w-full px-3 lg:px-4 py-2.5 lg:py-2 border rounded-lg placeholder:text-gray-400 placeholder:italic text-base lg:text-sm" />
+          </div>
+          <div>
+            <label for="tutorial-complex-location-input" class="mb-1 block text-sm font-medium text-gray-700">Ubicación</label>
+            <div class="flex gap-2">
+              <input id="tutorial-complex-location-input" type="text" [ngModel]="complexForm().ubicacion" (ngModelChange)="setComplexUbicacion($event)" aria-label="Ubicación" placeholder="Calle y altura, ciudad" class="min-w-0 flex-1 px-3 lg:px-4 py-2.5 lg:py-2 border rounded-lg placeholder:text-gray-400 placeholder:italic text-base lg:text-sm" />
+              <button type="button" (click)="openLocationMap()" aria-label="Ubicar en mapa" [disabled]="isResolvingLocation()" class="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg border border-emerald-700 px-3 py-2 text-sm font-medium text-emerald-800 transition hover:bg-emerald-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 disabled:cursor-not-allowed disabled:opacity-50" data-testid="tutorial-open-location-map">
+                <svg class="size-5" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-map-pin"></use></svg>
+                <span>Mapa</span>
+              </button>
+            </div>
+            <div *ngIf="complexForm().latitud !== null && complexForm().longitud !== null; else tutorialTextOnlyLocation" class="mt-2 rounded-lg border border-emerald-200 bg-emerald-50 p-3" data-testid="tutorial-map-location-attached">
+              <div class="flex items-start gap-2">
+                <svg class="mt-0.5 size-5 shrink-0 text-emerald-800" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-map-pin"></use></svg>
+                <div class="min-w-0">
+                  <p class="text-sm font-semibold text-emerald-900">Punto del mapa adjunto</p>
+                  <p class="text-xs text-emerald-800">Latitud {{ complexForm().latitud | number:'1.5-5' }}, longitud {{ complexForm().longitud | number:'1.5-5' }}</p>
+                  <p class="text-xs text-emerald-800">Se guarda junto a la dirección escrita; podés revisar ambos por separado.</p>
+                </div>
+              </div>
+              <div class="mt-2 flex flex-wrap gap-2 pl-7">
+                <button type="button" (click)="openLocationMap()" [disabled]="isResolvingLocation()" class="rounded-md border border-emerald-700 px-2.5 py-1.5 text-xs font-medium text-emerald-900 hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-50" data-testid="tutorial-review-map-location">Revisar punto</button>
+                <button type="button" (click)="removeSelectedMapLocation()" [disabled]="isResolvingLocation()" class="rounded-md border border-gray-400 px-2.5 py-1.5 text-xs font-medium text-gray-700 hover:bg-white disabled:cursor-not-allowed disabled:opacity-50" data-testid="tutorial-remove-map-location">Quitar punto; guardar solo dirección</button>
+              </div>
+            </div>
+            <ng-template #tutorialTextOnlyLocation>
+              <p class="mt-2 text-xs text-gray-600" data-testid="tutorial-text-location-only">Solo se guardará la dirección escrita; no hay un punto del mapa adjunto.</p>
+            </ng-template>
+          </div>
+          <div>
+            <label for="tutorial-complex-description-input" class="mb-1 block text-sm font-medium text-gray-700">Descripción</label>
+            <input id="tutorial-complex-description-input" type="text" [ngModel]="complexForm().descripcion" (ngModelChange)="setComplexDescripcion($event)" placeholder="Descripción (opcional)" class="w-full px-3 lg:px-4 py-2.5 lg:py-2 border rounded-lg placeholder:text-gray-400 placeholder:italic text-base lg:text-sm" />
           </div>
         </div>
-        <ol class="mt-4 grid grid-cols-1 gap-3 text-sm text-gray-700 md:grid-cols-3">
-          <li class="rounded-lg bg-white p-3"><strong class="text-emerald-900">1. Elegí el método.</strong> Escribí una dirección, o abrí el mapa. El navegador puede pedir permiso para centrarlo en tu ubicación; si no lo das, podés mover el mapa y elegir el punto manualmente.</li>
-          <li class="rounded-lg bg-white p-3"><strong class="text-emerald-900">2. Confirmá el punto.</strong> Elegí un lugar y tocá “Confirmar ubicación”. “Cancelar” descarta el punto provisional y no cambia el formulario.</li>
-          <li class="rounded-lg bg-white p-3"><strong class="text-emerald-900">3. Revisá la dirección.</strong> OpenStreetMap/Nominatim puede sugerir calle y altura; podés corregir el texto. Si no encuentra una dirección, el punto igual se conserva con una etiqueta descriptiva.</li>
-        </ol>
-        <p class="mt-3 text-sm text-gray-700"><strong>Qué se guarda:</strong> la dirección va en <code>ubicacion</code>; al confirmar el mapa también se guardan <code>latitud</code> y <code>longitud</code>. Si escribís solo una dirección, las coordenadas quedan vacías. Si corregís la dirección después de elegir el punto, se conservan las coordenadas.</p>
-        <p class="mt-3 rounded-lg border border-emerald-100 bg-white p-3 text-sm text-gray-700">En la aplicación real, el mapa y la búsqueda de dirección consultan servicios públicos desde el navegador: no pasan por el backend ni generan invocaciones de Cloud Run. No tienen cobro por consulta en este flujo, pero dependen de las políticas, límites y disponibilidad de OpenStreetMap/Nominatim.</p>
-        <p class="mt-2 text-xs text-emerald-800">Esta guía usa ejemplos en memoria: no solicita tu ubicación, no carga mapas ni realiza consultas externas.</p>
-      </section>
+        <span *ngIf="complexForm().latitud !== null && complexForm().longitud !== null" class="sr-only" data-testid="tutorial-selected-complex-coordinates"
+          [attr.data-latitude]="complexForm().latitud" [attr.data-longitude]="complexForm().longitud" aria-hidden="true"></span>
+        <p *ngIf="isResolvingLocation()" class="mt-3 flex items-center gap-2 text-xs text-emerald-800" role="status" aria-live="polite" data-testid="tutorial-location-geocoding-loading">
+          <span class="location-spinner" aria-hidden="true"></span>
+          Cargando ubicación...
+        </p>
+        <p *ngIf="!isResolvingLocation()" class="mt-3 text-xs text-gray-500" role="status" aria-live="polite" data-testid="tutorial-location-status">
+          {{ locationStatus() }} La sugerencia de dirección usa datos de <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer" class="underline">OpenStreetMap / Nominatim</a>.
+        </p>
+        <p *ngIf="complexPanelSuccess()" class="mt-3 text-sm text-emerald-700">{{ complexPanelSuccess() }}</p>
+        <div class="mt-4 flex flex-wrap gap-2">
+          <button type="button" (click)="autoFillComplexPanel()" [disabled]="isResolvingLocation()" class="px-5 py-2.5 lg:py-2 bg-amber-400 hover:bg-amber-500 text-amber-900 rounded-lg font-semibold text-base lg:text-sm disabled:cursor-not-allowed disabled:opacity-50"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-dice"></use></svg> Rellenar con ejemplo</button>
+          <button type="button" (click)="createComplexFromPanel()" [disabled]="isResolvingLocation()" class="px-5 py-2.5 lg:py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-semibold text-base lg:text-sm disabled:cursor-not-allowed disabled:opacity-50">Crear complejo</button>
+        </div>
+        <div *ngIf="isLocationModalOpen()" class="location-modal-backdrop" (click)="$event.target === $event.currentTarget && closeLocationMap()">
+          <section class="location-modal" role="dialog" aria-modal="true" aria-labelledby="tutorial-location-title" data-testid="tutorial-location-map-modal">
+            <header class="flex items-start justify-between gap-3 border-b border-emerald-100 p-4 sm:px-6">
+              <div>
+                <h3 id="tutorial-location-title" class="text-lg font-semibold text-gray-800">Ubicar complejo en el mapa</h3>
+                <p class="mt-1 text-sm text-gray-500">Tocá el mapa para elegir el punto y confirmalo para guardarlo.</p>
+              </div>
+              <button type="button" (click)="closeLocationMap()" aria-label="Cerrar mapa" class="rounded-lg p-2 text-gray-500 hover:bg-gray-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-700">
+                <svg class="size-5" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-x"></use></svg>
+              </button>
+            </header>
+            <div class="location-modal-content">
+              <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <p class="text-sm text-gray-600" role="status" aria-live="polite" data-testid="tutorial-map-location-status">{{ mapStatus() }}</p>
+                <button type="button" (click)="onUseCurrentLocation()" [disabled]="isLocating()" class="inline-flex items-center gap-2 rounded-lg border border-emerald-700 px-3 py-2 text-sm font-medium text-emerald-800 hover:bg-emerald-50 disabled:cursor-wait disabled:opacity-60" data-testid="tutorial-use-current-location">
+                  <span *ngIf="isLocating()" class="location-spinner" aria-hidden="true"></span>
+                  {{ isLocating() ? 'Buscando ubicación...' : 'Usar mi ubicación' }}
+                </button>
+              </div>
+              <div #tutorialLocationMap id="tutorial-complex-location-map" class="complex-location-map" role="application" aria-label="Mapa para seleccionar la ubicación del complejo"></div>
+              <p *ngIf="mapTileStatus()" class="mt-2 text-xs text-amber-800" role="status" aria-live="polite" data-testid="tutorial-map-tile-status">{{ mapTileStatus() }}</p>
+              <p class="mt-2 text-xs text-gray-500">La dirección sugerida puede editarse luego en el formulario. Mapa: OpenStreetMap.</p>
+            </div>
+            <footer class="flex flex-col-reverse gap-2 border-t border-emerald-100 p-4 sm:flex-row sm:justify-end sm:px-6">
+              <button type="button" (click)="closeLocationMap()" class="min-h-11 rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">Cancelar</button>
+              <button type="button" (click)="confirmLocation()" [disabled]="!draftLocation()" class="min-h-11 rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-50" data-testid="tutorial-confirm-map-location">Confirmar ubicación</button>
+            </footer>
+          </section>
+        </div>
+      </div>
 
       <div class="bg-white rounded-xl shadow overflow-hidden">
         <h2 class="p-4 lg:p-6 text-lg font-semibold text-gray-700">Mis complejos</h2>
@@ -1168,7 +1214,7 @@
         <div *ngIf="complexes().length > 0" class="overflow-x-auto">
           <table class="w-full text-sm text-left">
             <thead class="bg-gray-50 text-gray-600"><tr><th class="px-4 py-3">Nombre</th><th class="px-4 py-3">Ubicación</th><th class="px-4 py-3">Descripción</th><th class="px-4 py-3">Departamentos</th></tr></thead>
-            <tbody><tr *ngFor="let c of complexes()" class="border-t hover:bg-gray-50"><td class="px-4 py-3 font-semibold">{{ c.nombre }}</td><td class="px-4 py-3">{{ c.ubicacion }}</td><td class="px-4 py-3">{{ c.descripcion || '—' }}</td><td class="px-4 py-3">{{ getDeptCountForComplex(c.id) }}</td></tr></tbody>
+            <tbody><tr *ngFor="let c of complexes()" class="border-t hover:bg-gray-50" data-testid="tutorial-complex-location-row" [attr.data-latitude]="c.latitud" [attr.data-longitude]="c.longitud"><td class="px-4 py-3 font-semibold">{{ c.nombre }}</td><td class="px-4 py-3">{{ c.ubicacion }}</td><td class="px-4 py-3">{{ c.descripcion || '—' }}</td><td class="px-4 py-3">{{ getDeptCountForComplex(c.id) }}</td></tr></tbody>
           </table>
         </div>
       </div>

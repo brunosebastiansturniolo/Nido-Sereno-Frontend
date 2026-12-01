@@ -1,8 +1,10 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
+import { of } from 'rxjs';
 import { TutorialService } from '../../services/tutorial/tutorial.service';
 import { DateControllerService } from '../../services/tutorial/date-controller.service';
+import { ReverseGeocodingService } from '../../services/reverse-geocoding.service';
 import { TutorialComponent } from './tutorial';
 
 describe('TutorialComponent reservation pricing', () => {
@@ -56,7 +58,8 @@ describe('TutorialComponent reservation pricing', () => {
             simulatedDateDisplay: () => '10 de enero de 2025',
             getDateStrOffset: (days: number) => `2025-01-${String(10 + days).padStart(2, '0')}`
           }
-        }
+        },
+        { provide: ReverseGeocodingService, useValue: { reverseGeocode: () => of(null) } }
       ]
     });
     component = TestBed.runInInjectionContext(() => new TutorialComponent());
@@ -102,6 +105,44 @@ describe('TutorialComponent reservation pricing', () => {
     expect(component.getDepartmentConditionIcon('MINOR_DAMAGE')).toBe('icon-alert-triangle');
     expect(component.getDepartmentConditionIcon('MAJOR_DAMAGE')).toBe('icon-x');
     expect(component.getDepartmentConditionIcon('CLEANING_REQUIRED')).toBe('icon-broom');
+  });
+
+  it('keeps map coordinates when the tutorial location text is edited and stores both in memory', () => {
+    const tutorialService = TestBed.inject(TutorialService) as any;
+    const createComplex = jasmine.createSpy().and.returnValue({ id: 1 });
+    tutorialService.createComplex = createComplex;
+    component.complexForm.set({
+      nombre: 'Complejo demo',
+      ubicacion: 'Dirección sugerida',
+      descripcion: 'Descripción',
+      latitud: -41.1335,
+      longitud: -71.3103
+    });
+
+    component.setComplexUbicacion('Dirección corregida');
+    component.createComplexFromPanel();
+
+    expect(createComplex).toHaveBeenCalledOnceWith('Complejo demo', 'Dirección corregida', 'Descripción', -41.1335, -71.3103);
+  });
+
+  it('removes the map point without changing the tutorial address', () => {
+    const tutorialService = TestBed.inject(TutorialService) as any;
+    const createComplex = jasmine.createSpy().and.returnValue({ id: 1 });
+    tutorialService.createComplex = createComplex;
+    component.complexForm.set({
+      nombre: 'Complejo demo',
+      ubicacion: 'Dirección corregida',
+      descripcion: 'Descripción',
+      latitud: -41.1335,
+      longitud: -71.3103
+    });
+
+    component.removeSelectedMapLocation();
+    expect(component.locationStatus()).toContain('Solo se guardará la dirección escrita');
+
+    component.createComplexFromPanel();
+
+    expect(createComplex).toHaveBeenCalledOnceWith('Complejo demo', 'Dirección corregida', 'Descripción', null, null);
   });
 
   it('passes the kitchen selection into the simulated department', () => {

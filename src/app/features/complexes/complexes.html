@@ -24,6 +24,23 @@
             <span>Mapa</span>
           </button>
         </div>
+        <div *ngIf="selectedLocation as location; else textOnlyLocation" class="mt-2 rounded-lg border border-emerald-200 bg-emerald-50 p-3" data-testid="map-location-attached">
+          <div class="flex items-start gap-2">
+            <svg class="mt-0.5 size-5 shrink-0 text-emerald-800" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-map-pin"></use></svg>
+            <div class="min-w-0">
+              <p class="text-sm font-semibold text-emerald-900">Punto del mapa adjunto</p>
+              <p class="text-xs text-emerald-800">Latitud {{ location.latitud | number:'1.5-5' }}, longitud {{ location.longitud | number:'1.5-5' }}</p>
+              <p class="text-xs text-emerald-800">Se guarda junto a la dirección escrita; podés revisar ambos por separado.</p>
+            </div>
+          </div>
+          <div class="mt-2 flex flex-wrap gap-2 pl-7">
+            <button type="button" (click)="openLocationMap()" [disabled]="isResolvingLocation" class="rounded-md border border-emerald-700 px-2.5 py-1.5 text-xs font-medium text-emerald-900 hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-50" data-testid="review-map-location">Revisar punto</button>
+            <button type="button" (click)="removeSelectedMapLocation()" [disabled]="isResolvingLocation" class="rounded-md border border-gray-400 px-2.5 py-1.5 text-xs font-medium text-gray-700 hover:bg-white disabled:cursor-not-allowed disabled:opacity-50" data-testid="remove-map-location">Quitar punto; guardar solo dirección</button>
+          </div>
+        </div>
+        <ng-template #textOnlyLocation>
+          <p class="mt-2 text-xs text-gray-600" data-testid="text-location-only">Solo se guardará la dirección escrita; no hay un punto del mapa adjunto.</p>
+        </ng-template>
         <p *ngIf="createForm.hasError('locationRequired') && createForm.touched" class="mt-1 text-xs text-red-600" data-testid="location-required-error">
           Escribí una dirección o seleccioná un punto en el mapa.
         </p>

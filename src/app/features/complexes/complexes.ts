@@ -88,6 +88,12 @@ export class ComplexesComponent implements OnDestroy, OnInit {
     return typeof latitud === 'number' && typeof longitud === 'number' ? { latitud, longitud } : null;
   }
 
+  removeSelectedMapLocation(): void {
+    if (this.isResolvingLocation) return;
+    this.createForm.patchValue({ latitud: null, longitud: null }, { emitEvent: false });
+    this.locationStatus = 'Punto de mapa quitado. Solo se guardará la dirección escrita.';
+  }
+
   openLocationMap(): void {
     if (this.isResolvingLocation) return;
     this.draftLocation = this.selectedLocation;
@@ -157,9 +163,10 @@ export class ComplexesComponent implements OnDestroy, OnInit {
         }).addTo(this.map);
       }
     }
+    const coordinates = `${latitud.toFixed(5)}, ${longitud.toFixed(5)}`;
     this.mapStatus = centerMap
-      ? 'Ubicación actual encontrada. Confirmá para guardarla o elegí otro punto.'
-      : 'Punto seleccionado. Confirmá para guardarlo.';
+      ? `Ubicación actual encontrada: ${coordinates}. Confirmá para guardarla o elegí otro punto.`
+      : `Punto seleccionado: ${coordinates}. Confirmá para guardarlo.`;
   }
 
   onUseCurrentLocation(): void {

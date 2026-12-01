@@ -418,6 +418,14 @@ test.describe('Flujos E2E de reservas y estadías', () => {
     await expect(selectedCoordinates).not.toHaveAttribute('data-latitude', '-41.1335');
     const selectedLatitude = Number(await selectedCoordinates.getAttribute('data-latitude'));
     const selectedLongitude = Number(await selectedCoordinates.getAttribute('data-longitude'));
+    const attachedLocation = page.getByTestId('map-location-attached');
+    await expect(attachedLocation).toContainText('Punto del mapa adjunto');
+    await expect(attachedLocation).toContainText(`Latitud ${selectedLatitude.toFixed(5)}`);
+    await expect(attachedLocation).toContainText(`longitud ${selectedLongitude.toFixed(5)}`);
+    await page.getByTestId('review-map-location').click();
+    await expect(mapModal).toBeVisible();
+    await expect(page.getByTestId('map-location-status')).toContainText(`${selectedLatitude.toFixed(5)}, ${selectedLongitude.toFixed(5)}`);
+    await page.getByRole('button', { name: 'Cancelar' }).click();
     await page.getByPlaceholder('Nombre').fill(uiComplexName);
     const locationInput = page.getByPlaceholder('Calle y altura, ciudad');
     await expect(locationInput).toHaveValue('Av. Exequiel Bustillo 1234, San Carlos de Bariloche, Río Negro, Argentina');

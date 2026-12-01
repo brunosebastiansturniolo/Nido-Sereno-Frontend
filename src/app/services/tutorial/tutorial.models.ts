@@ -5,6 +5,8 @@ export interface TutorialComplex {
   nombre: string;
   ubicacion: string;
   descripcion: string;
+  latitud?: number | null;
+  longitud?: number | null;
   createdAt: string;
 }
 

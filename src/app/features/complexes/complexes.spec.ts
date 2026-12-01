@@ -63,6 +63,27 @@ describe('ComplexesComponent location selection', () => {
     }));
   });
 
+  it('removes the map point without changing the address and creates a text-only location', () => {
+    component.createForm.patchValue({
+      nombre: 'Complejo',
+      ubicacion: 'Dirección corregida a mano',
+      latitud: -41.1335,
+      longitud: -71.3103
+    });
+
+    component.removeSelectedMapLocation();
+    expect(component.createForm.controls.ubicacion.value).toBe('Dirección corregida a mano');
+    expect(component.selectedLocation).toBeNull();
+    expect(component.locationStatus).toContain('Solo se guardará la dirección escrita');
+
+    component.onCreate();
+    expect(createComplexSpy).toHaveBeenCalledWith(jasmine.objectContaining({
+      ubicacion: 'Dirección corregida a mano',
+      latitud: null,
+      longitud: null
+    }));
+  });
+
   it('fills in the suggested address after a map point is selected', () => {
     spyOn(navigator.geolocation, 'getCurrentPosition').and.stub();
     component.openLocationMap();
