@@ -6,9 +6,9 @@
 
 ## Resumen
 
-No están automatizados todos los casos que definimos. Playwright lista **56 pruebas en 9 archivos**: 3 de autenticación, 2 de marca/imagen, 2 de iconos, 43 de complejos, departamentos, reservas y estadías, 3 del tutorial avanzado, 2 del selector de ubicación del tutorial y 1 de jerarquía. La ubicación se elige desde un modal, se confirma explícitamente y tiene pruebas de alineación en escritorio, carga de dirección y viewport móvil; el formulario del tutorial replica esta interacción con solicitudes de mapa simuladas en la prueba. También se hace visible si el punto está adjunto, permite revisarlo o quitarlo conservando solo el texto. Siguen pendientes funciones como cambios auditados de perfiles de inquilinos, pagos durante la estadía y alertas operativas.
+No están automatizados todos los casos que definimos. Playwright lista **58 pruebas en 9 archivos**: 3 de autenticación, 2 de marca/imagen, 2 de iconos, 45 de complejos, departamentos, reservas y estadías, 3 del tutorial avanzado, 2 del selector de ubicación del tutorial y 1 de jerarquía. La ubicación se elige desde un modal, se confirma explícitamente y tiene pruebas de alineación en escritorio, carga de dirección y viewport móvil; el formulario del tutorial replica esta interacción con solicitudes de mapa simuladas en la prueba. También se hace visible si el punto está adjunto, permite revisarlo o quitarlo conservando solo el texto. Siguen pendientes funciones como cambios auditados de perfiles de inquilinos, pagos durante la estadía y alertas operativas.
 
-La lista se obtuvo con `PLAYWRIGHT_LOCAL_STACK=true npx playwright test --list`; listar pruebas no implica que todas se hayan ejecutado. La última suite E2E local global completa registrada tuvo **37/37 aprobadas** el 29 de noviembre; el 1 de diciembre pasó `workflow.local.spec.ts` completa (**36/36**). En la revisión anterior pasaron los tres nuevos E2E de check-in y el caso existente de fecha distinta (**4/4**), `CheckInDateValidatorTest` (**2/2**) y `npm run build`; en esta actualización se revalidaron siete casos dirigidos de check-in (**7/7**, incluidos Express y el modal de éxito) y `npm run build` finalizó correctamente. La suite Maven completa compiló, pero no quedó verde: **74 pruebas, 7 fallas y 10 errores**; el contexto de Spring no conectó con PostgreSQL en `localhost:5433` y varias pruebas de servicio fallaron porque sus mocks no devuelven un departamento. No se repitió la suite E2E global.
+La lista se obtuvo con `PLAYWRIGHT_LOCAL_STACK=true npx playwright test --list`; listar pruebas no implica que todas se hayan ejecutado. La última suite E2E local global completa registrada tuvo **37/37 aprobadas** el 29 de noviembre; el 1 de diciembre pasó `workflow.local.spec.ts` completa (**36/36**). En la revisión anterior pasaron tres E2E nuevos de check-in y el caso existente de fecha distinta (**4/4**), `CheckInDateValidatorTest` (**2/2**) y `npm run build`; en esta actualización pasaron los dos E2E dirigidos de autocompletado y reservas elegibles/duplicidad (**2/2**), `StaysComponent` (**15/15**), `npm run build`, la lista de Playwright (**58 pruebas**) y `git diff --check`. La suite Maven completa compiló, pero no quedó verde: **74 pruebas, 7 fallas y 10 errores**; el contexto de Spring no conectó con PostgreSQL en `localhost:5433` y varias pruebas de servicio fallaron porque sus mocks no devuelven un departamento. No se repitió la suite E2E global.
 
 ### Cómo leer el estado
 
@@ -49,11 +49,13 @@ La lista se obtuvo con `PLAYWRIGHT_LOCAL_STACK=true npx playwright test --list`;
 |---|---|
 | `e2e/icons.spec.ts` | Comprueba que la interfaz use iconos SVG locales en vez de emojis y que el sprite se cargue en el tutorial. |
 
-### Complejos, departamentos, reservas y estadías — 43 pruebas
+### Complejos, departamentos, reservas y estadías — 45 pruebas
 
 | Caso E2E | Qué comprueba |
 |---|---|
 | Separación Check-in / Estadías | Comprueba que las secciones reales tengan rutas y opciones activas distintas. |
+| Autocompletar inquilinos | El botón superior rellena todas las fichas y cada botón dentro de la ficha rellena únicamente ese inquilino. |
+| Reservas elegibles para check-in | Solo lista reservas pendientes/confirmadas por llegar, excluye canceladas o con check-in realizado y confirma que el backend rechace un segundo check-in con un error de negocio. |
 | Confirmación exitosa de check-in | Tras registrar un check-in aparece un diálogo accesible con opciones para continuar en Check-in o abrir Estadías; comprueba ambas acciones y que la estadía creada figure en la lista. |
 | Crear complejo y elegir o escribir ubicación | Abre el mapa desde el botón junto a la dirección, confirma el punto y comprueba la dirección sugerida y persistida; el formulario identifica el punto adjunto y permite reabrir el mapa para revisar sus coordenadas; mide la alineación de los campos en escritorio y bloquea nuevas selecciones/envío mientras carga la dirección; en móvil mide el modal, verifica cancelar sin persistir y confirmar; otro caso crea el complejo con dirección manual y sin coordenadas. |
 | Nombre duplicado de complejo | Un `409` muestra un mensaje neutral y la sugerencia siguiente, sin exponer detalles internos sobre el alcance de validación; «Usar sugerencia» completa el formulario y ya no aparece el botón de reporte. |

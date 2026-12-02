@@ -74,6 +74,67 @@ describe('StaysComponent pricing', () => {
     expect(fixture.nativeElement.textContent).toContain('Rellenar inquilino');
   });
 
+  it('loads only reservations arriving today or later that have not checked in', () => {
+    const today = getCurrentLocalDateString();
+    const tomorrow = addNightsToDate(today, 1);
+    const yesterdayDate = new Date(`${today}T00:00:00.000Z`);
+    yesterdayDate.setUTCDate(yesterdayDate.getUTCDate() - 1);
+    const yesterday = yesterdayDate.toISOString().slice(0, 10);
+    const reservation = (
+      id: number,
+      estado: string,
+      fechaCheckIn = today,
+      flags: Partial<ReservationResponse> = {}
+    ) => ({ id, estado, fechaCheckIn, checkInRealizado: false, enEstadia: false, ...flags } as ReservationResponse);
+    const arrivingReservations = [
+      reservation(1, 'PENDING'),
+      reservation(2, 'CONFIRMED', tomorrow),
+      reservation(3, 'CANCELED'),
+      reservation(4, 'CANCELLED'),
+      reservation(5, 'COMPLETED'),
+      reservation(6, 'CHECKED_IN'),
+      reservation(7, 'PENDING', yesterday),
+      reservation(8, 'PENDING', today, { checkInRealizado: true }),
+      reservation(9, 'PENDING', today, { enEstadia: true })
+    ];
+    spyOn(TestBed.inject(ReservationService), 'getMyReservations').and.returnValue(of(arrivingReservations));
+
+    component.loadReservations();
+
+    expect(component.reservations.map(item => item.id)).toEqual([1, 2]);
+  });
+
+  it('autofills every existing tenant from the top action and only one tenant from its card action', () => {
+    const reservation = { id: 1, cantidadPersonas: 2 } as ReservationResponse;
+    component.reservations = [reservation];
+    component.onReservationSelected(reservation.id);
+    const firstTenant = {
+      documentNumber: '12345678', firstName: 'Ana', lastName: 'Pérez',
+      email: 'ana@example.com', phoneNumber: '11111111', dateOfBirth: '1990-01-01'
+    };
+    const secondTenant = {
+      documentNumber: '87654321', firstName: 'Luis', lastName: 'Gómez',
+      email: 'luis@example.com', phoneNumber: '22222222', dateOfBirth: '1991-02-02'
+    };
+    const autoFillService = TestBed.inject(AutoFillService);
+    const autoFillTenant = spyOn(autoFillService, 'autoFillTenant').and.returnValues(firstTenant, secondTenant);
+
+    component.onAutoFillExisting();
+
+    expect(component.existingTenants.at(0).get('documentNumber')?.value).toBe(firstTenant.documentNumber);
+    expect(component.existingTenants.at(1).get('documentNumber')?.value).toBe(secondTenant.documentNumber);
+    expect(autoFillTenant).toHaveBeenCalledTimes(2);
+
+    component.existingTenants.at(0).get('documentNumber')?.setValue('manual-first');
+    component.existingTenants.at(1).get('documentNumber')?.setValue('manual-second');
+    autoFillTenant.and.returnValue(firstTenant);
+    component.onAutoFillExistingTenant(1);
+
+    expect(component.existingTenants.at(0).get('documentNumber')?.value).toBe('manual-first');
+    expect(component.existingTenants.at(1).get('documentNumber')?.value).toBe(firstTenant.documentNumber);
+    expect(component.existingTenants.at(1).get('firstName')?.value).toBe(firstTenant.firstName);
+  });
+
   it('updates the express checkout date and total when the number of nights changes', () => {
     component.expressForm.patchValue({
       fechaHoraCheckInReal: '2025-01-10T15:00',

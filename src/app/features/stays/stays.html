@@ -432,14 +432,24 @@
 
         <!-- Inquilinos -->
         <div formArrayName="tenants">
-          <div class="flex items-center justify-between mb-2">
+          <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between mb-2">
             <h3 class="text-md font-semibold text-gray-700">Inquilinos</h3>
-            <button type="button" (click)="addTenantExisting()" class="text-emerald-500 hover:underline text-sm">+ Agregar inquilino</button>
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" (click)="onAutoFillExisting()" class="bg-amber-400 hover:bg-amber-500 text-amber-900 font-semibold px-3 py-1.5 rounded-lg transition text-sm">
+                <svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-dice"></use></svg> Rellenar datos de entrada
+              </button>
+              <button type="button" (click)="addTenantExisting()" class="text-emerald-500 hover:underline text-sm">+ Agregar inquilino</button>
+            </div>
           </div>
           <div *ngFor="let t of existingTenants.controls; let i=index" [formGroupName]="i" class="border rounded-lg p-4 mb-3 bg-gray-50">
-            <p class="text-sm font-medium text-gray-600 mb-2">Inquilino {{ i + 1 }}
-              <button *ngIf="existingTenants.length > 1" type="button" (click)="removeTenantExisting(i)" class="text-red-500 text-xs ml-2">Eliminar</button>
-            </p>
+            <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between mb-2">
+              <p class="text-sm font-medium text-gray-600">Inquilino {{ i + 1 }}
+                <button *ngIf="existingTenants.length > 1" type="button" (click)="removeTenantExisting(i)" class="text-red-500 text-xs ml-2">Eliminar</button>
+              </p>
+              <button type="button" (click)="onAutoFillExistingTenant(i)" class="bg-amber-400 hover:bg-amber-500 text-amber-900 font-semibold px-3 py-1 rounded-lg transition text-xs">
+                <svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-dice"></use></svg> Rellenar inquilino
+              </button>
+            </div>
 
             <!-- Panel: inquilino encontrado -->
             <div *ngIf="foundTenants[i]" class="mb-3 p-3 bg-blue-50 border border-blue-200 rounded-lg">
@@ -531,7 +541,6 @@
         </div>
 
         <div class="flex gap-2">
-          <button type="button" (click)="onAutoFillExisting()" class="flex-1 bg-amber-400 hover:bg-amber-500 text-amber-900 font-semibold py-2 rounded-lg transition"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-dice"></use></svg> Rellenar inquilino</button>
           <button type="submit" [disabled]="existingForm.status === 'PENDING'" class="flex-1 bg-emerald-500 hover:bg-emerald-600 disabled:bg-gray-400 text-white font-semibold py-2 rounded-lg transition">
             Realizar Check-In
           </button>

@@ -458,8 +458,12 @@ export class StaysComponent implements OnInit {
   loadReservations(): void {
     this.resService.getMyReservations().subscribe({
       next: (data) => {
-        this.reservations = data.filter(r =>
-          (r.estado === 'PENDING' || r.estado === 'CONFIRMED') && !r.checkInRealizado
+        const today = getCurrentLocalDateString();
+        this.reservations = data.filter(reservation =>
+          (reservation.estado === 'PENDING' || reservation.estado === 'CONFIRMED')
+          && reservation.fechaCheckIn >= today
+          && !reservation.checkInRealizado
+          && !reservation.enEstadia
         );
       },
       error: (err) => console.error(err)
@@ -1219,23 +1223,20 @@ export class StaysComponent implements OnInit {
   }
 
   onAutoFillExisting(): void {
-    const tenant = this.autoFill.autoFillTenant();
-    this.existingForm.patchValue({
-      comentariosCheckIn: ''
+    this.existingTenants.controls.forEach((_, index) => this.onAutoFillExistingTenant(index));
+  }
+
+  onAutoFillExistingTenant(index: number): void {
+    const tenantControl = this.existingTenants.at(index) as FormGroup | undefined;
+    if (!tenantControl) return;
+
+    tenantControl.patchValue(this.autoFill.autoFillTenant(), { emitEvent: false });
+    Object.keys(tenantControl.controls).forEach(key => {
+      const control = tenantControl.get(key);
+      control?.markAsDirty();
+      control?.markAsTouched();
+      control?.updateValueAndValidity({ emitEvent: false });
     });
-    // Rellenar el primer tenant
-    const tenants = this.existingForm.get('tenants') as FormArray;
-    if (tenants.at(0)) {
-      const tenantControl = tenants.at(0) as FormGroup;
-      tenantControl.patchValue(tenant, { emitEvent: false });
-      // Marcar controles como dirty y touched, y re-evaluar validators (incluyendo async)
-      Object.keys(tenantControl.controls).forEach(key => {
-        const control = tenantControl.get(key);
-        control?.markAsDirty();
-        control?.markAsTouched();
-        control?.updateValueAndValidity({ emitEvent: false });
-      });
-    }
   }
 
   onAutoFillRetroactive(): void {

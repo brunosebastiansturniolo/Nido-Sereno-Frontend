@@ -1304,6 +1304,71 @@ test.describe('Flujos E2E de reservas y estadías', () => {
     await expect(page.getByText('Check-in realizado exitosamente.')).toBeVisible();
   });
 
+  test('autocompleta todas las fichas desde arriba y permite rellenar cada inquilino por separado', async ({ page }) => {
+    const booking = createBooking('CheckInRellenarInquilinos', 0, 2, 2, 0);
+    await createReservation(page, booking);
+    await page.goto('/#/dashboard/check-in');
+    await page.getByRole('button', { name: 'Desde Reserva' }).click();
+    await page.locator('select[formcontrolname="reservationId"]').selectOption({
+      label: `${booking.name} - ${booking.checkInDate}`
+    });
+
+    const cards = page.locator('div[formArrayName="tenants"] > div.border.rounded-lg');
+    await expect(cards).toHaveCount(2);
+    await page.getByRole('button', { name: 'Rellenar datos de entrada' }).click();
+    const firstDocument = cards.nth(0).locator('input[formcontrolname="documentNumber"]');
+    const secondDocument = cards.nth(1).locator('input[formcontrolname="documentNumber"]');
+    await expect(firstDocument).toHaveValue(/^\d{8}$/);
+    await expect(secondDocument).toHaveValue(/^\d{8}$/);
+    const firstDocumentValue = await firstDocument.inputValue();
+
+    await secondDocument.fill('manual-second-tenant');
+    await cards.nth(1).getByRole('button', { name: 'Rellenar inquilino' }).click();
+
+    await expect(firstDocument).toHaveValue(firstDocumentValue);
+    await expect(secondDocument).toHaveValue(/^\d{8}$/);
+  });
+
+  test('muestra solo reservas elegibles y el backend rechaza un segundo check-in', async ({ page, request }) => {
+    await page.goto('/#/dashboard/check-in');
+    const token = await page.evaluate(() => localStorage.getItem('token'));
+    expect(token).toBeTruthy();
+    const scenarioDepartment = await createDepartmentForScenario(
+      request, token!, `Departamento filtro check-in ${Date.now()}`, pricePerNight
+    );
+
+    const checkedInBooking = createBooking('CheckInYaRealizado', 0, 1, 1, 0);
+    await createReservation(page, checkedInBooking, scenarioDepartment.nombre);
+    const arrivingBooking = createBooking('CheckInLlegadaDisponible', 2, 2, 1, 0);
+    await createReservation(page, arrivingBooking, scenarioDepartment.nombre);
+    const cancelledBooking = createBooking('CheckInReservaCancelada', 7, 2, 1, 0);
+    await createReservation(page, cancelledBooking, scenarioDepartment.nombre);
+    await page.goto('/#/dashboard/reservations');
+    const cancelledRow = page.getByRole('row').filter({ hasText: cancelledBooking.name });
+    await cancelReservation(page, cancelledRow, true);
+
+    await page.goto('/#/dashboard/check-in');
+    const checkInRequestPromise = page.waitForRequest(request =>
+      request.method() === 'POST' && request.url().endsWith('/stays/checkin')
+    );
+    await checkInFromReservation(page, checkedInBooking, [{ firstName: 'Huésped', lastName: 'YaIngresado' }], 0);
+    const originalCheckInRequest = await checkInRequestPromise;
+    const duplicateResponse = await request.post(originalCheckInRequest.url(), {
+      headers: { Authorization: `Bearer ${token}` },
+      data: originalCheckInRequest.postDataJSON()
+    });
+    expect(duplicateResponse.status()).toBe(409);
+    expect(await duplicateResponse.text()).toContain('ya tiene un Check-In asociado');
+
+    await page.getByRole('dialog', { name: 'Check-in realizado' })
+      .getByRole('button', { name: 'Seguir haciendo check-in' }).click();
+    await page.getByRole('button', { name: 'Desde Reserva' }).click();
+    const reservationSelect = page.locator('select[formcontrolname="reservationId"]');
+    await expect(reservationSelect.locator('option').filter({ hasText: arrivingBooking.name })).toHaveCount(1);
+    await expect(reservationSelect.locator('option').filter({ hasText: cancelledBooking.name })).toHaveCount(0);
+    await expect(reservationSelect.locator('option').filter({ hasText: checkedInBooking.name })).toHaveCount(0);
+  });
+
   test('confirma el check-in en un modal y permite abrir Estadías', async ({ page, request }) => {
     const continueBooking = createBooking('CheckInSeguir', 0, 2, 1, 0);
     await createReservation(page, continueBooking);
