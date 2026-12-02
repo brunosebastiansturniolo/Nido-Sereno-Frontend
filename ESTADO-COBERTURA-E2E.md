@@ -1,14 +1,14 @@
 # Estado de cobertura de pruebas E2E
 
-**Revisión:** 1 de diciembre de 2026
+**Revisión:** 2 de diciembre de 2026
 
 **Alcance:** pruebas de navegador Playwright del frontend y comparación con los casos de uso conversados.
 
 ## Resumen
 
-No están automatizados todos los casos que definimos. Playwright lista **48 pruebas en 9 archivos**: 3 de autenticación, 2 de marca/imagen, 2 de iconos, 35 de complejos, departamentos, reservas y estadías, 3 del tutorial avanzado, 2 del selector de ubicación del tutorial y 1 de jerarquía. La ubicación se elige desde un modal, se confirma explícitamente y tiene pruebas de alineación en escritorio, carga de dirección y viewport móvil; el formulario del tutorial replica esta interacción con solicitudes de mapa simuladas en la prueba. También se hace visible si el punto está adjunto, permite revisarlo o quitarlo conservando solo el texto. Siguen pendientes funciones como cambios auditados de perfiles de inquilinos, pagos durante la estadía y alertas operativas.
+No están automatizados todos los casos que definimos. Playwright lista **52 pruebas en 9 archivos**: 3 de autenticación, 2 de marca/imagen, 2 de iconos, 39 de complejos, departamentos, reservas y estadías, 3 del tutorial avanzado, 2 del selector de ubicación del tutorial y 1 de jerarquía. La ubicación se elige desde un modal, se confirma explícitamente y tiene pruebas de alineación en escritorio, carga de dirección y viewport móvil; el formulario del tutorial replica esta interacción con solicitudes de mapa simuladas en la prueba. También se hace visible si el punto está adjunto, permite revisarlo o quitarlo conservando solo el texto. Siguen pendientes funciones como cambios auditados de perfiles de inquilinos, pagos durante la estadía y alertas operativas.
 
-La lista se obtuvo con `PLAYWRIGHT_LOCAL_STACK=true npx playwright test --list` desde `Nido-Sereno`; listar pruebas no implica que todas se hayan ejecutado. La última suite local E2E completa registrada tuvo **37/37 aprobadas** el 29 de noviembre. Para el selector real de ubicación pasaron tres E2E dirigidos (**3/3**) y las pruebas unitarias dirigidas de `ComplexesComponent` (**9/9**). En el cambio de nombres por owner pasaron `ComplexServiceTest` (**4/4**), las pruebas de `ComplexesComponent` (**12/12**), el E2E del modal (**1/1**) y el build de producción; antes del arreglo, la prueba de regresión falló al reproducir el rechazo global. En el ajuste actual del mensaje neutral volvieron a pasar `ComplexServiceTest` (**4/4**), las pruebas de `ComplexesComponent` (**12/12**) y el E2E del modal (**1/1**). La suite backend completa (**69/69**) se había ejecutado antes de estos cambios. Playwright descubre ahora **48 pruebas**; no se repitieron la suite E2E completa ni todas las pruebas unitarias del frontend.
+La lista se obtuvo con `PLAYWRIGHT_LOCAL_STACK=true npx playwright test --list`; listar pruebas no implica que todas se hayan ejecutado. La última suite E2E local global completa registrada tuvo **37/37 aprobadas** el 29 de noviembre; el 1 de diciembre pasó `workflow.local.spec.ts` completa (**36/36**) antes de esta iteración. En esta revisión pasaron `DepartmentServiceTest` (**13/13**), la suite Angular dirigida de `DepartmentsComponent` (**9/9**) y `npm run build`. Los E2E agregados para archivo, edición, entrada numérica y etiquetas están listados pero aún no se ejecutaron: Docker Compose no pudo conectar con un daemon, pues los contextos configurados apuntan a tuberías Windows inexistentes en este entorno Linux. Las pruebas previas de ubicación, complejos y backend siguen registradas en sus revisiones anteriores; no se repitió la suite E2E global.
 
 ### Cómo leer el estado
 
@@ -16,6 +16,15 @@ La lista se obtuvo con `PLAYWRIGHT_LOCAL_STACK=true npx playwright test --list` 
 - **Parcial:** hay una prueba relacionada, pero faltan variantes, aserciones o criterios conversados.
 - **Pendiente:** no encontré una prueba E2E del comportamiento en el inventario actual.
 - **A confirmar:** las conversaciones posteriores cambiaron o matizaron la regla; conviene decidir el criterio final antes de ampliar la prueba.
+
+### Neon y correspondencia del backend (metadatos de solo lectura)
+
+- El 1 de diciembre se verificó la conexión de producción con `application-prod.yml` en una transacción `READ ONLY`; solo se consultaron `information_schema` y catálogos. No se leyeron filas de huéspedes, reservas ni usuarios, y no se ejecutaron escrituras. La instancia informó PostgreSQL **18.7**.
+- El esquema `public` contiene 11 tablas: `_user`, `_user_roles`, `classification`, `complexs`, `department`, `reservations`, `role`, `stay`, `stay_tenant`, `tenants` y `token`. Las relaciones conectan usuarios/complejos, complejos/departamentos, departamentos/reservas, reservas/estadías, huéspedes/estadías y clasificaciones/estadías.
+- `reservations` persiste fechas, horarios previstos, total, estado y el importe pagado acumulado en `monto_senia`. Los pagos de check-in y check-out actualizan ese acumulado; no existe una tabla de movimientos que audite cada pago individual.
+- `stay` registra fechas reales, comentarios, estado y condición del departamento; `stay_tenant` relaciona huéspedes con estadías. `StayService.updateStay` no contempla actualizar pagos durante una estadía en curso.
+- `TenantController` solo expone consultas `GET` (incluida la búsqueda por documento); no hay endpoint de edición de perfil. Tampoco aparece una tabla pública de auditoría de cambios. La edición global y el historial de autor/fecha son capacidades pendientes, no solo E2E faltantes.
+- Neon confirma unicidad de `tenants.document_number`, `tenants.email`, `(complexs.user_id, complexs.nombre)` y `stay.reservation_id`.
 
 ## Pruebas que existen actualmente
 
@@ -40,14 +49,15 @@ La lista se obtuvo con `PLAYWRIGHT_LOCAL_STACK=true npx playwright test --list` 
 |---|---|
 | `e2e/icons.spec.ts` | Comprueba que la interfaz use iconos SVG locales en vez de emojis y que el sprite se cargue en el tutorial. |
 
-### Complejos, departamentos, reservas y estadías — 35 pruebas
+### Complejos, departamentos, reservas y estadías — 39 pruebas
 
 | Caso E2E | Qué comprueba |
 |---|---|
 | Separación Check-in / Estadías | Comprueba que las secciones reales tengan rutas y opciones activas distintas. |
 | Crear complejo y elegir o escribir ubicación | Abre el mapa desde el botón junto a la dirección, confirma el punto y comprueba la dirección sugerida y persistida; el formulario identifica el punto adjunto y permite reabrir el mapa para revisar sus coordenadas; mide la alineación de los campos en escritorio y bloquea nuevas selecciones/envío mientras carga la dirección; en móvil mide el modal, verifica cancelar sin persistir y confirmar; otro caso crea el complejo con dirección manual y sin coordenadas. |
 | Nombre duplicado de complejo | Un `409` muestra un mensaje neutral y la sugerencia siguiente, sin exponer detalles internos sobre el alcance de validación; «Usar sugerencia» completa el formulario y ya no aparece el botón de reporte. |
-| Crear y editar departamento | Crea una unidad desde la interfaz, comprueba el cálculo del mínimo de seña y asociación al complejo; modifica cocina y verifica la respuesta/listado. |
+| Crear y editar departamento | Crea una unidad y comprueba su asociación, servicios WiFi/pileta/cochera, el ingreso directo sin cero inicial y los tags en escritorio/móvil; al editar comprueba el modo visible, el desplazamiento al formulario y el foco en el nombre. |
+| Archivar departamento | Impide quitarlo mientras tiene una reserva activa; al cancelar la reserva lo archiva, lo oculta de listas/selectores, conserva la reserva histórica y rechaza nuevas reservas para ese departamento. |
 | Pausar departamento | Con una reserva futura, muestra una advertencia con la reserva, pausa sin cancelarla, refleja el estado y limita selectores de nuevas reservas/check-in express; permite reactivar. |
 | Crear reserva y recalcular fechas | Comprueba valores iniciales (hoy/mañana, una noche), total al elegir unidad, recálculo al cambiar fechas/noches y la fila de una reserva pendiente para dos personas. |
 | Cancelar con y sin seña | Usa un modal propio; muestra el importe pagado, conserva el historial sin devolución y permite volver sin cambios. Para `$0`, presenta una confirmación simple; otro caso comprueba que las fechas se liberan para una reserva nueva. |
@@ -63,7 +73,14 @@ La lista se obtuvo con `PLAYWRIGHT_LOCAL_STACK=true npx playwright test --list` 
 | Check-out un día tarde | Suma una noche, recalcula el saldo, exige justificación y finaliza el checkout. |
 | Check-in express el mismo día | Comprueba salida planeada a las `10:00`, rechazo de una hora de salida igual a la llegada, una noche de precio y dos inquilinos. La cantidad genera los formularios automáticamente; otro test valida cancelar o confirmar la eliminación de un formulario con datos. También prueba la recomendación de clasificación opcional. |
 | Check-out anticipado | Exige motivo por la fecha distinta, conserva el precio reservado y finaliza la estadía. |
-| Horarios y disponibilidad | Seis pruebas: completa horarios faltantes, muestra el margen verde de 4 horas, amarillo de 2 horas y rojo debajo de 2, bloquea solapamientos y estadías activas, y crea una reserva del mismo día por una noche completa. |
+| Horarios y disponibilidad | Nueve pruebas: fechas sin horarios por defecto y horas sugeridas al activarlos; completar horas faltantes y cancelar si siguen incompletas; márgenes verde de 4 horas, amarillo de 2 y rojo menor a 2; bloqueo por solapamiento o estadía activa; liberar una reserva pendiente tras cancelarla; mostrar horarios guardados; aceptar la salida posterior en el mismo día y rechazar la hora igual o anterior. |
+
+### Departamentos: archivo, edición, entrada numérica y servicios — E2E agregado, ejecución pendiente
+
+- El backend bloquea el archivo si hay reservas pendientes/confirmadas o check-in sin check-out; cuando solo queda historial, archiva sin borrar relaciones, oculta la unidad de listas/selectores y no permite crear nuevas reservas con su ID.
+- La interfaz muestra claramente el modo de edición, desplaza al formulario y enfoca el nombre en escritorio y móvil. Los campos numéricos de seña quitan el `0` al comenzar a escribir y lo restauran si se dejan vacíos.
+- Las etiquetas WiFi, pileta y cochera aparecen como tags tanto en escritorio como en móvil.
+- `DepartmentServiceTest` pasó **15/15**, la suite dirigida `DepartmentsComponent` **9/9** y `npm run build` finalizó correctamente. Los dos E2E de este bloque están en Playwright, pero no se ejecutaron porque no hay un daemon Docker accesible en el entorno.
 
 **Cobertura automatizada complementaria para ubicación (no suma al total E2E):** las pruebas de `ComplexesComponent` cubren validación, dirección manual sin coordenadas, selección provisional, cancelación sin cambios, loader y bloqueo durante geocodificación, preservación de correcciones manuales, quitar el punto sin borrar el texto, rechazo de geolocalización y envío de coordenadas. `TutorialComponent` comprueba que quitar el punto deje ambas coordenadas nulas al guardar. `ReverseGeocodingService` comprueba el formato de la calle/altura, el fallback al nombre del lugar y la caché. `ComplexServiceTest` verifica la persistencia tanto de coordenadas como de una dirección sin coordenadas.
 
@@ -102,21 +119,20 @@ La lista se obtuvo con `PLAYWRIGHT_LOCAL_STACK=true npx playwright test --list` 
 |---|---|
 | `e2e/tutorial-hierarchy.spec.ts` | Explica los estados de una estadía y cómo se relacionan con una reserva en la sección “Jerarquía” del tutorial. |
 
-## Casos conversados que todavía faltan o tienen cobertura parcial
+## Estado de los casos conversados por área
 
-### Reservas: horarios y disponibilidad — Parcial
+### Reservas: horarios y disponibilidad — Cubierto
 
-- Checkbox para elegir solo fechas o fecha y hora; horarios propuestos de llegada `13:00` y salida `10:00`.
-- Reserva de entrada y salida el mismo día con horarios obligatorios, salida posterior a la entrada y cobro de una noche completa.
-- Invalidar check-out a la misma hora o antes del check-in cuando ambas fechas son el mismo día.
-- Validar conflictos con otras reservas y estadías en curso; bloquear horarios realmente superpuestos.
-- Modal al coincidir en el día de salida/entrada, incluso con margen suficiente; confirmar o cancelar explícitamente.
-- Cálculo y colores del margen de preparación: verde desde 4 horas, amarillo desde 2 y menos de 4, rojo por debajo de 2; permitir continuar si solo el margen es corto.
-- Si faltan horas, completar rápidamente las dos reservas, guardar las horas de la reserva anterior, recalcular el mismo modal y bloquear si no se completa o si los horarios se pisan.
-- Reserva pendiente bloqueando disponibilidad hasta cancelación, con estado/nombre/teléfono del reservante en el aviso y recomendación de contactarlo.
-- Mostrar horas en “Mis reservas” cuando existan.
+- El checkbox ofrece fechas sin horarios por defecto; al activarlo muestra los valores sugeridos `13:00` y `10:00`.
+- La reserva de entrada y salida el mismo día cobra una noche; se rechaza si el check-out coincide con el check-in o es anterior.
+- La revisión detecta conflictos con reservas pendientes y estadías en curso; bloquea horarios realmente superpuestos.
+- El modal aparece al coincidir la salida y la entrada de reservas, incluso con margen suficiente; se comprueban confirmación y cancelación.
+- El margen de preparación muestra verde desde 4 horas, amarillo desde 2 y menos de 4, y rojo por debajo de 2; los márgenes cortos no bloquean la decisión.
+- Si faltan horas, permite completar ambas reservas, guardar las horas anteriores y recalcular el margen; impide confirmar si siguen incompletas.
+- El aviso de conflicto muestra estado, nombre y teléfono de la reserva pendiente, recomienda contactar al reservante y bloquea la confirmación; al cancelar esa reserva se libera la fecha para crear otra.
+- “Mis reservas” muestra las horas planeadas cuando están guardadas.
 
-Ya hay cobertura E2E para completar horarios faltantes, guardar horarios en ambas reservas, calcular los tres tonos del margen, bloquear un solapamiento real y bloquear una estadía en curso. Falta comprobar cancelar el modal de disponibilidad y bloquear cuando los horarios faltantes quedan incompletos.
+Los tres E2E nuevos o ampliados para completar estos criterios pasaron de forma dirigida (**3/3**). La suite principal completa todavía no se volvió a ejecutar después de estos cambios.
 
 ### Crear/cancelar reservas — Parcial
 
@@ -179,7 +195,7 @@ Estas funciones se conversaron y el alcance actual incluye desarrollarlas junto 
 
 ## Orden sugerido para completar la cobertura
 
-1. **Disponibilidad por fechas/horas:** reservas pendientes, datos del aviso de conflicto y ramas de cancelar/completar horarios.
+1. **Crear/cancelar reservas:** aclarar y cubrir la tabla de opciones de horarios mencionada entre los criterios pendientes.
 2. **Estado operativo del departamento:** condición de check-out, recordatorio, alerta de cuatro horas y “Marcar listo”.
 3. **Inquilinos:** edición verificada por DNI, perfil global e historial de autor/fecha.
 4. **Llegada anticipada por horas y check-in con departamento pausado:** verificar los criterios ya conversados.
@@ -193,4 +209,4 @@ Desde la carpeta del frontend, la suite E2E local completa se ejecuta con:
 npm run test:e2e:local
 ```
 
-Última ejecución completa registrada: 29 de noviembre de 2026, 37/37 E2E locales aprobadas. Ejecuciones dirigidas previas del 1 de diciembre: selector real de ubicación 3/3, E2E de creación/revisión del punto 1/1, pruebas Angular de complejos 9/9 y luego 12/12, selector de ubicación del tutorial 2/2, pruebas de `ComplexesComponent` y `TutorialComponent` 26/26, y suite backend completa 69/69 con PostgreSQL E2E. En el cambio de nombres por owner, la prueba de regresión falló antes del arreglo y luego `ComplexServiceTest` pasó 4/4; `ComplexesComponent` pasó 12/12; el E2E del modal pasó 1/1 y `npm run build` finalizó correctamente. Para el ajuste del mensaje neutral volvieron a pasar `ComplexServiceTest` 4/4, `ComplexesComponent` 12/12 y el E2E del modal 1/1; no se repitieron la suite backend completa ni la suite E2E completa.
+Última suite E2E local global completa registrada: 29 de noviembre de 2026, **37/37 aprobadas**. El 1 de diciembre pasó `workflow.local.spec.ts` completa (**36/36**) y los tres casos de disponibilidad dirigidos (**3/3**). Esta iteración suma una prueba E2E neta y deja **52 pruebas en 9 archivos**, pero Playwright no pudo ejecutar los dos casos de departamento porque Docker no conectó con el daemon; el intento terminó antes de iniciar el navegador. Pasaron `DepartmentServiceTest` **15/15**, Angular `DepartmentsComponent` **9/9** y `npm run build`. Para ejecutar el E2E local y después la suite completa, hace falta iniciar/configurar un daemon Docker accesible; el puerto `4201` está libre.

@@ -23,13 +23,16 @@
 
   <p *ngIf="success" class="text-emerald-500 text-sm bg-emerald-50 p-2 rounded mb-4"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-check"></use></svg> {{ success }}</p>
 
-  <div class="bg-white rounded-xl shadow p-4 lg:p-6 mb-4 lg:mb-6">
+  <div #departmentForm id="department-form" data-testid="department-form-panel" [class.border-emerald-300]="editingDepartmentId !== null" [class.ring-2]="editingDepartmentId !== null" [class.ring-emerald-100]="editingDepartmentId !== null" class="scroll-mt-24 bg-white border border-transparent rounded-xl shadow p-4 lg:p-6 mb-4 lg:mb-6 transition-colors">
     <h2 class="text-base lg:text-lg font-semibold text-gray-700 mb-3 lg:mb-4">{{ editingDepartmentId === null ? 'Crear departamento' : 'Editar departamento' }}</h2>
+    <div *ngIf="editingDepartmentId !== null" role="status" aria-live="polite" class="bg-emerald-50 border border-emerald-200 rounded-lg p-3 mb-4 text-sm text-emerald-900">
+      <span class="font-semibold">Modo de edición activo.</span> Estás modificando un departamento existente; guardá los cambios o cancelá la edición.
+    </div>
     <p *ngIf="noComplexes" class="text-amber-600 text-sm bg-amber-50 p-3 rounded-lg mb-4"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-alert-triangle"></use></svg> No tenés ningún complejo creado. Necesitás al menos un complejo para poder crear departamentos. <a routerLink="/dashboard/complexes" class="underline font-semibold hover:text-amber-700">Ir a Complejos</a></p>
     <form (ngSubmit)="onSubmit()" [formGroup]="createForm" class="grid grid-cols-1 md:grid-cols-3 gap-3 lg:gap-4">
       <div>
-        <label class="block text-sm font-medium text-gray-700 mb-1">Nombre</label>
-        <input formControlName="nombre" class="w-full px-3 lg:px-4 py-2.5 lg:py-2 border rounded-lg placeholder:text-gray-400 placeholder:italic text-base lg:text-sm" placeholder="Ej: Planta baja" />
+        <label for="department-name" class="block text-sm font-medium text-gray-700 mb-1">Nombre</label>
+        <input id="department-name" formControlName="nombre" class="w-full px-3 lg:px-4 py-2.5 lg:py-2 border rounded-lg placeholder:text-gray-400 placeholder:italic text-base lg:text-sm" placeholder="Ej: Planta baja" />
         <p *ngIf="createForm.get('nombre')?.touched && createForm.get('nombre')?.errors?.['required']" class="text-red-500 text-xs mt-1">El nombre es obligatorio.</p>
         <p *ngIf="createForm.get('nombre')?.touched && createForm.errors?.['duplicateDepartmentName']" data-testid="duplicate-department-name" class="text-red-500 text-xs mt-1">Ya existe un departamento con ese nombre en este complejo.</p>
       </div>
@@ -53,9 +56,9 @@
       </div>
       <div>
         <label *ngIf="createForm.get('baseCalculoSenia')?.value === 'RESERVATION_TOTAL'" class="block text-sm font-medium text-gray-700 mb-1">Porcentaje mínimo para confirmar (%)</label>
-        <input *ngIf="createForm.get('baseCalculoSenia')?.value === 'RESERVATION_TOTAL'" formControlName="porcentajeSeniaRequerida" type="number" min="0" max="100" step="0.01" class="w-full px-3 lg:px-4 py-2.5 lg:py-2 border rounded-lg placeholder:text-gray-400 placeholder:italic text-base lg:text-sm" placeholder="Ej: 20" />
+        <input *ngIf="createForm.get('baseCalculoSenia')?.value === 'RESERVATION_TOTAL'" formControlName="porcentajeSeniaRequerida" (focus)="onNumericFieldFocus('porcentajeSeniaRequerida')" (blur)="onNumericFieldBlur('porcentajeSeniaRequerida')" type="number" min="0" max="100" step="0.01" class="w-full px-3 lg:px-4 py-2.5 lg:py-2 border rounded-lg placeholder:text-gray-400 placeholder:italic text-base lg:text-sm" placeholder="Ej: 20" />
         <label *ngIf="createForm.get('baseCalculoSenia')?.value === 'NIGHT_PRICE'" class="block text-sm font-medium text-gray-700 mb-1">Importe mínimo de seña ($)</label>
-        <input *ngIf="createForm.get('baseCalculoSenia')?.value === 'NIGHT_PRICE'" formControlName="montoSeniaRequerida" type="number" min="0" step="0.01" [max]="createForm.get('precioPorNoche')?.value ?? null" class="w-full px-3 lg:px-4 py-2.5 lg:py-2 border rounded-lg placeholder:text-gray-400 placeholder:italic text-base lg:text-sm" placeholder="Ej: 15000" />
+        <input *ngIf="createForm.get('baseCalculoSenia')?.value === 'NIGHT_PRICE'" formControlName="montoSeniaRequerida" (focus)="onNumericFieldFocus('montoSeniaRequerida')" (blur)="onNumericFieldBlur('montoSeniaRequerida')" type="number" min="0" step="0.01" [max]="createForm.get('precioPorNoche')?.value ?? null" class="w-full px-3 lg:px-4 py-2.5 lg:py-2 border rounded-lg placeholder:text-gray-400 placeholder:italic text-base lg:text-sm" placeholder="Ej: 15000" />
         <p *ngIf="createForm.get('baseCalculoSenia')?.value === 'RESERVATION_TOTAL'" class="text-xs text-gray-400 mt-1">Se calcula sobre el precio total de la reserva.</p>
         <p *ngIf="createForm.get('baseCalculoSenia')?.value === 'NIGHT_PRICE'" class="text-xs text-gray-400 mt-1">Ingresá un importe igual o menor al precio de una noche.</p>
         <p *ngIf="createForm.get('baseCalculoSenia')?.value === 'NIGHT_PRICE' && (createForm.get('precioPorNoche')?.value || 0) > 0" class="text-xs text-blue-600 mt-1">Equivale al {{ createForm.get('porcentajeSeniaRequerida')?.value | number:'1.0-2' }}% del precio de una noche.</p>
@@ -133,6 +136,9 @@
                 <svg *ngIf="d.tieneCocina" class="mr-1 inline-block size-[1em] align-[-0.125em]" aria-hidden="true"><use href="nido-sereno-icons.svg#icon-cooking-pot"></use></svg>
                 {{ d.tieneCocina ? 'Cocina' : 'Sin cocina' }}
               </span>
+              <span *ngIf="d.tieneWifi" class="px-2 py-1 bg-sky-50 rounded text-sky-700">WiFi</span>
+              <span *ngIf="d.tienePileta" class="px-2 py-1 bg-cyan-50 rounded text-cyan-700">Pileta</span>
+              <span *ngIf="d.incluyeCochera" class="px-2 py-1 bg-indigo-50 rounded text-indigo-700">Cochera</span>
               <span [class]="d.pausado ? 'px-2 py-1 bg-red-50 rounded text-red-600' : d.disponible ? 'px-2 py-1 bg-green-50 rounded text-green-600' : 'px-2 py-1 bg-gray-100 rounded text-gray-600'">
                 <svg *ngIf="d.pausado" class="mr-1 inline-block size-[1em] align-[-0.125em]" aria-hidden="true"><use href="nido-sereno-icons.svg#icon-pause"></use></svg>
                 <svg *ngIf="!d.pausado && d.disponible" class="mr-1 inline-block size-[1em] align-[-0.125em]" aria-hidden="true"><use href="nido-sereno-icons.svg#icon-check"></use></svg>
@@ -154,7 +160,7 @@
     <!-- Vista desktop: tabla -->
     <div *ngIf="!loading && departments.length > 0" class="hidden md:block overflow-x-auto">
       <table class="w-full text-left">
-        <thead><tr class="border-b"><th class="py-2 px-3 text-sm text-gray-500">Nombre</th><th class="py-2 px-3 text-sm text-gray-500">Complejo</th><th class="py-2 px-3 text-sm text-gray-500">Habitaciones</th><th class="py-2 px-3 text-sm text-gray-500">Precio/noche</th><th class="py-2 px-3 text-sm text-gray-500">Seña mínima</th><th class="py-2 px-3 text-sm text-gray-500">Cocina</th><th class="py-2 px-3 text-sm text-gray-500">Estado</th><th class="py-2 px-3 text-sm text-gray-500">Acciones</th></tr></thead>
+        <thead><tr class="border-b"><th class="py-2 px-3 text-sm text-gray-500">Nombre</th><th class="py-2 px-3 text-sm text-gray-500">Complejo</th><th class="py-2 px-3 text-sm text-gray-500">Habitaciones</th><th class="py-2 px-3 text-sm text-gray-500">Precio/noche</th><th class="py-2 px-3 text-sm text-gray-500">Seña mínima</th><th class="py-2 px-3 text-sm text-gray-500">Cocina</th><th class="py-2 px-3 text-sm text-gray-500">Servicios</th><th class="py-2 px-3 text-sm text-gray-500">Estado</th><th class="py-2 px-3 text-sm text-gray-500">Acciones</th></tr></thead>
         <tbody>
           <tr *ngFor="let d of filteredDepartments" class="border-b hover:bg-gray-50">
             <td class="py-2 px-3 text-sm">{{ d.nombre }}</td>
@@ -163,6 +169,14 @@
             <td class="py-2 px-3 text-sm">$ {{ d.precioPorNoche }}</td>
             <td class="py-2 px-3 text-sm">{{ d.porcentajeSeniaRequerida }}% {{ d.baseCalculoSenia === 'NIGHT_PRICE' ? 'de una noche' : 'del total' }}</td>
             <td class="py-2 px-3 text-sm">{{ d.tieneCocina ? 'Sí' : 'No' }}</td>
+            <td class="py-2 px-3 text-sm">
+              <div class="flex flex-wrap gap-1.5">
+                <span *ngIf="d.tieneWifi" class="px-2 py-1 bg-sky-50 rounded text-sky-700">WiFi</span>
+                <span *ngIf="d.tienePileta" class="px-2 py-1 bg-cyan-50 rounded text-cyan-700">Pileta</span>
+                <span *ngIf="d.incluyeCochera" class="px-2 py-1 bg-indigo-50 rounded text-indigo-700">Cochera</span>
+                <span *ngIf="!d.tieneWifi && !d.tienePileta && !d.incluyeCochera" class="text-gray-400">—</span>
+              </div>
+            </td>
             <td class="py-2 px-3 text-sm">
               <svg *ngIf="d.pausado" class="mr-1 inline-block size-[1em] align-[-0.125em]" aria-hidden="true"><use href="nido-sereno-icons.svg#icon-pause"></use></svg>
               <svg *ngIf="!d.pausado && d.disponible" class="mr-1 inline-block size-[1em] align-[-0.125em]" aria-hidden="true"><use href="nido-sereno-icons.svg#icon-check"></use></svg>

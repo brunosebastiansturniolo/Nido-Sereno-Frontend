@@ -1,4 +1,4 @@
-import { Component, inject, OnInit } from '@angular/core';
+import { Component, ElementRef, inject, OnInit, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormBuilder, Validators, AbstractControl, ValidationErrors } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -23,6 +23,8 @@ type DepartmentFilter = 'AVAILABLE' | 'KITCHEN' | 'PAUSED';
   styleUrl: './departments.css'
 })
 export class DepartmentsComponent implements OnInit {
+  @ViewChild('departmentForm') private departmentFormElement?: ElementRef<HTMLElement>;
+
   private fb = inject(FormBuilder);
   private deptService = inject(DepartmentService);
   private complexService = inject(ComplexService);
@@ -294,6 +296,19 @@ export class DepartmentsComponent implements OnInit {
       complexId: department.complexId
     } as any);
     this.onDepositBaseChange(department.baseCalculoSenia);
+    this.departmentFormElement?.nativeElement.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    this.departmentFormElement?.nativeElement
+      .querySelector<HTMLInputElement>('#department-name')?.focus({ preventScroll: true });
+  }
+
+  onNumericFieldFocus(controlName: 'porcentajeSeniaRequerida' | 'montoSeniaRequerida'): void {
+    const control = this.createForm.get(controlName);
+    if (control?.value === 0) control.setValue(null);
+  }
+
+  onNumericFieldBlur(controlName: 'porcentajeSeniaRequerida' | 'montoSeniaRequerida'): void {
+    const control = this.createForm.get(controlName);
+    if (control?.value === null) control.setValue(0);
   }
 
   cancelEdit(): void {
@@ -317,7 +332,7 @@ export class DepartmentsComponent implements OnInit {
 
   onDelete(department: DepartmentResponse): void {
     const confirmed = window.confirm(
-      `¿Querés eliminar el departamento "${department.nombre}"? Esta acción es permanente y solo se permite si no tiene reservas ni estadías asociadas.`
+      `¿Querés quitar el departamento "${department.nombre}" de las listas? Se conservará su historial de reservas y estadías. Solo se puede si no tiene reservas ni estadías activas.`
     );
     if (!confirmed) return;
 
@@ -325,7 +340,7 @@ export class DepartmentsComponent implements OnInit {
     this.success = '';
     this.deptService.deleteDepartment(department.id).subscribe({
       next: () => {
-        this.success = 'Departamento eliminado exitosamente.';
+        this.success = 'Departamento archivado. Ya no estará disponible en las listas y se conservará su historial.';
         if (this.editingDepartmentId === department.id) this.cancelEdit();
         this.loadDepartments();
       },
