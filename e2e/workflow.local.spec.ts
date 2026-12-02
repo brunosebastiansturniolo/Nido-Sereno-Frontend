@@ -1304,6 +1304,35 @@ test.describe('Flujos E2E de reservas y estadías', () => {
     await expect(page.getByText('Check-in realizado exitosamente.')).toBeVisible();
   });
 
+  test('confirma el check-in en un modal y permite abrir Estadías', async ({ page, request }) => {
+    const continueBooking = createBooking('CheckInSeguir', 0, 2, 1, 0);
+    await createReservation(page, continueBooking);
+    await checkInFromReservation(page, continueBooking, [{ firstName: 'Huésped', lastName: 'Seguir' }], 0);
+
+    let successDialog = page.getByRole('dialog', { name: 'Check-in realizado' });
+    await expect(successDialog).toBeVisible();
+    await expect(successDialog).toContainText('Check-in realizado exitosamente.');
+    await successDialog.getByRole('button', { name: 'Seguir haciendo check-in' }).click();
+    await expect(successDialog).toBeHidden();
+    await expect(page).toHaveURL(/#\/dashboard\/check-in$/);
+
+    const token = await page.evaluate(() => localStorage.getItem('token'));
+    expect(token).toBeTruthy();
+    const viewDepartment = await createDepartmentForScenario(
+      request, token!, `Departamento modal éxito ${Date.now()}`, pricePerNight
+    );
+    const viewBooking = createBooking('CheckInVerEstadias', 0, 2, 1, 0);
+    await createReservation(page, viewBooking, viewDepartment.nombre);
+    await checkInFromReservation(page, viewBooking, [{ firstName: 'Huésped', lastName: 'VerEstadias' }], 0);
+    successDialog = page.getByRole('dialog', { name: 'Check-in realizado' });
+    await expect(successDialog).toBeVisible();
+    await expect(successDialog).toContainText('Podés ver la estadía registrada en Estadías');
+    await successDialog.getByRole('link', { name: 'Ver estadías' }).click();
+
+    await expect(page).toHaveURL(/#\/dashboard\/stays$/);
+    await expect(page.getByRole('row').filter({ hasText: 'Huésped VerEstadias' })).toContainText('En curso');
+  });
+
   test('explica en un modal cuando el backend rechaza una fecha de check-in demasiado antigua', async ({ page }) => {
     const booking = createBooking('CheckInFechaAntigua', 0, 2, 1, 0);
     await createReservation(page, booking);
@@ -1454,8 +1483,9 @@ test.describe('Flujos E2E de reservas y estadías', () => {
     await page.locator('textarea[formcontrolname="comentariosCheckIn"]').fill('Llegada sin reserva previa.');
     await checkOutTime.fill(checkInTime);
     const submit = page.getByRole('button', { name: 'Realizar Check-In Express' });
-    await expect(submit).toBeDisabled();
-    await expect(page.getByText('La hora de check-out debe ser posterior a la hora de check-in.')).toBeVisible();
+    await expect(submit).toBeEnabled();
+    await submit.click();
+    await expect(page.getByRole('alert').filter({ hasText: 'La hora de check-out debe ser posterior a la hora de check-in.' })).toBeVisible();
     const actualCheckOutTime = addMinutesToTime(checkInTime, 15);
     test.skip(!actualCheckOutTime, 'El test necesita algunos minutos disponibles antes de medianoche para la salida express en el mismo día.');
     await checkOutTime.fill(actualCheckOutTime!);
@@ -1480,7 +1510,8 @@ test.describe('Flujos E2E de reservas y estadías', () => {
     expect(response.status()).toBe(201);
     const createdStay = await response.json();
     expect(createdStay.fechaHoraCheckOutPlaneada).toBe(expectedCheckout);
-    await expect(page.getByText('Check-in express realizado exitosamente.')).toBeVisible();
+    await expect(page.getByRole('dialog', { name: 'Check-in realizado' }))
+      .toContainText('Check-in realizado exitosamente.');
 
     const tenantName = `${firstTenant.firstName} ${firstTenant.lastName}`;
     await page.goto('/#/dashboard/stays');

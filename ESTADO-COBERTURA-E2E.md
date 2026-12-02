@@ -6,9 +6,9 @@
 
 ## Resumen
 
-No están automatizados todos los casos que definimos. Playwright lista **52 pruebas en 9 archivos**: 3 de autenticación, 2 de marca/imagen, 2 de iconos, 39 de complejos, departamentos, reservas y estadías, 3 del tutorial avanzado, 2 del selector de ubicación del tutorial y 1 de jerarquía. La ubicación se elige desde un modal, se confirma explícitamente y tiene pruebas de alineación en escritorio, carga de dirección y viewport móvil; el formulario del tutorial replica esta interacción con solicitudes de mapa simuladas en la prueba. También se hace visible si el punto está adjunto, permite revisarlo o quitarlo conservando solo el texto. Siguen pendientes funciones como cambios auditados de perfiles de inquilinos, pagos durante la estadía y alertas operativas.
+No están automatizados todos los casos que definimos. Playwright lista **56 pruebas en 9 archivos**: 3 de autenticación, 2 de marca/imagen, 2 de iconos, 43 de complejos, departamentos, reservas y estadías, 3 del tutorial avanzado, 2 del selector de ubicación del tutorial y 1 de jerarquía. La ubicación se elige desde un modal, se confirma explícitamente y tiene pruebas de alineación en escritorio, carga de dirección y viewport móvil; el formulario del tutorial replica esta interacción con solicitudes de mapa simuladas en la prueba. También se hace visible si el punto está adjunto, permite revisarlo o quitarlo conservando solo el texto. Siguen pendientes funciones como cambios auditados de perfiles de inquilinos, pagos durante la estadía y alertas operativas.
 
-La lista se obtuvo con `PLAYWRIGHT_LOCAL_STACK=true npx playwright test --list`; listar pruebas no implica que todas se hayan ejecutado. La última suite E2E local global completa registrada tuvo **37/37 aprobadas** el 29 de noviembre; el 1 de diciembre pasó `workflow.local.spec.ts` completa (**36/36**) antes de esta iteración. En esta revisión pasaron `DepartmentServiceTest` (**13/13**), la suite Angular dirigida de `DepartmentsComponent` (**9/9**) y `npm run build`. Los E2E agregados para archivo, edición, entrada numérica y etiquetas están listados pero aún no se ejecutaron: Docker Compose no pudo conectar con un daemon, pues los contextos configurados apuntan a tuberías Windows inexistentes en este entorno Linux. Las pruebas previas de ubicación, complejos y backend siguen registradas en sus revisiones anteriores; no se repitió la suite E2E global.
+La lista se obtuvo con `PLAYWRIGHT_LOCAL_STACK=true npx playwright test --list`; listar pruebas no implica que todas se hayan ejecutado. La última suite E2E local global completa registrada tuvo **37/37 aprobadas** el 29 de noviembre; el 1 de diciembre pasó `workflow.local.spec.ts` completa (**36/36**). En la revisión anterior pasaron los tres nuevos E2E de check-in y el caso existente de fecha distinta (**4/4**), `CheckInDateValidatorTest` (**2/2**) y `npm run build`; en esta actualización se revalidaron siete casos dirigidos de check-in (**7/7**, incluidos Express y el modal de éxito) y `npm run build` finalizó correctamente. La suite Maven completa compiló, pero no quedó verde: **74 pruebas, 7 fallas y 10 errores**; el contexto de Spring no conectó con PostgreSQL en `localhost:5433` y varias pruebas de servicio fallaron porque sus mocks no devuelven un departamento. No se repitió la suite E2E global.
 
 ### Cómo leer el estado
 
@@ -49,11 +49,12 @@ La lista se obtuvo con `PLAYWRIGHT_LOCAL_STACK=true npx playwright test --list`;
 |---|---|
 | `e2e/icons.spec.ts` | Comprueba que la interfaz use iconos SVG locales en vez de emojis y que el sprite se cargue en el tutorial. |
 
-### Complejos, departamentos, reservas y estadías — 39 pruebas
+### Complejos, departamentos, reservas y estadías — 43 pruebas
 
 | Caso E2E | Qué comprueba |
 |---|---|
 | Separación Check-in / Estadías | Comprueba que las secciones reales tengan rutas y opciones activas distintas. |
+| Confirmación exitosa de check-in | Tras registrar un check-in aparece un diálogo accesible con opciones para continuar en Check-in o abrir Estadías; comprueba ambas acciones y que la estadía creada figure en la lista. |
 | Crear complejo y elegir o escribir ubicación | Abre el mapa desde el botón junto a la dirección, confirma el punto y comprueba la dirección sugerida y persistida; el formulario identifica el punto adjunto y permite reabrir el mapa para revisar sus coordenadas; mide la alineación de los campos en escritorio y bloquea nuevas selecciones/envío mientras carga la dirección; en móvil mide el modal, verifica cancelar sin persistir y confirmar; otro caso crea el complejo con dirección manual y sin coordenadas. |
 | Nombre duplicado de complejo | Un `409` muestra un mensaje neutral y la sugerencia siguiente, sin exponer detalles internos sobre el alcance de validación; «Usar sugerencia» completa el formulario y ya no aparece el botón de reporte. |
 | Crear y editar departamento | Crea una unidad y comprueba su asociación, servicios WiFi/pileta/cochera, el ingreso directo sin cero inicial y los tags en escritorio/móvil; al editar comprueba el modo visible, el desplazamiento al formulario y el foco en el nombre. |
@@ -65,6 +66,7 @@ La lista se obtuvo con `PLAYWRIGHT_LOCAL_STACK=true npx playwright test --list`;
 | Cambiar de departamento | Compara el importe anterior con el recálculo, prueba conservar el precio, aceptar el nuevo total y elegir un precio manual intermedio con mínimo y estado. |
 | Registrar seña en abonos | Comprueba que cancelar el diálogo no altera el importe, que un abono parcial mantiene el estado pendiente y que al alcanzar el mínimo pasa a confirmada. |
 | Check-in desde reserva para dos | Comprueba dos formularios iniciales, identidad de inquilinos distinta de la persona reservante, confirmación/cancelación al agregar o quitar formularios, envío de dos huéspedes y check-in en curso. |
+| Validaciones del check-in | Al intentar enviar sin reserva, resalta el campo y explica el error; permite el check-in sin email; si el backend rechaza una fecha demasiado antigua, muestra un modal accesible con el motivo. |
 | Check-out con pago completo | Cobra exactamente el saldo restante, verifica el request, finalización, estado completado y persistencia de clasificación. |
 | Check-out con deuda: `$40.000`, `$20.000` o `$0` | Tres variaciones sobre `$76.000` pendientes: saldo restante, advertencia, cancelación del modal en una variante, requisito de motivo según el comportamiento actual del test, y cierre como completada. |
 | Check-in en otra fecha | Al llegar un día después, permite cancelar el primer intento, exige motivo y verifica la fecha/comentario enviados. |
@@ -75,12 +77,12 @@ La lista se obtuvo con `PLAYWRIGHT_LOCAL_STACK=true npx playwright test --list`;
 | Check-out anticipado | Exige motivo por la fecha distinta, conserva el precio reservado y finaliza la estadía. |
 | Horarios y disponibilidad | Nueve pruebas: fechas sin horarios por defecto y horas sugeridas al activarlos; completar horas faltantes y cancelar si siguen incompletas; márgenes verde de 4 horas, amarillo de 2 y rojo menor a 2; bloqueo por solapamiento o estadía activa; liberar una reserva pendiente tras cancelarla; mostrar horarios guardados; aceptar la salida posterior en el mismo día y rechazar la hora igual o anterior. |
 
-### Departamentos: archivo, edición, entrada numérica y servicios — E2E agregado, ejecución pendiente
+### Departamentos: archivo, edición, entrada numérica y servicios — E2E verificado
 
 - El backend bloquea el archivo si hay reservas pendientes/confirmadas o check-in sin check-out; cuando solo queda historial, archiva sin borrar relaciones, oculta la unidad de listas/selectores y no permite crear nuevas reservas con su ID.
 - La interfaz muestra claramente el modo de edición, desplaza al formulario y enfoca el nombre en escritorio y móvil. Los campos numéricos de seña quitan el `0` al comenzar a escribir y lo restauran si se dejan vacíos.
 - Las etiquetas WiFi, pileta y cochera aparecen como tags tanto en escritorio como en móvil.
-- `DepartmentServiceTest` pasó **15/15**, la suite dirigida `DepartmentsComponent` **9/9** y `npm run build` finalizó correctamente. Los dos E2E de este bloque están en Playwright, pero no se ejecutaron porque no hay un daemon Docker accesible en el entorno.
+- `DepartmentServiceTest` pasó **15/15**, la suite dirigida `DepartmentsComponent` **9/9**, los dos E2E de este bloque **2/2** y `npm run build` finalizó correctamente.
 
 **Cobertura automatizada complementaria para ubicación (no suma al total E2E):** las pruebas de `ComplexesComponent` cubren validación, dirección manual sin coordenadas, selección provisional, cancelación sin cambios, loader y bloqueo durante geocodificación, preservación de correcciones manuales, quitar el punto sin borrar el texto, rechazo de geolocalización y envío de coordenadas. `TutorialComponent` comprueba que quitar el punto deje ambas coordenadas nulas al guardar. `ReverseGeocodingService` comprueba el formato de la calle/altura, el fallback al nombre del lugar y la caché. `ComplexServiceTest` verifica la persistencia tanto de coordenadas como de una dirección sin coordenadas.
 
@@ -158,6 +160,8 @@ Se cubren la edición de duración y las tres ramas de cambio de departamento/pr
 ### Check-in y express — Parcial
 
 - Las diferencias de fecha, justificación, llegada anticipada un día y llegada tardía el mismo día están cubiertas.
+- El email del inquilino es opcional; al enviar un formulario inválido se resaltan los campos y se explica el motivo. Si el servidor rechaza un check-in por una fecha de más de una hora en el pasado, se muestra el error en un modal accesible.
+- `CheckInRequest` aplica `@CheckInDate`; los rechazos de validación registran método, ruta, estado y campo/motivo sin guardar cuerpos ni valores de email/DNI. No hay todavía una aserción automatizada específica sobre el contenido de los logs.
 - No se prueba una llegada antes de la hora planeada pero en la misma fecha, la comprobación de que el departamento está libre, el aviso y su nota automática.
 - En express, el cambio de cantidad ahora genera formularios automáticamente y una prueba verifica que cancelar conserva datos y confirmar elimina el último formulario.
 - No se cubre aún el bloqueo por conflicto de horario con una reserva existente.
@@ -209,4 +213,4 @@ Desde la carpeta del frontend, la suite E2E local completa se ejecuta con:
 npm run test:e2e:local
 ```
 
-Última suite E2E local global completa registrada: 29 de noviembre de 2026, **37/37 aprobadas**. El 1 de diciembre pasó `workflow.local.spec.ts` completa (**36/36**) y los tres casos de disponibilidad dirigidos (**3/3**). Esta iteración suma una prueba E2E neta y deja **52 pruebas en 9 archivos**, pero Playwright no pudo ejecutar los dos casos de departamento porque Docker no conectó con el daemon; el intento terminó antes de iniciar el navegador. Pasaron `DepartmentServiceTest` **15/15**, Angular `DepartmentsComponent` **9/9** y `npm run build`. Para ejecutar el E2E local y después la suite completa, hace falta iniciar/configurar un daemon Docker accesible; el puerto `4201` está libre.
+Última suite E2E local global completa registrada: 29 de noviembre de 2026, **37/37 aprobadas**. El 1 de diciembre pasó `workflow.local.spec.ts` completa (**36/36**) y los tres casos de disponibilidad dirigidos (**3/3**). Esta iteración añade tres pruebas nuevas, deja **55 pruebas en 9 archivos** y verifica **4/4** casos dirigidos de check-in. `CheckInDateValidatorTest` pasó **2/2** y `npm run build` finalizó correctamente. La ejecución completa Maven compiló, pero registró 7 fallas y 10 errores de pruebas relacionadas con PostgreSQL local no disponible y mocks de departamento incompletos; no se ejecutó la suite E2E global.

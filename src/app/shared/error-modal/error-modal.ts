@@ -7,7 +7,7 @@ import { CommonModule } from '@angular/common';
   imports: [CommonModule],
   template: `
     <div *ngIf="visible()" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm">
-      <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full mx-4 p-6 relative">
+      <div role="dialog" aria-modal="true" aria-labelledby="error-modal-title" class="bg-white rounded-2xl shadow-2xl max-w-lg w-full mx-4 p-6 relative">
         <!-- Botón cerrar -->
         <button
           (click)="onClose()"
@@ -22,7 +22,7 @@ import { CommonModule } from '@angular/common';
           <div class="w-12 h-12 flex items-center justify-center rounded-full bg-red-100">
             <svg class="h-6 w-6 text-red-600" aria-hidden="true"><use href="nido-sereno-icons.svg#icon-alert-triangle"></use></svg>
           </div>
-          <h2 class="text-xl font-bold text-gray-800">Error</h2>
+          <h2 id="error-modal-title" class="text-xl font-bold text-gray-800">Error</h2>
         </div>
 
         <!-- Mensaje del error -->

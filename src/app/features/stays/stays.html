@@ -11,6 +11,26 @@
   <!-- Modal de error -->
   <app-error-modal [visible]="showErrorModal" [message]="errorMessage" (closed)="closeErrorModal()"></app-error-modal>
 
+  <div *ngIf="showCheckInSuccessModal" class="fixed inset-0 z-[70] flex items-center justify-center bg-black/50 p-4">
+    <div role="dialog" aria-modal="true" aria-labelledby="check-in-success-title" aria-describedby="check-in-success-description" class="w-full max-w-md rounded-2xl bg-white p-6 text-center shadow-2xl">
+      <div class="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
+        <svg class="h-7 w-7" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-check"></use></svg>
+      </div>
+      <h2 id="check-in-success-title" class="mb-2 text-xl font-bold text-gray-800">Check-in realizado</h2>
+      <p id="check-in-success-description" class="mb-6 text-sm text-gray-600">
+        Check-in realizado exitosamente. Podés ver la estadía registrada en Estadías o seguir haciendo check-in.
+      </p>
+      <div class="flex flex-col-reverse gap-2 sm:flex-row">
+        <button type="button" (click)="closeCheckInSuccessModal()" class="flex-1 rounded-lg border border-gray-300 px-4 py-2.5 font-semibold text-gray-700 transition hover:bg-gray-50">
+          Seguir haciendo check-in
+        </button>
+        <a routerLink="/dashboard/stays" (click)="closeCheckInSuccessModal()" class="flex-1 rounded-lg bg-emerald-600 px-4 py-2.5 font-semibold text-white transition hover:bg-emerald-700">
+          Ver estadías
+        </a>
+      </div>
+    </div>
+  </div>
+
   <div *ngIf="showTenantCountConfirmation" class="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
     <div role="dialog" aria-modal="true" aria-labelledby="tenant-count-dialog-title" class="bg-white rounded-xl shadow-2xl max-w-lg w-full p-5">
       <h2 id="tenant-count-dialog-title" class="text-lg font-bold text-gray-800 mb-3">Diferencia en cantidad de inquilinos</h2>
@@ -286,9 +306,8 @@
                 <p *ngIf="t.get('lastName')?.touched && t.get('lastName')?.errors?.['maxlength']" class="text-red-500 text-xs mt-1">Máximo 50 caracteres.</p>
               </div>
               <div>
-                <label class="block text-xs font-medium text-gray-600 mb-1">Email</label>
+                <label class="block text-xs font-medium text-gray-600 mb-1">Email (opcional)</label>
                 <input formControlName="email" class="w-full px-3 py-2 border rounded-lg text-sm placeholder:text-gray-400 placeholder:italic" placeholder="Email" />
-                <p *ngIf="t.get('email')?.touched && t.get('email')?.errors?.['required']" class="text-red-500 text-xs mt-1">El email es obligatorio.</p>
                 <p *ngIf="t.get('email')?.touched && t.get('email')?.errors?.['email']" class="text-red-500 text-xs mt-1">El email no es válido.</p>
                 <p *ngIf="t.get('email')?.touched && t.get('email')?.errors?.['maxlength']" class="text-red-500 text-xs mt-1">Máximo 100 caracteres.</p>
               </div>
@@ -309,7 +328,7 @@
 
         <div class="flex gap-2">
           <button type="button" (click)="onAutoFillExpress()" class="flex-1 bg-amber-400 hover:bg-amber-500 text-amber-900 font-semibold py-2 rounded-lg transition"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-dice"></use></svg> Rellenar inquilino</button>
-          <button type="submit" [disabled]="expressForm.invalid" class="flex-1 bg-emerald-500 hover:bg-emerald-600 disabled:bg-gray-400 text-white font-semibold py-2 rounded-lg transition">
+          <button type="submit" [disabled]="expressForm.status === 'PENDING'" class="flex-1 bg-emerald-500 hover:bg-emerald-600 disabled:bg-gray-400 text-white font-semibold py-2 rounded-lg transition">
             Realizar Check-In Express
           </button>
         </div>
@@ -324,10 +343,11 @@
         <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div>
             <label class="block text-sm font-medium text-gray-700 mb-1">Reserva</label>
-            <select formControlName="reservationId" (change)="onReservationChange()" class="w-full px-4 py-2 border rounded-lg">
+            <select formControlName="reservationId" (change)="onReservationChange()" [class.border-red-500]="isControlInvalid(existingForm.get('reservationId'))" class="w-full px-4 py-2 border rounded-lg">
               <option value="" disabled>Seleccioná una reserva</option>
               <option *ngFor="let r of reservations" [value]="r.id">{{ r.firstName }} {{ r.lastName }} - {{ r.fechaCheckIn }}</option>
             </select>
+            <p *ngIf="isControlInvalid(existingForm.get('reservationId'))" role="alert" class="text-red-600 text-xs mt-1">Seleccioná una reserva para realizar el check-in.</p>
           </div>
         </div>
 
@@ -388,16 +408,18 @@
           <div>
             <label class="block text-sm font-medium text-gray-700 mb-1">Fecha y hora de check-in</label>
             <input formControlName="fechaHoraCheckInReal" type="datetime-local" (change)="updateCheckInPaymentValidator()"
-              [class.border-red-500]="checkInDateMismatch" [class.text-red-700]="checkInDateMismatch"
+              [class.border-red-500]="checkInDateMismatch || isControlInvalid(existingForm.get('fechaHoraCheckInReal'))" [class.text-red-700]="checkInDateMismatch"
               class="w-full px-4 py-2 border rounded-lg" />
+            <p *ngIf="isControlInvalid(existingForm.get('fechaHoraCheckInReal'))" role="alert" class="text-red-600 text-xs mt-1">Ingresá una fecha y hora de check-in válida.</p>
             <p *ngIf="checkInDateMismatch" role="status" data-testid="checkin-date-mismatch" class="text-red-600 text-xs mt-1">
               No coincide con el check-in planeado ({{ selectedReservation?.fechaCheckIn }}).
             </p>
           </div>
           <div *ngIf="selectedReservation">
             <label class="block text-sm font-medium text-gray-700 mb-1">Pago recibido en el check-in ($)</label>
-            <input formControlName="montoPagadoEnCheckIn" type="number" min="0" step="0.01" [max]="getCheckInOutstandingAmount()" class="w-full px-4 py-2 border rounded-lg" />
+            <input formControlName="montoPagadoEnCheckIn" type="number" min="0" step="0.01" [max]="getCheckInOutstandingAmount()" [class.border-red-500]="isControlInvalid(existingForm.get('montoPagadoEnCheckIn'))" class="w-full px-4 py-2 border rounded-lg" />
             <p class="text-xs text-gray-500 mt-1">Se registra aquí el importe cobrado al llegar. Saldo tras este pago: <strong class="text-amber-700">$ {{ getCheckInOutstandingAfterPayment() }}</strong>.</p>
+            <p *ngIf="existingForm.get('montoPagadoEnCheckIn')?.touched && existingForm.get('montoPagadoEnCheckIn')?.errors?.['min']" role="alert" class="text-red-600 text-xs mt-1">El pago no puede ser negativo.</p>
             <p *ngIf="existingForm.get('montoPagadoEnCheckIn')?.touched && existingForm.get('montoPagadoEnCheckIn')?.errors?.['max']" class="text-red-500 text-xs mt-1">El pago no puede superar el saldo pendiente.</p>
           </div>
           <div class="md:col-span-2">
@@ -469,40 +491,40 @@
             <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
               <div>
                 <label class="block text-xs font-medium text-gray-600 mb-1">Documento</label>
-                <input formControlName="documentNumber" class="w-full px-3 py-2 border rounded-lg text-sm placeholder:text-gray-400 placeholder:italic" placeholder="DNI" />
+                <input formControlName="documentNumber" [class.border-red-500]="isControlInvalid(t.get('documentNumber'))" class="w-full px-3 py-2 border rounded-lg text-sm placeholder:text-gray-400 placeholder:italic" placeholder="DNI" />
                 <p *ngIf="t.get('documentNumber')?.touched && t.get('documentNumber')?.errors?.['required']" class="text-red-500 text-xs mt-1">El documento es obligatorio.</p>
                 <p *ngIf="t.get('documentNumber')?.touched && t.get('documentNumber')?.errors?.['minlength']" class="text-red-500 text-xs mt-1">Mínimo 6 caracteres.</p>
                 <p *ngIf="t.get('documentNumber')?.touched && t.get('documentNumber')?.errors?.['maxlength']" class="text-red-500 text-xs mt-1">Máximo 20 caracteres.</p>
               </div>
               <div>
                 <label class="block text-xs font-medium text-gray-600 mb-1">Nombre</label>
-                <input formControlName="firstName" class="w-full px-3 py-2 border rounded-lg text-sm placeholder:text-gray-400 placeholder:italic" placeholder="Nombre" />
+                <input formControlName="firstName" [class.border-red-500]="isControlInvalid(t.get('firstName'))" class="w-full px-3 py-2 border rounded-lg text-sm placeholder:text-gray-400 placeholder:italic" placeholder="Nombre" />
                 <p *ngIf="t.get('firstName')?.touched && t.get('firstName')?.errors?.['required']" class="text-red-500 text-xs mt-1">El nombre es obligatorio.</p>
                 <p *ngIf="t.get('firstName')?.touched && t.get('firstName')?.errors?.['maxlength']" class="text-red-500 text-xs mt-1">Máximo 50 caracteres.</p>
               </div>
               <div>
                 <label class="block text-xs font-medium text-gray-600 mb-1">Apellido</label>
-                <input formControlName="lastName" class="w-full px-3 py-2 border rounded-lg text-sm placeholder:text-gray-400 placeholder:italic" placeholder="Apellido" />
+                <input formControlName="lastName" [class.border-red-500]="isControlInvalid(t.get('lastName'))" class="w-full px-3 py-2 border rounded-lg text-sm placeholder:text-gray-400 placeholder:italic" placeholder="Apellido" />
                 <p *ngIf="t.get('lastName')?.touched && t.get('lastName')?.errors?.['required']" class="text-red-500 text-xs mt-1">El apellido es obligatorio.</p>
                 <p *ngIf="t.get('lastName')?.touched && t.get('lastName')?.errors?.['maxlength']" class="text-red-500 text-xs mt-1">Máximo 50 caracteres.</p>
               </div>
               <div>
-                <label class="block text-xs font-medium text-gray-600 mb-1">Email</label>
-                <input formControlName="email" class="w-full px-3 py-2 border rounded-lg text-sm placeholder:text-gray-400 placeholder:italic" placeholder="Email" />
-                <p *ngIf="t.get('email')?.touched && t.get('email')?.errors?.['required']" class="text-red-500 text-xs mt-1">El email es obligatorio.</p>
+                <label class="block text-xs font-medium text-gray-600 mb-1">Email (opcional)</label>
+                <input formControlName="email" [class.border-red-500]="isControlInvalid(t.get('email'))" class="w-full px-3 py-2 border rounded-lg text-sm placeholder:text-gray-400 placeholder:italic" placeholder="Email" />
                 <p *ngIf="t.get('email')?.touched && t.get('email')?.errors?.['email']" class="text-red-500 text-xs mt-1">El email no es válido.</p>
                 <p *ngIf="t.get('email')?.touched && t.get('email')?.errors?.['maxlength']" class="text-red-500 text-xs mt-1">Máximo 100 caracteres.</p>
               </div>
               <div>
                 <label class="block text-xs font-medium text-gray-600 mb-1">Teléfono</label>
-                <input formControlName="phoneNumber" class="w-full px-3 py-2 border rounded-lg text-sm placeholder:text-gray-400 placeholder:italic" placeholder="Teléfono" />
+                <input formControlName="phoneNumber" [class.border-red-500]="isControlInvalid(t.get('phoneNumber'))" class="w-full px-3 py-2 border rounded-lg text-sm placeholder:text-gray-400 placeholder:italic" placeholder="Teléfono" />
                 <p *ngIf="t.get('phoneNumber')?.touched && t.get('phoneNumber')?.errors?.['required']" class="text-red-500 text-xs mt-1">El teléfono es obligatorio.</p>
                 <p *ngIf="t.get('phoneNumber')?.touched && t.get('phoneNumber')?.errors?.['maxlength']" class="text-red-500 text-xs mt-1">Máximo 30 caracteres.</p>
               </div>
               <div>
                 <label class="block text-xs font-medium text-gray-600 mb-1">Fecha de nacimiento</label>
-                <input formControlName="dateOfBirth" type="date" class="w-full px-3 py-2 border rounded-lg text-sm" />
+                <input formControlName="dateOfBirth" type="date" [class.border-red-500]="isControlInvalid(t.get('dateOfBirth'))" class="w-full px-3 py-2 border rounded-lg text-sm" />
                 <p *ngIf="t.get('dateOfBirth')?.touched && t.get('dateOfBirth')?.errors?.['dateInFuture']" class="text-red-500 text-xs mt-1">La fecha no puede ser posterior a la actual.</p>
+                <p *ngIf="t.get('dateOfBirth')?.touched && t.get('dateOfBirth')?.errors?.['maxlength']" class="text-red-500 text-xs mt-1">La fecha de nacimiento no tiene un formato válido.</p>
               </div>
             </div>
           </div>
@@ -510,7 +532,7 @@
 
         <div class="flex gap-2">
           <button type="button" (click)="onAutoFillExisting()" class="flex-1 bg-amber-400 hover:bg-amber-500 text-amber-900 font-semibold py-2 rounded-lg transition"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-dice"></use></svg> Rellenar inquilino</button>
-          <button type="submit" [disabled]="existingForm.invalid || existingForm.status === 'PENDING'" class="flex-1 bg-emerald-500 hover:bg-emerald-600 disabled:bg-gray-400 text-white font-semibold py-2 rounded-lg transition">
+          <button type="submit" [disabled]="existingForm.status === 'PENDING'" class="flex-1 bg-emerald-500 hover:bg-emerald-600 disabled:bg-gray-400 text-white font-semibold py-2 rounded-lg transition">
             Realizar Check-In
           </button>
         </div>
@@ -676,9 +698,8 @@
                 <p *ngIf="t.get('lastName')?.touched && t.get('lastName')?.errors?.['maxlength']" class="text-red-500 text-xs mt-1">Máximo 50 caracteres.</p>
               </div>
               <div>
-                <label class="block text-xs font-medium text-gray-600 mb-1">Email</label>
+                <label class="block text-xs font-medium text-gray-600 mb-1">Email (opcional)</label>
                 <input formControlName="email" class="w-full px-3 py-2 border rounded-lg text-sm placeholder:text-gray-400 placeholder:italic" placeholder="Email" />
-                <p *ngIf="t.get('email')?.touched && t.get('email')?.errors?.['required']" class="text-red-500 text-xs mt-1">El email es obligatorio.</p>
                 <p *ngIf="t.get('email')?.touched && t.get('email')?.errors?.['email']" class="text-red-500 text-xs mt-1">El email no es válido.</p>
                 <p *ngIf="t.get('email')?.touched && t.get('email')?.errors?.['maxlength']" class="text-red-500 text-xs mt-1">Máximo 100 caracteres.</p>
               </div>
@@ -699,7 +720,7 @@
 
         <div class="flex gap-2">
           <button type="button" (click)="onAutoFillRetroactive()" class="flex-1 bg-amber-400 hover:bg-amber-500 text-amber-900 font-semibold py-2 rounded-lg transition"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-dice"></use></svg> Rellenar inquilino</button>
-          <button type="submit" [disabled]="retroactiveForm.invalid" class="flex-1 bg-amber-600 hover:bg-amber-700 disabled:bg-gray-400 text-white font-semibold py-2 rounded-lg transition">
+          <button type="submit" [disabled]="retroactiveForm.status === 'PENDING'" class="flex-1 bg-amber-600 hover:bg-amber-700 disabled:bg-gray-400 text-white font-semibold py-2 rounded-lg transition">
             Cargar estadía retroactiva
           </button>
         </div>

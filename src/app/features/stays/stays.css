@@ -1,1 +1,7 @@
 /* stays.css */
+
+:host input.ng-invalid.ng-touched,
+:host select.ng-invalid.ng-touched,
+:host textarea.ng-invalid.ng-touched {
+  border-color: #ef4444;
+}

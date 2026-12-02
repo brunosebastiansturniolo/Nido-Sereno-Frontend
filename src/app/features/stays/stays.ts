@@ -47,6 +47,7 @@ export class StaysComponent implements OnInit {
   checkoutStayId: number | null = null;
   showErrorModal = false;
   errorMessage = '';
+  showCheckInSuccessModal = false;
 
   get noDepartments(): boolean {
     return this.departments.length === 0;
@@ -97,6 +98,14 @@ export class StaysComponent implements OnInit {
     if (stay.status === 'IN_PROGRESS' || stay.status === 'ACTIVE') return 'IN_PROGRESS';
     if (stay.status === 'PENDING') return 'PROGRAMMED';
     return stay.fechaHoraCheckInReal ? 'IN_PROGRESS' : 'PROGRAMMED';
+  }
+
+  isControlInvalid(control: AbstractControl | null | undefined): boolean {
+    return Boolean(control?.invalid && control.touched);
+  }
+
+  closeCheckInSuccessModal(): void {
+    this.showCheckInSuccessModal = false;
   }
 
   getStayStatusLabel(stay: StayResponse): string {
@@ -259,7 +268,7 @@ export class StaysComponent implements OnInit {
       documentNumber: ['', [Validators.required, Validators.minLength(6), Validators.maxLength(20)]],
       firstName: ['', [Validators.required, Validators.maxLength(50)]],
       lastName: ['', [Validators.required, Validators.maxLength(50)]],
-      email: ['', [Validators.required, Validators.email, Validators.maxLength(100)]],
+      email: ['', [Validators.email, Validators.maxLength(100)]],
       phoneNumber: ['', [Validators.required, Validators.maxLength(30)]],
       dateOfBirth: ['', { validators: [Validators.maxLength(10)], asyncValidators: [this.dateNotInFuture()] }]
     });
@@ -576,7 +585,8 @@ export class StaysComponent implements OnInit {
     this.success = '';
     this.stayService.createStay(request).subscribe({
       next: () => {
-        this.success = 'Check-in express realizado exitosamente.';
+        this.success = '';
+        this.showCheckInSuccessModal = true;
         this.expressForm.reset({
           fechaHoraCheckInReal: getCurrentLocalDateTimeString(),
           horaCheckOutPlaneada: '',
@@ -688,7 +698,10 @@ export class StaysComponent implements OnInit {
 
   onCheckInFromReservation(): void {
     this.updateCheckInPaymentValidator();
-    if (this.existingForm.invalid) return;
+    if (this.existingForm.invalid) {
+      this.existingForm.markAllAsTouched();
+      return;
+    }
     const formValue = this.existingForm.value;
     const paymentAmount = Number(formValue.montoPagadoEnCheckIn || 0);
     if (!Number.isFinite(paymentAmount) || paymentAmount < 0 || paymentAmount > this.getCheckInOutstandingAmount()) {
@@ -818,7 +831,8 @@ export class StaysComponent implements OnInit {
     this.success = '';
     this.stayService.checkInFromReservation(request).subscribe({
       next: () => {
-        this.success = 'Check-in realizado exitosamente.';
+        this.success = '';
+        this.showCheckInSuccessModal = true;
         this.selectedReservation = null;
         this.existingForm.reset({
           fechaHoraCheckInReal: getCurrentLocalDateTimeString(),
@@ -837,7 +851,10 @@ export class StaysComponent implements OnInit {
   }
 
   onCreateRetroactive(): void {
-    if (this.retroactiveForm.invalid) return;
+    if (this.retroactiveForm.invalid) {
+      this.retroactiveForm.markAllAsTouched();
+      return;
+    }
     const formValue = this.retroactiveForm.value;
 
     // Validar que la fecha de check-out no sea posterior a la fecha actual
