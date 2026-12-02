@@ -1315,6 +1315,15 @@
 
       <div class="bg-white rounded-xl shadow overflow-hidden">
         <h2 class="p-4 lg:p-6 text-lg font-semibold text-gray-700">Mis reservas</h2>
+        <div class="mx-4 mb-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900 lg:mx-6" role="note" aria-label="Estado operativo de las reservas">
+          <p>Además del estado principal de la reserva (por ejemplo, Pendiente o Confirmada), puede aparecer el estado operativo <strong>Desatendida</strong>: comienza cuando termina el día siguiente a la fecha reservada sin que se haya registrado el check-in. Es un estado complementario, no reemplaza el estado principal ni el seguimiento de pagos.</p>
+          <p class="mt-2 text-xs font-semibold">En la columna Estado verás uno de estos distintivos:</p>
+          <div class="mt-1 flex flex-wrap gap-2">
+            <span class="rounded bg-amber-100 px-2 py-1 text-xs font-semibold text-amber-800">Desatendida · No cargada</span>
+            <span class="rounded bg-amber-100 px-2 py-1 text-xs font-semibold text-amber-800">Desatendida · Cargada</span>
+          </div>
+          <p class="mt-2 text-xs">«No cargada» significa que todavía no se registró la estadía; «Cargada», que el check-in se registró después de vencer ese margen. Si el huésped llegó en la fecha reservada y se carga tarde, corresponde el check-in retroactivo vinculado; el check-in normal de una reserva desatendida requiere que haya llegado después.</p>
+        </div>
         <div *ngIf="reservations().length === 0" class="px-4 pb-6 text-sm text-gray-500">No hay reservas creadas aún.</div>
         <div *ngIf="reservations().length > 0" class="px-4 lg:px-6 pb-4 flex flex-wrap gap-2 text-sm">
           <button type="button" (click)="showAllReservations()" class="px-3 py-1.5 rounded-full bg-gray-100">Todas</button>

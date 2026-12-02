@@ -56,6 +56,7 @@ describe('TutorialComponent reservation pricing', () => {
             simulatedDateStr: () => simulatedDateSignal(),
             simulatedDateTimeStr: () => `${simulatedDateSignal()}T12:00`,
             simulatedDateDisplay: () => '10 de enero de 2025',
+            simulatedDateTimeDisplay: () => '10/01/2025, 12:00',
             getDateStrOffset: (days: number) => `2025-01-${String(10 + days).padStart(2, '0')}`
           }
         },
@@ -98,6 +99,20 @@ describe('TutorialComponent reservation pricing', () => {
     expect(component.currentSection()).toBe('check-in');
     expect(component.mobileSidebarOpen()).toBeFalse();
     expect(component.checkInMode()).toBe('existing');
+  });
+
+  it('explains unattended reservation tags separately from the main reservation state', () => {
+    const fixture = TestBed.createComponent(TutorialComponent);
+    fixture.componentInstance.navigate('reservations');
+    fixture.detectChanges();
+
+    const attendanceNote = fixture.nativeElement.querySelector(
+      '[aria-label="Estado operativo de las reservas"]'
+    ) as HTMLElement;
+    expect(attendanceNote.textContent).toContain('estado operativo Desatendida');
+    expect(attendanceNote.textContent).toContain('Desatendida · No cargada');
+    expect(attendanceNote.textContent).toContain('Desatendida · Cargada');
+    expect(attendanceNote.textContent).toContain('check-in retroactivo vinculado');
   });
 
   it('maps checkout conditions to their matching SVG icon', () => {
