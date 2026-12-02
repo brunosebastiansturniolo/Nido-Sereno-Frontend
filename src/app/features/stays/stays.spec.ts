@@ -5,7 +5,7 @@ import { of } from 'rxjs';
 import { DepartmentService } from '../../services/department.service';
 import { ReservationService } from '../../services/reservation.service';
 import { ReservationResponse } from '../../models/reservation.models';
-import { addNightsToDate, getCurrentLocalDateString } from '../../shared/pricing.utils';
+import { addNightsToDate, getCurrentLocalDateString, getCurrentLocalDateTimeString } from '../../shared/pricing.utils';
 import { StayService } from '../../services/stay.service';
 import { TenantService } from '../../services/tenant.service';
 import { AutoFillService } from '../../services/auto-fill.service';
@@ -25,7 +25,11 @@ describe('StaysComponent pricing', () => {
         { provide: ActivatedRoute, useValue: { snapshot: { data: { view: 'check-in' } } } },
         {
           provide: StayService,
-          useValue: { getMyStays: () => of([]), checkInFromReservation: () => of({}) }
+          useValue: {
+            getMyStays: () => of([]),
+            checkInFromReservation: () => of({}),
+            retroactiveCheckInFromReservation: () => of({})
+          }
         },
         { provide: ReservationService, useValue: { getMyReservations: () => of([]) } },
         { provide: DepartmentService, useValue: { getMyDepartments: () => of([]) } },
@@ -41,7 +45,12 @@ describe('StaysComponent pricing', () => {
               cantidadPersonas: 2,
               cantidadVehiculos: 1
             }),
-            autoFillTenant: () => ({})
+            autoFillTenant: () => ({}),
+            autoFillCheckIn: () => ({
+              fechaHoraCheckInReal: '2025-01-10T15:00',
+              montoPagadoEnCheckIn: 100,
+              comentariosCheckIn: 'Se entregaron las llaves al llegar.'
+            })
           }
         }
       ]
@@ -74,12 +83,15 @@ describe('StaysComponent pricing', () => {
     expect(fixture.nativeElement.textContent).toContain('Rellenar inquilino');
   });
 
-  it('loads only reservations arriving today or later that have not checked in', () => {
+  it('loads reservations within the arrival grace period and unattended reservations without a check-in', () => {
     const today = getCurrentLocalDateString();
     const tomorrow = addNightsToDate(today, 1);
     const yesterdayDate = new Date(`${today}T00:00:00.000Z`);
     yesterdayDate.setUTCDate(yesterdayDate.getUTCDate() - 1);
     const yesterday = yesterdayDate.toISOString().slice(0, 10);
+    const olderDate = new Date(`${today}T00:00:00.000Z`);
+    olderDate.setUTCDate(olderDate.getUTCDate() - 3);
+    const older = olderDate.toISOString().slice(0, 10);
     const reservation = (
       id: number,
       estado: string,
@@ -95,39 +107,135 @@ describe('StaysComponent pricing', () => {
       reservation(6, 'CHECKED_IN'),
       reservation(7, 'PENDING', yesterday),
       reservation(8, 'PENDING', today, { checkInRealizado: true }),
-      reservation(9, 'PENDING', today, { enEstadia: true })
+      reservation(9, 'PENDING', today, { enEstadia: true }),
+      reservation(10, 'PENDING', older),
+      reservation(11, 'PENDING', older, { estadoOperativo: 'UNATTENDED', estadoCarga: 'NOT_LOADED' })
     ];
     spyOn(TestBed.inject(ReservationService), 'getMyReservations').and.returnValue(of(arrivingReservations));
 
     component.loadReservations();
 
-    expect(component.reservations.map(item => item.id)).toEqual([1, 2]);
+    expect(component.reservations.map(item => item.id)).toEqual([1, 2, 7, 11]);
   });
 
-  it('autofills every existing tenant from the top action and only one tenant from its card action', () => {
+  it('blocks an on-time normal arrival for an unattended reservation', () => {
+    const today = getCurrentLocalDateString();
+    const reservation = {
+      id: 21,
+      estado: 'PENDING',
+      estadoOperativo: 'UNATTENDED',
+      estadoCarga: 'NOT_LOADED',
+      fechaCheckIn: today,
+      cantidadPersonas: 1,
+      precioTotal: 10000,
+      montoSenia: 0
+    } as ReservationResponse;
+    component.reservations = [reservation];
+    component.existingForm.get('reservationId')?.setValue(reservation.id);
+    component.existingTenants.at(0).patchValue({
+      documentNumber: '12345678',
+      firstName: 'Ana',
+      lastName: 'Pérez',
+      phoneNumber: '11111111'
+    });
+    component.existingForm.patchValue({
+      fechaHoraCheckInReal: getCurrentLocalDateTimeString(),
+      montoPagadoEnCheckIn: 0
+    });
+    const checkIn = spyOn(TestBed.inject(StayService), 'checkInFromReservation').and.returnValue(of({} as StayResponse));
+
+    component.onCheckInFromReservation();
+
+    expect(component.checkInDateBusinessError).toContain('reserva está desatendida');
+    expect(checkIn).not.toHaveBeenCalled();
+  });
+
+  it('confirms an old arrival as retroactive and links it through the reservation endpoint', () => {
+    const oldDate = new Date();
+    oldDate.setDate(oldDate.getDate() - 3);
+    const oldDateString = `${oldDate.getFullYear()}-${String(oldDate.getMonth() + 1).padStart(2, '0')}-${String(oldDate.getDate()).padStart(2, '0')}`;
+    const reservation = {
+      id: 22,
+      estado: 'PENDING',
+      estadoOperativo: 'UNATTENDED',
+      estadoCarga: 'NOT_LOADED',
+      fechaCheckIn: oldDateString,
+      cantidadPersonas: 1,
+      precioTotal: 10000,
+      montoSenia: 0
+    } as ReservationResponse;
+    component.reservations = [reservation];
+    component.existingForm.get('reservationId')?.setValue(reservation.id);
+    component.existingTenants.at(0).patchValue({
+      documentNumber: '12345678',
+      firstName: 'Ana',
+      lastName: 'Pérez',
+      phoneNumber: '11111111'
+    });
+    component.existingForm.patchValue({
+      fechaHoraCheckInReal: `${oldDateString}T12:00`,
+      montoPagadoEnCheckIn: 0
+    });
+    component.onExistingCheckInDateChange();
+    const retroactiveCheckIn = spyOn(TestBed.inject(StayService), 'retroactiveCheckInFromReservation')
+      .and.returnValue(of({} as StayResponse));
+
+    expect(component.showRetroactiveCheckInModal).toBeTrue();
+    component.confirmRetroactiveCheckIn();
+    component.onCheckInFromReservation();
+
+    expect(retroactiveCheckIn).toHaveBeenCalledWith(jasmine.objectContaining({
+      reservationId: reservation.id,
+      fechaHoraCheckInReal: `${oldDateString}T12:00`
+    }));
+    expect(component.showCheckInSuccessModal).toBeTrue();
+  });
+
+  it('autofills check-in details from the top action without changing tenant forms', () => {
     const reservation = { id: 1, cantidadPersonas: 2 } as ReservationResponse;
     component.reservations = [reservation];
     component.onReservationSelected(reservation.id);
+    const autoFillService = TestBed.inject(AutoFillService);
+    const autoFillCheckIn = spyOn(autoFillService, 'autoFillCheckIn').and.returnValue({
+      fechaHoraCheckInReal: '2025-01-10T15:00',
+      montoPagadoEnCheckIn: 100,
+      comentariosCheckIn: 'Se entregaron las llaves al llegar.'
+    });
+    component.existingTenants.at(0).patchValue({ documentNumber: 'manual-first-tenant' });
+    component.existingTenants.at(1).patchValue({ documentNumber: 'manual-second-tenant' });
+
+    component.onAutoFillExisting();
+
+    expect(autoFillCheckIn).toHaveBeenCalledWith(component.getCheckInOutstandingAmount());
+    expect(component.existingForm.get('fechaHoraCheckInReal')?.value).toBe('2025-01-10T15:00');
+    expect(component.existingForm.get('montoPagadoEnCheckIn')?.value).toBe(100);
+    expect(component.existingForm.get('comentariosCheckIn')?.value).toBe('Se entregaron las llaves al llegar.');
+    expect(component.existingTenants.at(0).get('documentNumber')?.value).toBe('manual-first-tenant');
+    expect(component.existingTenants.at(1).get('documentNumber')?.value).toBe('manual-second-tenant');
+  });
+
+  it('shows the number of people in the selected reservation summary', () => {
+    component.checkInMode = 'existing';
+    component.reservations = [{ id: 1, cantidadPersonas: 2 } as ReservationResponse];
+    component.onReservationSelected(1);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('Cantidad de personas');
+    expect(fixture.nativeElement.textContent).toContain('2 personas');
+  });
+
+  it('autofills only the tenant selected by its card action', () => {
+    component.reservations = [{ id: 1, cantidadPersonas: 2 } as ReservationResponse];
+    component.onReservationSelected(1);
     const firstTenant = {
       documentNumber: '12345678', firstName: 'Ana', lastName: 'Pérez',
       email: 'ana@example.com', phoneNumber: '11111111', dateOfBirth: '1990-01-01'
     };
-    const secondTenant = {
-      documentNumber: '87654321', firstName: 'Luis', lastName: 'Gómez',
-      email: 'luis@example.com', phoneNumber: '22222222', dateOfBirth: '1991-02-02'
-    };
     const autoFillService = TestBed.inject(AutoFillService);
-    const autoFillTenant = spyOn(autoFillService, 'autoFillTenant').and.returnValues(firstTenant, secondTenant);
-
-    component.onAutoFillExisting();
-
-    expect(component.existingTenants.at(0).get('documentNumber')?.value).toBe(firstTenant.documentNumber);
-    expect(component.existingTenants.at(1).get('documentNumber')?.value).toBe(secondTenant.documentNumber);
-    expect(autoFillTenant).toHaveBeenCalledTimes(2);
-
+    spyOn(autoFillService, 'autoFillTenant').and.returnValue(firstTenant);
     component.existingTenants.at(0).get('documentNumber')?.setValue('manual-first');
     component.existingTenants.at(1).get('documentNumber')?.setValue('manual-second');
-    autoFillTenant.and.returnValue(firstTenant);
+
     component.onAutoFillExistingTenant(1);
 
     expect(component.existingTenants.at(0).get('documentNumber')?.value).toBe('manual-first');
@@ -238,8 +346,10 @@ describe('StaysComponent pricing', () => {
   });
 
   it('uses the check-in date entered in the form when requiring a mismatch justification', () => {
-    const plannedDate = getCurrentLocalDateString();
-    const actualDate = addNightsToDate(plannedDate, 1);
+    const plannedDateValue = new Date();
+    plannedDateValue.setDate(plannedDateValue.getDate() - 1);
+    const plannedDate = `${plannedDateValue.getFullYear()}-${String(plannedDateValue.getMonth() + 1).padStart(2, '0')}-${String(plannedDateValue.getDate()).padStart(2, '0')}`;
+    const actualDate = getCurrentLocalDateString();
     const reservation = {
       id: 1,
       fechaCheckIn: plannedDate,
@@ -253,7 +363,7 @@ describe('StaysComponent pricing', () => {
     component.selectedReservation = reservation;
     component.existingForm.patchValue({
       reservationId: 1,
-      fechaHoraCheckInReal: `${actualDate}T15:00`,
+      fechaHoraCheckInReal: getCurrentLocalDateTimeString(),
       montoPagadoEnCheckIn: 0,
       tenants: [{
         documentNumber: '12345678',

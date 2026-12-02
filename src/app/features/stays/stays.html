@@ -31,6 +31,18 @@
     </div>
   </div>
 
+  <div *ngIf="showRetroactiveCheckInModal" class="fixed inset-0 z-[80] flex items-center justify-center bg-black/60 p-4">
+    <section role="dialog" aria-modal="true" aria-labelledby="retroactive-check-in-title" class="w-full max-w-lg rounded-xl bg-white p-5 shadow-2xl">
+      <h2 id="retroactive-check-in-title" class="mb-3 text-lg font-bold text-gray-800">Carga retroactiva</h2>
+      <p class="mb-3 text-sm font-semibold text-amber-900">Esta estadía debe cargarse como retroactiva.</p>
+      <p class="mb-5 text-sm text-gray-600">La llegada seleccionada ocurrió hace más de un día. Esta ruta mantiene el vínculo con la reserva; confirmá los datos y pulsá «Realizar Check-In» para guardar. La estadía quedará en curso hasta que registres el check-out.</p>
+      <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+        <button type="button" (click)="closeRetroactiveCheckInModal()" class="rounded-lg bg-gray-200 px-4 py-2 font-semibold text-gray-700">Volver al formulario</button>
+        <button type="button" (click)="confirmRetroactiveCheckIn()" class="rounded-lg bg-amber-600 px-4 py-2 font-semibold text-white">Entendido, continuar</button>
+      </div>
+    </section>
+  </div>
+
   <div *ngIf="showTenantCountConfirmation" class="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
     <div role="dialog" aria-modal="true" aria-labelledby="tenant-count-dialog-title" class="bg-white rounded-xl shadow-2xl max-w-lg w-full p-5">
       <h2 id="tenant-count-dialog-title" class="text-lg font-bold text-gray-800 mb-3">Diferencia en cantidad de inquilinos</h2>
@@ -345,7 +357,7 @@
             <label class="block text-sm font-medium text-gray-700 mb-1">Reserva</label>
             <select formControlName="reservationId" (change)="onReservationChange()" [class.border-red-500]="isControlInvalid(existingForm.get('reservationId'))" class="w-full px-4 py-2 border rounded-lg">
               <option value="" disabled>Seleccioná una reserva</option>
-              <option *ngFor="let r of reservations" [value]="r.id">{{ r.firstName }} {{ r.lastName }} - {{ r.fechaCheckIn }}</option>
+              <option *ngFor="let r of reservations" [value]="r.id">{{ r.firstName }} {{ r.lastName }} - {{ r.fechaCheckIn }}{{ r.estadoOperativo === 'UNATTENDED' ? ' · Desatendida · ' + (r.estadoCarga === 'LOADED' ? 'Cargada' : 'No cargada') : '' }}</option>
             </select>
             <p *ngIf="isControlInvalid(existingForm.get('reservationId'))" role="alert" class="text-red-600 text-xs mt-1">Seleccioná una reserva para realizar el check-in.</p>
           </div>
@@ -354,6 +366,9 @@
         <!-- Resumen de la reserva seleccionada -->
         <div *ngIf="selectedReservation" class="bg-blue-50 border border-blue-200 rounded-lg p-4">
           <h3 class="text-sm font-semibold text-blue-800 mb-2"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-clipboard"></use></svg> Reserva seleccionada</h3>
+          <p *ngIf="selectedReservation.estadoOperativo === 'UNATTENDED'" role="status" class="mb-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+            Reserva desatendida · {{ selectedReservation.estadoCarga === 'LOADED' ? 'cargada' : 'no cargada' }}. El check-in normal solo permite continuar si el huésped llegó después de la fecha reservada; una llegada puntual omitida debe cargarse como retroactiva.
+          </p>
           <div class="grid grid-cols-2 md:grid-cols-4 gap-3 text-sm">
             <div>
               <p class="text-gray-500">Reservante</p>
@@ -362,6 +377,10 @@
             <div>
               <p class="text-gray-500">DNI</p>
               <p class="font-medium">{{ selectedReservation.documentNumber }}</p>
+            </div>
+            <div>
+              <p class="text-gray-500">Cantidad de personas</p>
+              <p class="font-medium">{{ selectedReservation.cantidadPersonas }} {{ selectedReservation.cantidadPersonas === 1 ? 'persona' : 'personas' }}</p>
             </div>
             <div>
               <p class="text-gray-500">Check-in</p>
@@ -407,10 +426,13 @@
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
             <label class="block text-sm font-medium text-gray-700 mb-1">Fecha y hora de check-in</label>
-            <input formControlName="fechaHoraCheckInReal" type="datetime-local" (change)="updateCheckInPaymentValidator()"
-              [class.border-red-500]="checkInDateMismatch || isControlInvalid(existingForm.get('fechaHoraCheckInReal'))" [class.text-red-700]="checkInDateMismatch"
+            <input formControlName="fechaHoraCheckInReal" type="datetime-local" [max]="getCheckInMaximumDateTime()" (change)="onExistingCheckInDateChange()"
+              [class.border-red-500]="checkInDateMismatch || isControlInvalid(existingForm.get('fechaHoraCheckInReal')) || checkInDateBusinessError" [class.text-red-700]="checkInDateMismatch || checkInDateBusinessError"
+              [attr.aria-invalid]="checkInDateBusinessError ? 'true' : null" [attr.aria-describedby]="checkInDateBusinessError ? 'checkin-date-business-error' : null"
               class="w-full px-4 py-2 border rounded-lg" />
             <p *ngIf="isControlInvalid(existingForm.get('fechaHoraCheckInReal'))" role="alert" class="text-red-600 text-xs mt-1">Ingresá una fecha y hora de check-in válida.</p>
+            <p *ngIf="checkInDateBusinessError" id="checkin-date-business-error" data-testid="checkin-date-business-error" role="alert" class="text-red-600 text-xs mt-1">{{ checkInDateBusinessError }}</p>
+            <p *ngIf="!checkInDateBusinessError" class="mt-1 text-xs text-gray-400">Solo se puede registrar hoy o ayer; fechas anteriores requieren carga retroactiva.</p>
             <p *ngIf="checkInDateMismatch" role="status" data-testid="checkin-date-mismatch" class="text-red-600 text-xs mt-1">
               No coincide con el check-in planeado ({{ selectedReservation?.fechaCheckIn }}).
             </p>

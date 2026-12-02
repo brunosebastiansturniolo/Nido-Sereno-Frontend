@@ -28,6 +28,8 @@ export interface ReservationResponse {
   cantidadVehiculos: number;
   phoneNumber: string;
   estado: string;
+  estadoOperativo?: string | null;
+  estadoCarga?: string | null;
   precioTotal: number;
   montoSenia: number;
   cantidadNoches: number;

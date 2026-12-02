@@ -4,7 +4,7 @@ import { FormBuilder, FormGroup, FormArray, ReactiveFormsModule, Validators, Abs
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { StayService } from '../../services/stay.service';
-import { StayResponse, StayRequest, StayFinalizationRequest, CheckInRequest, RetroactiveStayRequest } from '../../models/stay.models';
+import { StayResponse, StayRequest, StayFinalizationRequest, CheckInRequest, RetroactiveCheckInRequest, RetroactiveStayRequest } from '../../models/stay.models';
 import { TenantRequest, TenantSearchResponse } from '../../models/tenant.models';
 import { ReservationService } from '../../services/reservation.service';
 import { ReservationResponse } from '../../models/reservation.models';
@@ -47,7 +47,10 @@ export class StaysComponent implements OnInit {
   checkoutStayId: number | null = null;
   showErrorModal = false;
   errorMessage = '';
+  checkInDateBusinessError = '';
   showCheckInSuccessModal = false;
+  showRetroactiveCheckInModal = false;
+  retroactiveCheckInAcknowledged = false;
 
   get noDepartments(): boolean {
     return this.departments.length === 0;
@@ -59,6 +62,40 @@ export class StaysComponent implements OnInit {
 
   get noReservations(): boolean {
     return this.reservations.length === 0;
+  }
+
+  getCheckInMinimumDateTime(): string {
+    const yesterday = new Date();
+    yesterday.setHours(0, 0, 0, 0);
+    yesterday.setDate(yesterday.getDate() - 1);
+    const date = `${yesterday.getFullYear()}-${String(yesterday.getMonth() + 1).padStart(2, '0')}-${String(yesterday.getDate()).padStart(2, '0')}`;
+    return `${date}T00:00`;
+  }
+
+  getCheckInMaximumDateTime(): string {
+    return getCurrentLocalDateTimeString();
+  }
+
+  onExistingCheckInDateChange(): void {
+    this.checkInDateBusinessError = '';
+    this.retroactiveCheckInAcknowledged = false;
+    this.updateCheckInPaymentValidator();
+
+    const value = this.existingForm.get('fechaHoraCheckInReal')?.value;
+    if (this.isBeforeYesterday(value)) {
+      this.showRetroactiveCheckInModal = true;
+    } else {
+      this.showRetroactiveCheckInModal = false;
+    }
+  }
+
+  confirmRetroactiveCheckIn(): void {
+    this.retroactiveCheckInAcknowledged = true;
+    this.showRetroactiveCheckInModal = false;
+  }
+
+  closeRetroactiveCheckInModal(): void {
+    this.showRetroactiveCheckInModal = false;
   }
 
   get checkInDateMismatch(): boolean {
@@ -123,6 +160,7 @@ export class StaysComponent implements OnInit {
   justificationError = '';
   // Datos temporales para procesar después del modal
   pendingCheckInRequest: CheckInRequest | null = null;
+  pendingCheckInIsRetroactive = false;
   showCheckoutPaymentReminder = false;
   showCheckoutClassificationReminder = false;
   pendingCheckoutStayId: number | null = null;
@@ -208,7 +246,10 @@ export class StaysComponent implements OnInit {
       montoPagadoEnCheckIn: [0, [Validators.min(0)]],
       tenants: this.fb.array([this.createTenant()])
     });
-
+    this.existingForm.get('fechaHoraCheckInReal')?.valueChanges.subscribe(() => {
+      this.checkInDateBusinessError = '';
+      this.retroactiveCheckInAcknowledged = false;
+    });
     // Cuando se selecciona una reserva, prellenar datos
     this.existingForm.get('reservationId')?.valueChanges.subscribe((resId: any) => {
       this.onReservationSelected(resId);
@@ -458,10 +499,10 @@ export class StaysComponent implements OnInit {
   loadReservations(): void {
     this.resService.getMyReservations().subscribe({
       next: (data) => {
-        const today = getCurrentLocalDateString();
+        const earliestNormalCheckInDate = this.getCheckInMinimumDateTime().slice(0, 10);
         this.reservations = data.filter(reservation =>
           (reservation.estado === 'PENDING' || reservation.estado === 'CONFIRMED')
-          && reservation.fechaCheckIn >= today
+          && (reservation.fechaCheckIn >= earliestNormalCheckInDate || reservation.estadoOperativo === 'UNATTENDED')
           && !reservation.checkInRealizado
           && !reservation.enEstadia
         );
@@ -624,6 +665,9 @@ export class StaysComponent implements OnInit {
    * - Datos del inquilino (nombre, apellido, DNI, teléfono)
    */
   onReservationSelected(reservationId: any): void {
+    this.checkInDateBusinessError = '';
+    this.retroactiveCheckInAcknowledged = false;
+    this.showRetroactiveCheckInModal = false;
     if (!reservationId) {
       this.selectedReservation = null;
       this.useReservanteAsTenant = false;
@@ -702,6 +746,26 @@ export class StaysComponent implements OnInit {
 
   onCheckInFromReservation(): void {
     this.updateCheckInPaymentValidator();
+
+    const checkInDateControl = this.existingForm.get('fechaHoraCheckInReal');
+    const checkInDateTime = checkInDateControl?.value;
+    if (!checkInDateTime) {
+      this.existingForm.markAllAsTouched();
+      return;
+    }
+
+    const isRetroactive = this.isBeforeYesterday(checkInDateTime);
+    if (!isRetroactive && new Date(checkInDateTime).getTime() > Date.now()) {
+      this.checkInDateBusinessError = 'La fecha y hora del check-in no puede estar en el futuro.';
+      checkInDateControl?.markAsTouched();
+      return;
+    }
+
+    if (isRetroactive && !this.retroactiveCheckInAcknowledged) {
+      this.showRetroactiveCheckInModal = true;
+      return;
+    }
+
     if (this.existingForm.invalid) {
       this.existingForm.markAllAsTouched();
       return;
@@ -714,9 +778,25 @@ export class StaysComponent implements OnInit {
       return;
     }
 
+    const actualCheckInDate = checkInDateTime.slice(0, 10);
+    if (!isRetroactive
+        && this.selectedReservation?.estadoOperativo === 'UNATTENDED'
+        && actualCheckInDate <= this.selectedReservation.fechaCheckIn) {
+      this.checkInDateBusinessError = 'La reserva está desatendida. El check-in normal solo se permite si el huésped llegó después de la fecha reservada; si llegó en fecha, cargá el check-in como retroactivo.';
+      checkInDateControl?.markAsTouched();
+      return;
+    }
+
+    const request: CheckInRequest = {
+      reservationId: formValue.reservationId,
+      fechaHoraCheckInReal: checkInDateTime,
+      comentariosCheckIn: formValue.comentariosCheckIn,
+      montoPagadoEnCheckIn: paymentAmount,
+      tenants: formValue.tenants as TenantRequest[]
+    };
+
     // Compare the actual check-in date entered in the form with the planned date.
     if (this.selectedReservation) {
-      const actualCheckInDate = formValue.fechaHoraCheckInReal?.slice(0, 10);
       if (actualCheckInDate !== this.selectedReservation.fechaCheckIn) {
         // Show justification modal instead of blocking
         const direction = actualCheckInDate < this.selectedReservation.fechaCheckIn ? 'antes' : 'después';
@@ -728,26 +808,18 @@ export class StaysComponent implements OnInit {
         this.justificationError = '';
 
         // Prepare the pending request
-        this.pendingCheckInRequest = {
-          reservationId: formValue.reservationId,
-          fechaHoraCheckInReal: formValue.fechaHoraCheckInReal,
-          comentariosCheckIn: formValue.comentariosCheckIn,
-          montoPagadoEnCheckIn: paymentAmount,
-          tenants: formValue.tenants as TenantRequest[]
-        };
+        this.pendingCheckInRequest = request;
+        this.pendingCheckInIsRetroactive = isRetroactive;
         this.showJustificationModal = true;
         return;
       }
     }
 
-    // Date matches — proceed normally
-    this.executeCheckInFromReservation({
-      reservationId: formValue.reservationId,
-      fechaHoraCheckInReal: formValue.fechaHoraCheckInReal,
-      comentariosCheckIn: formValue.comentariosCheckIn,
-      montoPagadoEnCheckIn: paymentAmount,
-      tenants: formValue.tenants as TenantRequest[]
-    });
+    this.executeCheckInFromReservation(request, isRetroactive);
+  }
+
+  private isBeforeYesterday(value: string | null | undefined): boolean {
+    return Boolean(value && value.slice(0, 10) < this.getCheckInMinimumDateTime().slice(0, 10));
   }
 
   getCheckInOutstandingAmount(): number {
@@ -830,14 +902,19 @@ export class StaysComponent implements OnInit {
     return new Intl.NumberFormat('es-AR', { maximumFractionDigits: 2 }).format(amount);
   }
 
-  executeCheckInFromReservation(request: CheckInRequest): void {
+  executeCheckInFromReservation(request: CheckInRequest, retroactive = false): void {
     this.error = '';
     this.success = '';
-    this.stayService.checkInFromReservation(request).subscribe({
+    this.checkInDateBusinessError = '';
+    const operation = retroactive
+      ? this.stayService.retroactiveCheckInFromReservation(request as RetroactiveCheckInRequest)
+      : this.stayService.checkInFromReservation(request);
+    operation.subscribe({
       next: () => {
         this.success = '';
         this.showCheckInSuccessModal = true;
         this.selectedReservation = null;
+        this.retroactiveCheckInAcknowledged = false;
         this.existingForm.reset({
           fechaHoraCheckInReal: getCurrentLocalDateTimeString(),
           montoPagadoEnCheckIn: 0
@@ -848,6 +925,13 @@ export class StaysComponent implements OnInit {
       },
       error: (err) => {
         this.errorMessage = this.extractErrorMessage(err);
+        if (/fecha y hora del check-in/i.test(this.errorMessage) && /hoy o ayer|futuro|retroactiva/i.test(this.errorMessage)) {
+          this.checkInDateBusinessError = this.errorMessage;
+          this.existingForm.get('fechaHoraCheckInReal')?.markAsTouched();
+        } else if (/reserva está desatendida/i.test(this.errorMessage)) {
+          this.checkInDateBusinessError = this.errorMessage;
+          this.existingForm.get('fechaHoraCheckInReal')?.markAsTouched();
+        }
         this.showErrorModal = true;
         console.error(err);
       }
@@ -1142,7 +1226,7 @@ export class StaysComponent implements OnInit {
       this.pendingCheckInRequest.comentariosCheckIn = existingComment && existingComment.trim()
         ? existingComment + ' ' + justificationNote
         : justificationNote;
-      this.executeCheckInFromReservation(this.pendingCheckInRequest);
+      this.executeCheckInFromReservation(this.pendingCheckInRequest, this.pendingCheckInIsRetroactive);
     } else if (this.justificationContext === 'checkout' && this.pendingCheckoutRequest && this.pendingCheckoutStayId) {
       const justificationNote = '[FECHA JUSTIFICADA] Motivo: ' + reason;
       // Agregar la nota a los comentarios de check-out
@@ -1162,6 +1246,7 @@ export class StaysComponent implements OnInit {
     this.justificationComment = '';
     this.justificationError = '';
     this.pendingCheckInRequest = null;
+    this.pendingCheckInIsRetroactive = false;
     this.pendingCheckoutStayId = null;
     this.pendingCheckoutRequest = null;
   }
@@ -1223,7 +1308,18 @@ export class StaysComponent implements OnInit {
   }
 
   onAutoFillExisting(): void {
-    this.existingTenants.controls.forEach((_, index) => this.onAutoFillExistingTenant(index));
+    this.checkInDateBusinessError = '';
+    this.retroactiveCheckInAcknowledged = false;
+    this.showRetroactiveCheckInModal = false;
+    const checkInData = this.autoFill.autoFillCheckIn(this.getCheckInOutstandingAmount());
+    this.existingForm.patchValue(checkInData, { emitEvent: false });
+    this.updateCheckInPaymentValidator();
+    ['fechaHoraCheckInReal', 'montoPagadoEnCheckIn', 'comentariosCheckIn'].forEach(key => {
+      const control = this.existingForm.get(key);
+      control?.markAsDirty();
+      control?.markAsTouched();
+      control?.updateValueAndValidity({ emitEvent: false });
+    });
   }
 
   onAutoFillExistingTenant(index: number): void {

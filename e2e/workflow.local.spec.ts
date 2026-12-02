@@ -67,7 +67,7 @@ function formatLocalDate(date: Date): string {
 function addMinutesToTime(time: string, minutes: number): string | null {
   const [hours, mins] = time.split(':').map(Number);
   const result = hours * 60 + mins + minutes;
-  if (result >= 24 * 60) return null;
+  if (result < 0 || result >= 24 * 60) return null;
   return `${String(Math.floor(result / 60)).padStart(2, '0')}:${String(result % 60).padStart(2, '0')}`;
 }
 
@@ -219,6 +219,15 @@ async function fillTenantCard(page: Page, index: number, tenant: Tenant, emailPr
   await card.locator('input[formcontrolname="phoneNumber"]').fill(`11234567${String(documentSequence).slice(-2).padStart(2, '0')}`);
 }
 
+async function selectReservationInCheckIn(page: Page, booking: Booking): Promise<void> {
+  const reservationSelect = page.locator('select[formcontrolname="reservationId"]');
+  const option = reservationSelect.locator('option').filter({ hasText: booking.name });
+  await expect(option).toHaveCount(1);
+  const reservationId = await option.getAttribute('value');
+  expect(reservationId).toBeTruthy();
+  await reservationSelect.selectOption(reservationId!);
+}
+
 async function checkInFromReservation(
   page: Page,
   booking: Booking,
@@ -228,8 +237,7 @@ async function checkInFromReservation(
 ): Promise<any> {
   await page.goto('/#/dashboard/check-in');
   await page.getByRole('button', { name: 'Desde Reserva' }).click();
-  const reservationSelect = page.locator('select[formcontrolname="reservationId"]');
-  await reservationSelect.selectOption({ label: `${booking.name} - ${booking.checkInDate}` });
+  await selectReservationInCheckIn(page, booking);
   const cards = page.locator('div[formArrayName="tenants"] > div.border.rounded-lg');
   await expect(cards).toHaveCount(booking.people);
   for (let index = 0; index < tenants.length; index++) {
@@ -240,9 +248,16 @@ async function checkInFromReservation(
     ? await checkInInput.inputValue()
     : `${actualDate}T13:00`;
   await checkInInput.fill(checkInValue);
+  const isRetroactive = actualDate < addDays(baseDate, -1);
+  if (isRetroactive) {
+    const retroactiveDialog = page.getByRole('dialog', { name: 'Carga retroactiva' });
+    await expect(retroactiveDialog).toBeVisible();
+    await retroactiveDialog.getByRole('button', { name: 'Entendido, continuar' }).click();
+  }
   await page.locator('input[formcontrolname="montoPagadoEnCheckIn"]').fill(String(payment));
   const responsePromise = page.waitForResponse(response =>
-    response.request().method() === 'POST' && response.url().endsWith('/stays/checkin')
+    response.request().method() === 'POST'
+    && response.url().endsWith(isRetroactive ? '/stays/checkin/retroactive' : '/stays/checkin')
   );
   await page.getByRole('button', { name: 'Realizar Check-In' }).click();
   if (actualDate !== booking.checkInDate) {
@@ -1304,7 +1319,7 @@ test.describe('Flujos E2E de reservas y estadías', () => {
     await expect(page.getByText('Check-in realizado exitosamente.')).toBeVisible();
   });
 
-  test('autocompleta todas las fichas desde arriba y permite rellenar cada inquilino por separado', async ({ page }) => {
+  test('autocompleta los datos generales de entrada y cada inquilino desde su ficha', async ({ page }) => {
     const booking = createBooking('CheckInRellenarInquilinos', 0, 2, 2, 0);
     await createReservation(page, booking);
     await page.goto('/#/dashboard/check-in');
@@ -1315,17 +1330,23 @@ test.describe('Flujos E2E de reservas y estadías', () => {
 
     const cards = page.locator('div[formArrayName="tenants"] > div.border.rounded-lg');
     await expect(cards).toHaveCount(2);
-    await page.getByRole('button', { name: 'Rellenar datos de entrada' }).click();
+    await expect(page.getByText('Cantidad de personas')).toBeVisible();
+    await expect(page.getByText('2 personas', { exact: true })).toBeVisible();
     const firstDocument = cards.nth(0).locator('input[formcontrolname="documentNumber"]');
     const secondDocument = cards.nth(1).locator('input[formcontrolname="documentNumber"]');
-    await expect(firstDocument).toHaveValue(/^\d{8}$/);
-    await expect(secondDocument).toHaveValue(/^\d{8}$/);
-    const firstDocumentValue = await firstDocument.inputValue();
-
+    await firstDocument.fill('manual-first-tenant');
     await secondDocument.fill('manual-second-tenant');
+    await page.getByRole('button', { name: 'Rellenar datos de entrada' }).click();
+    await expect(page.locator('input[formcontrolname="fechaHoraCheckInReal"]')).toHaveValue(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/);
+    await expect(page.locator('input[formcontrolname="montoPagadoEnCheckIn"]')).toHaveValue(/\d+/);
+    await expect(page.locator('textarea[formcontrolname="comentariosCheckIn"]')).not.toBeEmpty();
+    await expect(firstDocument).toHaveValue('manual-first-tenant');
+    await expect(secondDocument).toHaveValue('manual-second-tenant');
+
+    await secondDocument.fill('manual-second-tenant-edited');
     await cards.nth(1).getByRole('button', { name: 'Rellenar inquilino' }).click();
 
-    await expect(firstDocument).toHaveValue(firstDocumentValue);
+    await expect(firstDocument).toHaveValue('manual-first-tenant');
     await expect(secondDocument).toHaveValue(/^\d{8}$/);
   });
 
@@ -1398,34 +1419,89 @@ test.describe('Flujos E2E de reservas y estadías', () => {
     await expect(page.getByRole('row').filter({ hasText: 'Huésped VerEstadias' })).toContainText('En curso');
   });
 
-  test('explica en un modal cuando el backend rechaza una fecha de check-in demasiado antigua', async ({ page }) => {
-    const booking = createBooking('CheckInFechaAntigua', 0, 2, 1, 0);
+  test('registra una llegada antigua como retroactiva y conserva el vínculo con la reserva', async ({ page }) => {
+    const booking = createBooking('CheckInRetroactivoVinculado', -3, 5, 1, 0);
+    const reservationId = await createReservation(page, booking);
+    const reservationRow = page.getByRole('row').filter({ hasText: booking.name });
+    await expect(reservationRow).toContainText('Desatendida · No cargada');
+    await page.goto('/#/dashboard/check-in');
+    await page.getByRole('button', { name: 'Desde Reserva' }).click();
+    await page.locator('select[formcontrolname="reservationId"]').selectOption(String(reservationId));
+    await fillTenantCard(page, 0, { firstName: 'Huésped', lastName: 'FechaAntigua' }, 'fecha-antigua');
+    const checkInDate = page.locator('input[formcontrolname="fechaHoraCheckInReal"]');
+    await checkInDate.fill(`${booking.checkInDate}T13:00`);
+    const retroactiveDialog = page.getByRole('dialog', { name: 'Carga retroactiva' });
+    await expect(retroactiveDialog).toBeVisible();
+    await expect(retroactiveDialog).toContainText('Esta estadía debe cargarse como retroactiva.');
+    let normalCheckInRequests = 0;
+    page.on('request', request => {
+      if (request.method() === 'POST' && request.url().endsWith('/stays/checkin')) normalCheckInRequests++;
+    });
+    await retroactiveDialog.getByRole('button', { name: 'Entendido, continuar' }).click();
+    await page.locator('input[formcontrolname="montoPagadoEnCheckIn"]').fill('0');
+    const responsePromise = page.waitForResponse(response =>
+      response.request().method() === 'POST' && response.url().endsWith('/stays/checkin/retroactive')
+    );
+    await page.getByRole('button', { name: 'Realizar Check-In' }).click();
+    const response = await responsePromise;
+    expect(response.status()).toBe(201);
+    const stay = await response.json();
+    expect(stay.reservationId).toBe(reservationId);
+    expect(stay.status).toBe('IN_PROGRESS');
+    expect(normalCheckInRequests).toBe(0);
+    await expect(page.getByRole('dialog', { name: 'Check-in realizado' })).toBeVisible();
+    await page.goto('/#/dashboard/reservations');
+    await expect(page.getByRole('row').filter({ hasText: booking.name })).toContainText('Desatendida · Cargada');
+  });
+
+  test('rechaza una fecha futura y muestra el motivo junto al campo', async ({ page }) => {
+    const booking = createBooking('CheckInFechaFutura', 0, 2, 1, 0);
     await createReservation(page, booking);
     await page.goto('/#/dashboard/check-in');
     await page.getByRole('button', { name: 'Desde Reserva' }).click();
-    await page.locator('select[formcontrolname="reservationId"]').selectOption({
-      label: `${booking.name} - ${booking.checkInDate}`
+    await selectReservationInCheckIn(page, booking);
+    await fillTenantCard(page, 0, { firstName: 'Huésped', lastName: 'FechaFutura' }, 'fecha-futura');
+    const checkInDate = page.locator('input[formcontrolname="fechaHoraCheckInReal"]');
+    await checkInDate.fill(`${addDays(baseDate, 1)}T13:00`);
+    let checkInRequests = 0;
+    page.on('request', request => {
+      if (request.method() === 'POST' && request.url().includes('/stays/checkin')) checkInRequests++;
     });
-    await fillTenantCard(page, 0, { firstName: 'Huésped', lastName: 'FechaAntigua' }, 'fecha-antigua');
-    await page.locator('input[formcontrolname="fechaHoraCheckInReal"]')
-      .fill(`${addDays(booking.checkInDate, -1)}T13:00`);
-    await page.locator('input[formcontrolname="montoPagadoEnCheckIn"]').fill('0');
+
     await page.getByRole('button', { name: 'Realizar Check-In' }).click();
 
-    const dateDialog = page.getByRole('dialog', { name: 'Fecha de check-in no coincide' });
-    await expect(dateDialog).toBeVisible();
-    await dateDialog.getByPlaceholder('Escribí el motivo de la diferencia de fecha...')
-      .fill('Se ingresó una fecha errónea durante la prueba.');
+    await expect(checkInDate).toHaveClass(/border-red-500/);
+    await expect(page.getByTestId('checkin-date-business-error')).toContainText('no puede estar en el futuro');
+    expect(checkInRequests).toBe(0);
+
+    const futureTimeToday = addMinutesToTime(currentLocalTime(), 5);
+    if (futureTimeToday) {
+      await checkInDate.fill(`${baseDate}T${futureTimeToday}`);
+      await page.getByRole('button', { name: 'Realizar Check-In' }).click();
+      await expect(checkInDate).toHaveClass(/border-red-500/);
+      await expect(page.getByTestId('checkin-date-business-error')).toContainText('no puede estar en el futuro');
+      expect(checkInRequests).toBe(0);
+    }
+  });
+
+  test('permite registrar una hora real correspondiente a ayer', async ({ page }) => {
+    const booking = createBooking('CheckInAyer', -1, 2, 1, 0);
+    await createReservation(page, booking);
+    await page.goto('/#/dashboard/check-in');
+    await page.getByRole('button', { name: 'Desde Reserva' }).click();
+    await selectReservationInCheckIn(page, booking);
+    await fillTenantCard(page, 0, { firstName: 'Huésped', lastName: 'FechaAyer' }, 'fecha-ayer');
+    const checkInDate = page.locator('input[formcontrolname="fechaHoraCheckInReal"]');
+    await checkInDate.fill(`${booking.checkInDate}T23:00`);
     const responsePromise = page.waitForResponse(response =>
       response.request().method() === 'POST' && response.url().endsWith('/stays/checkin')
     );
-    await dateDialog.getByRole('button', { name: 'Confirmar' }).click();
-    const response = await responsePromise;
-    expect(response.status()).toBe(400);
 
-    const errorDialog = page.getByRole('dialog', { name: 'Error' });
-    await expect(errorDialog).toBeVisible();
-    await expect(errorDialog).toContainText('La fecha y hora del check-in no puede estar más de 1 hora en el pasado.');
+    await page.getByRole('button', { name: 'Realizar Check-In' }).click();
+    const response = await responsePromise;
+
+    expect(response.status()).toBe(201);
+    await expect(page.getByRole('dialog', { name: 'Check-in realizado' })).toBeVisible();
   });
 
   test('suma una noche y exige motivo cuando el check-in ocurre un día antes', async ({ page }) => {
@@ -1460,7 +1536,7 @@ test.describe('Flujos E2E de reservas y estadías', () => {
     await expect(page.getByRole('row').filter({ hasText: booking.name })).toContainText('$ 320000');
   });
 
-  test('registra una llegada tardía en el mismo día sin pedir justificación', async ({ page }) => {
+  test('registra la hora real del mismo día sin pedir justificación', async ({ page }) => {
     const booking = createBooking('LlegadaMismoDia', 0, 1, 1, 0);
     await createReservation(page, booking);
     await page.goto('/#/dashboard/check-in');
@@ -1470,16 +1546,16 @@ test.describe('Flujos E2E de reservas y estadías', () => {
     });
     await fillTenantCard(page, 0, { firstName: 'Huésped', lastName: 'MismoDia' }, 'mismo-dia');
     const arrival = page.locator('input[formcontrolname="fechaHoraCheckInReal"]');
-    const [arrivalDate, arrivalTime] = (await arrival.inputValue()).split('T');
-    const laterArrivalTime = addMinutesToTime(arrivalTime, 15);
-    test.skip(!laterArrivalTime, 'El test necesita algunos minutos disponibles antes de medianoche para la llegada.');
-    await arrival.fill(`${arrivalDate}T${laterArrivalTime}`);
+    const [arrivalDate] = (await arrival.inputValue()).split('T');
+    const earlierArrivalTime = addMinutesToTime(currentLocalTime(), -1);
+    test.skip(!earlierArrivalTime, 'El test necesita al menos un minuto transcurrido desde medianoche.');
+    await arrival.fill(`${arrivalDate}T${earlierArrivalTime}`);
     const requestPromise = page.waitForRequest(request =>
       request.method() === 'POST' && request.url().endsWith('/stays/checkin')
     );
     await page.getByRole('button', { name: 'Realizar Check-In' }).click();
     const request = await requestPromise;
-    expect(request.postDataJSON().fechaHoraCheckInReal).toBe(`${arrivalDate}T${laterArrivalTime}`);
+    expect(request.postDataJSON().fechaHoraCheckInReal).toBe(`${arrivalDate}T${earlierArrivalTime}`);
     expect(request.postDataJSON().comentariosCheckIn ?? '').not.toContain('[FECHA JUSTIFICADA]');
     await expect(page.getByRole('dialog', { name: 'Fecha de check-in no coincide' })).toHaveCount(0);
     await expect(page.getByText('Check-in realizado exitosamente.')).toBeVisible();

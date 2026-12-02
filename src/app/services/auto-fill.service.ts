@@ -1,4 +1,5 @@
 import { Injectable } from '@angular/core';
+import { getCurrentLocalDateTimeString } from '../shared/pricing.utils';
 
 // Datos aleatorios para auto-relleno
 const nombres = ['María', 'Juan', 'Carlos', 'Ana', 'Luis', 'Laura', 'Pedro', 'Sofía', 'Diego', 'Valentina'];
@@ -134,6 +135,26 @@ export class AutoFillService {
       dateOfBirth: String(birthYear) + '-' +
                    String(birthMonth).padStart(2, '0') + '-' +
                    String(birthDay).padStart(2, '0')
+    };
+  }
+
+  autoFillCheckIn(maxPayment: number): {
+    fechaHoraCheckInReal: string;
+    montoPagadoEnCheckIn: number;
+    comentariosCheckIn: string;
+  } {
+    const comentarios = [
+      'Se entregaron las llaves al llegar.',
+      'Llegó con equipaje y se le explicó el funcionamiento del departamento.',
+      'Se revisó el estado del departamento junto con los huéspedes.',
+      'Los huéspedes recibieron las indicaciones de ingreso.'
+    ];
+    const paymentLimit = Number.isFinite(maxPayment) ? Math.max(0, maxPayment) : 0;
+
+    return {
+      fechaHoraCheckInReal: getCurrentLocalDateTimeString(),
+      montoPagadoEnCheckIn: Math.floor(Math.random() * paymentLimit * 100) / 100,
+      comentariosCheckIn: randomFrom(comentarios)
     };
   }
 

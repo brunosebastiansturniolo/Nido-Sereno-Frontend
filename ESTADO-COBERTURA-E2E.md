@@ -6,9 +6,9 @@
 
 ## Resumen
 
-No están automatizados todos los casos que definimos. Playwright lista **58 pruebas en 9 archivos**: 3 de autenticación, 2 de marca/imagen, 2 de iconos, 45 de complejos, departamentos, reservas y estadías, 3 del tutorial avanzado, 2 del selector de ubicación del tutorial y 1 de jerarquía. La ubicación se elige desde un modal, se confirma explícitamente y tiene pruebas de alineación en escritorio, carga de dirección y viewport móvil; el formulario del tutorial replica esta interacción con solicitudes de mapa simuladas en la prueba. También se hace visible si el punto está adjunto, permite revisarlo o quitarlo conservando solo el texto. Siguen pendientes funciones como cambios auditados de perfiles de inquilinos, pagos durante la estadía y alertas operativas.
+No están automatizados todos los casos que definimos. Playwright lista **60 pruebas en 9 archivos**: 3 de autenticación, 2 de marca/imagen, 2 de iconos, 47 de complejos, departamentos, reservas y estadías, 3 del tutorial avanzado, 2 del selector de ubicación del tutorial y 1 de jerarquía. La ubicación se elige desde un modal, se confirma explícitamente y tiene pruebas de alineación en escritorio, carga de dirección y viewport móvil; el formulario del tutorial replica esta interacción con solicitudes de mapa simuladas en la prueba. También se hace visible si el punto está adjunto, permite revisarlo o quitarlo conservando solo el texto. Siguen pendientes funciones como cambios auditados de perfiles de inquilinos, pagos durante la estadía y alertas operativas.
 
-La lista se obtuvo con `PLAYWRIGHT_LOCAL_STACK=true npx playwright test --list`; listar pruebas no implica que todas se hayan ejecutado. La última suite E2E local global completa registrada tuvo **37/37 aprobadas** el 29 de noviembre; el 1 de diciembre pasó `workflow.local.spec.ts` completa (**36/36**). En la revisión anterior pasaron tres E2E nuevos de check-in y el caso existente de fecha distinta (**4/4**), `CheckInDateValidatorTest` (**2/2**) y `npm run build`; en esta actualización pasaron los dos E2E dirigidos de autocompletado y reservas elegibles/duplicidad (**2/2**), `StaysComponent` (**15/15**), `npm run build`, la lista de Playwright (**58 pruebas**) y `git diff --check`. La suite Maven completa compiló, pero no quedó verde: **74 pruebas, 7 fallas y 10 errores**; el contexto de Spring no conectó con PostgreSQL en `localhost:5433` y varias pruebas de servicio fallaron porque sus mocks no devuelven un departamento. No se repitió la suite E2E global.
+La lista se obtuvo con `PLAYWRIGHT_LOCAL_STACK=true npx playwright test --list`; listar pruebas no implica que todas se hayan ejecutado. El 2 de diciembre pasó `workflow.local.spec.ts` completa (**47/47**), incluidos los nuevos casos de fecha hoy/ayer/futura, estado desatendida y carga retroactiva vinculada; `StaysComponent` pasó **19/19**, `CheckInDateValidatorTest` **2/2** y `ReservationAttendanceTest` **4/4**. La lista local actual contiene **60 pruebas**; no se ejecutó la suite E2E global de todos los archivos. La suite Maven completa registrada anteriormente compiló, pero no quedó verde: **74 pruebas, 7 fallas y 10 errores**; el contexto de Spring no conectó con PostgreSQL en `localhost:5433` y varias pruebas de servicio fallaron porque sus mocks no devuelven un departamento. Esta suite completa no se volvió a ejecutar en esta iteración.
 
 ### Cómo leer el estado
 
@@ -49,14 +49,16 @@ La lista se obtuvo con `PLAYWRIGHT_LOCAL_STACK=true npx playwright test --list`;
 |---|---|
 | `e2e/icons.spec.ts` | Comprueba que la interfaz use iconos SVG locales en vez de emojis y que el sprite se cargue en el tutorial. |
 
-### Complejos, departamentos, reservas y estadías — 45 pruebas
+### Complejos, departamentos, reservas y estadías — 47 pruebas
 
 | Caso E2E | Qué comprueba |
 |---|---|
 | Separación Check-in / Estadías | Comprueba que las secciones reales tengan rutas y opciones activas distintas. |
-| Autocompletar inquilinos | El botón superior rellena todas las fichas y cada botón dentro de la ficha rellena únicamente ese inquilino. |
-| Reservas elegibles para check-in | Solo lista reservas pendientes/confirmadas por llegar, excluye canceladas o con check-in realizado y confirma que el backend rechace un segundo check-in con un error de negocio. |
+| Autocompletar check-in e inquilinos | El botón superior rellena fecha/hora, pago recibido y comentarios sin modificar las fichas; cada botón de ficha rellena únicamente a ese inquilino. El resumen también muestra la cantidad de personas reservada. |
+| Reservas elegibles para check-in | Lista las pendientes/confirmadas con llegada desde ayer, además de las desatendidas no cargadas; excluye canceladas o con check-in realizado y confirma que el backend rechace un segundo check-in. |
 | Confirmación exitosa de check-in | Tras registrar un check-in aparece un diálogo accesible con opciones para continuar en Check-in o abrir Estadías; comprueba ambas acciones y que la estadía creada figure en la lista. |
+| Ventana y carga retroactiva de check-in | Acepta hoy y ayer, marca y bloquea fechas futuras, y ante fechas anteriores a ayer muestra el modal de carga retroactiva; registra la llegada en una ruta separada vinculada a la reserva y deja la estadía en curso. |
+| Reserva desatendida | Tras la fecha reservada y un día completo de margen muestra “Desatendida · No cargada”; una llegada puntual requiere la ruta retroactiva y, tras cargarla, permanece “Desatendida · Cargada”. El check-in normal permite continuar solo si la llegada real fue posterior a la reservada y se cargó hoy o ayer. |
 | Crear complejo y elegir o escribir ubicación | Abre el mapa desde el botón junto a la dirección, confirma el punto y comprueba la dirección sugerida y persistida; el formulario identifica el punto adjunto y permite reabrir el mapa para revisar sus coordenadas; mide la alineación de los campos en escritorio y bloquea nuevas selecciones/envío mientras carga la dirección; en móvil mide el modal, verifica cancelar sin persistir y confirmar; otro caso crea el complejo con dirección manual y sin coordenadas. |
 | Nombre duplicado de complejo | Un `409` muestra un mensaje neutral y la sugerencia siguiente, sin exponer detalles internos sobre el alcance de validación; «Usar sugerencia» completa el formulario y ya no aparece el botón de reporte. |
 | Crear y editar departamento | Crea una unidad y comprueba su asociación, servicios WiFi/pileta/cochera, el ingreso directo sin cero inicial y los tags en escritorio/móvil; al editar comprueba el modo visible, el desplazamiento al formulario y el foco en el nombre. |
@@ -68,7 +70,7 @@ La lista se obtuvo con `PLAYWRIGHT_LOCAL_STACK=true npx playwright test --list`;
 | Cambiar de departamento | Compara el importe anterior con el recálculo, prueba conservar el precio, aceptar el nuevo total y elegir un precio manual intermedio con mínimo y estado. |
 | Registrar seña en abonos | Comprueba que cancelar el diálogo no altera el importe, que un abono parcial mantiene el estado pendiente y que al alcanzar el mínimo pasa a confirmada. |
 | Check-in desde reserva para dos | Comprueba dos formularios iniciales, identidad de inquilinos distinta de la persona reservante, confirmación/cancelación al agregar o quitar formularios, envío de dos huéspedes y check-in en curso. |
-| Validaciones del check-in | Al intentar enviar sin reserva, resalta el campo y explica el error; permite el check-in sin email; si el backend rechaza una fecha demasiado antigua, muestra un modal accesible con el motivo. |
+| Validaciones del check-in | Al intentar enviar sin reserva, resalta el campo y explica el error; permite el check-in sin email; solo permite fechas de hoy/ayer y muestra junto al campo el motivo del rechazo de fechas futuras. Las fechas anteriores a ayer requieren confirmar la carga retroactiva vinculada. |
 | Check-out con pago completo | Cobra exactamente el saldo restante, verifica el request, finalización, estado completado y persistencia de clasificación. |
 | Check-out con deuda: `$40.000`, `$20.000` o `$0` | Tres variaciones sobre `$76.000` pendientes: saldo restante, advertencia, cancelación del modal en una variante, requisito de motivo según el comportamiento actual del test, y cierre como completada. |
 | Check-in en otra fecha | Al llegar un día después, permite cancelar el primer intento, exige motivo y verifica la fecha/comentario enviados. |
@@ -161,9 +163,11 @@ Se cubren la edición de duración y las tres ramas de cambio de departamento/pr
 
 ### Check-in y express — Parcial
 
-- Las diferencias de fecha, justificación, llegada anticipada un día y llegada tardía el mismo día están cubiertas.
-- El email del inquilino es opcional; al enviar un formulario inválido se resaltan los campos y se explica el motivo. Si el servidor rechaza un check-in por una fecha de más de una hora en el pasado, se muestra el error en un modal accesible.
-- `CheckInRequest` aplica `@CheckInDate`; los rechazos de validación registran método, ruta, estado y campo/motivo sin guardar cuerpos ni valores de email/DNI. No hay todavía una aserción automatizada específica sobre el contenido de los logs.
+- Las diferencias de fecha, justificación, llegada anticipada un día y llegada real de ayer o de hoy están cubiertas; las horas y fechas futuras se bloquean en frontend y backend.
+- Una llegada anterior a ayer abre el aviso “Esta estadía debe cargarse como retroactiva”; al continuar se crea una estadía en curso asociada a la reserva, incluso si el huésped llegó en la fecha reservada. La carga histórica independiente existente se mantiene sin vínculo.
+- El email del inquilino es opcional; al enviar un formulario inválido se resaltan los campos y se explica el motivo.
+- `CheckInRequest` y `StayRequest` aplican `@CheckInDate`; los rechazos de validación registran método, ruta, estado y campo/motivo sin guardar cuerpos ni valores de email/DNI. No hay todavía una aserción automatizada específica sobre el contenido de los logs.
+- El estado operativo se deriva de la fecha planeada y el momento de registro: tras el día de gracia pasa a “Desatendida · No cargada”; un check-in registrado después se refleja como “Desatendida · Cargada”, sin reemplazar el estado de pago.
 - No se prueba una llegada antes de la hora planeada pero en la misma fecha, la comprobación de que el departamento está libre, el aviso y su nota automática.
 - En express, el cambio de cantidad ahora genera formularios automáticamente y una prueba verifica que cancelar conserva datos y confirmar elimina el último formulario.
 - No se cubre aún el bloqueo por conflicto de horario con una reserva existente.
@@ -215,4 +219,4 @@ Desde la carpeta del frontend, la suite E2E local completa se ejecuta con:
 npm run test:e2e:local
 ```
 
-Última suite E2E local global completa registrada: 29 de noviembre de 2026, **37/37 aprobadas**. El 1 de diciembre pasó `workflow.local.spec.ts` completa (**36/36**) y los tres casos de disponibilidad dirigidos (**3/3**). Esta iteración añade tres pruebas nuevas, deja **55 pruebas en 9 archivos** y verifica **4/4** casos dirigidos de check-in. `CheckInDateValidatorTest` pasó **2/2** y `npm run build` finalizó correctamente. La ejecución completa Maven compiló, pero registró 7 fallas y 10 errores de pruebas relacionadas con PostgreSQL local no disponible y mocks de departamento incompletos; no se ejecutó la suite E2E global.
+Última verificación local: el 2 de diciembre `workflow.local.spec.ts` completa **47/47**; tras el último ajuste se repitieron los tres E2E de fecha retroactiva/futura/ayer (**3/3**); `StaysComponent` **19/19**; `CheckInDateValidatorTest` **2/2**; `ReservationAttendanceTest` **4/4**; `npm run build` y los chequeos de formato de los cambios pasaron. Playwright lista **60 pruebas en 9 archivos**. La suite E2E global no se ejecutó. La suite Maven completa anterior registró 7 fallas y 10 errores relacionados con PostgreSQL local no disponible y mocks de departamento incompletos; no se repitió.

@@ -237,6 +237,7 @@
           </span>
         </div>
         <div class="flex flex-wrap gap-2 text-xs text-gray-600">
+          <span *ngIf="r.estadoOperativo === 'UNATTENDED'" class="rounded bg-amber-100 px-2 py-1 font-semibold text-amber-800">Desatendida · {{ r.estadoCarga === 'LOADED' ? 'Cargada' : 'No cargada' }}</span>
           <span class="px-2 py-1 bg-purple-50 rounded text-purple-600">Departamento: {{ r.departmentName || 'No disponible' }}</span>
           <span class="px-2 py-1 bg-gray-100 rounded"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-calendar"></use></svg> {{ formatReservationDateTime(r.fechaCheckIn, r.horaCheckInPlaneada) }} → {{ formatReservationDateTime(r.fechaCheckOut, r.horaCheckOutPlaneada) }}</span>
           <span class="px-2 py-1 bg-emerald-50 rounded text-emerald-600">Total: $ {{ r.precioTotal }}</span>
@@ -275,6 +276,7 @@
                 [class.bg-gray-100]="r.estado==='COMPLETED'">
                 {{ getReservationStatusLabel(r.estado) }}
               </span>
+              <span *ngIf="r.estadoOperativo === 'UNATTENDED'" class="mt-1 inline-block rounded bg-amber-100 px-2 py-1 text-xs font-semibold text-amber-800">Desatendida · {{ r.estadoCarga === 'LOADED' ? 'Cargada' : 'No cargada' }}</span>
             </td>
             <td class="py-2 px-3 text-sm">$ {{ r.precioTotal }}</td>
             <td class="py-2 px-3 text-sm">$ {{ r.montoSenia || 0 }}</td>

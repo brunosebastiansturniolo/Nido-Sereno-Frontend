@@ -8,6 +8,8 @@ export interface CheckInRequest {
   tenants: TenantRequest[];
 }
 
+export interface RetroactiveCheckInRequest extends CheckInRequest {}
+
 export interface StayRequest {
   reservationId?: number;
   departmentId?: number;
