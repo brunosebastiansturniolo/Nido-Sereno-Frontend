@@ -1,6 +1,17 @@
 <div class="p-4 lg:p-6">
   <h1 class="text-xl lg:text-2xl font-bold text-gray-800 mb-4 lg:mb-6"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-clipboard"></use></svg> Reservas</h1>
 
+  <div *ngIf="showEditSuccessModal" class="fixed inset-0 z-[80] flex items-center justify-center bg-black/50 p-4">
+    <section role="dialog" aria-modal="true" aria-labelledby="reservation-edit-success-title" class="w-full max-w-md rounded-2xl bg-white p-6 text-center shadow-2xl">
+      <div class="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
+        <svg class="h-7 w-7" aria-hidden="true"><use href="nido-sereno-icons.svg#icon-check"></use></svg>
+      </div>
+      <h2 id="reservation-edit-success-title" class="mb-2 text-xl font-bold text-gray-800">Reserva editada exitosamente</h2>
+      <p class="mb-6 text-sm text-gray-600">Los cambios de la reserva quedaron guardados.</p>
+      <button type="button" (click)="closeEditSuccessModal()" class="w-full rounded-lg bg-emerald-600 px-4 py-2.5 font-semibold text-white transition hover:bg-emerald-700">Entendido</button>
+    </section>
+  </div>
+
   <div *ngIf="showDepositModal && depositReservation" class="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
     <div role="dialog" aria-modal="true" aria-labelledby="deposit-dialog-title" class="bg-white rounded-xl shadow-2xl max-w-lg w-full p-5">
       <h2 id="deposit-dialog-title" class="text-lg font-bold text-gray-800 mb-3">Registrar seña</h2>
@@ -89,8 +100,11 @@
 
   <!-- Modal de error -->
   <app-error-modal [visible]="showErrorModal" [message]="errorMessage" (closed)="closeErrorModal()"></app-error-modal>
-  <div class="bg-white rounded-xl shadow p-4 lg:p-6 mb-4 lg:mb-6">
+  <div #reservationForm id="reservation-form" data-testid="reservation-form-panel" [class.border-blue-300]="editingReservationId !== null" [class.ring-2]="editingReservationId !== null" [class.ring-blue-100]="editingReservationId !== null" class="scroll-mt-24 border border-transparent bg-white rounded-xl shadow p-4 lg:p-6 mb-4 lg:mb-6 transition-colors">
     <h2 class="text-base lg:text-lg font-semibold text-gray-700 mb-3 lg:mb-4">{{ editingReservationId === null ? 'Crear reserva' : 'Editar reserva' }}</h2>
+    <div *ngIf="editingReservationId !== null" role="status" aria-live="polite" class="bg-blue-50 border border-blue-200 rounded-lg p-3 mb-4 text-sm text-blue-900">
+      <span class="font-semibold">Modo de edición activo.</span> Estás modificando una reserva existente; guardá los cambios o cancelá la edición.
+    </div>
     <p *ngIf="noDepartments" class="text-amber-600 text-sm bg-amber-50 p-3 rounded-lg mb-4"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-alert-triangle"></use></svg> No tenés ningún departamento creado. Necesitás al menos un departamento para poder crear reservas. <a routerLink="/dashboard/departments" class="underline font-semibold hover:text-amber-700">Ir a Departamentos</a></p>
     <form (ngSubmit)="onCreate()" [formGroup]="createForm" class="grid grid-cols-1 md:grid-cols-3 gap-3 lg:gap-4">
       <div>
@@ -153,6 +167,13 @@
         <p *ngIf="createForm.get('departmentId')?.touched && createForm.get('departmentId')?.errors?.['required']" class="text-red-500 text-xs mt-1">Debe seleccionar un departamento.</p>
       </div>
       <div>
+        <label class="block text-sm font-medium text-gray-700 mb-1">Tipo de seña mínima</label>
+        <select formControlName="tipoSenia" class="w-full px-3 lg:px-4 py-2.5 lg:py-2 border rounded-lg text-base lg:text-sm">
+          <option value="PERCENTAGE">Porcentaje del total ({{ selectedDepartmentDepositPercentage ?? 0 }}%)</option>
+          <option value="FIXED_AMOUNT">Monto fijo en pesos ARS (${{ selectedDepartmentFixedDeposit ?? 0 }})</option>
+        </select>
+      </div>
+      <div>
         <label class="block text-sm font-medium text-gray-700 mb-1">Precio total ($)</label>
         <input formControlName="precioTotal" type="number" min="0" class="w-full px-3 lg:px-4 py-2.5 lg:py-2 border rounded-lg bg-gray-50 text-base lg:text-sm" placeholder="Calculado automáticamente" />
         <p *ngIf="calculatedTotal" class="text-xs text-emerald-500 mt-1">{{ calculatedNights }} noches × ${{ selectedDepartmentPrice }} = ${{ calculatedTotal }}</p>
@@ -161,7 +182,7 @@
       <div>
         <label class="block text-sm font-medium text-gray-700 mb-1">Seña ($)</label>
         <input formControlName="montoSenia" type="number" min="0" class="w-full px-3 lg:px-4 py-2.5 lg:py-2 border rounded-lg placeholder:text-gray-400 placeholder:italic text-base lg:text-sm" placeholder="Ej: 15000" />
-        <p *ngIf="selectedDepartmentDepositPercentage !== null" class="text-xs text-gray-400 mt-1">Seña mínima para confirmar: {{ selectedDepartmentDepositPercentage }}% {{ selectedDepartmentDepositBase === 'NIGHT_PRICE' ? 'del precio de una noche' : 'del total de la reserva' }} ({{ calculatedDepositMinimum === null ? 'calculando…' : '$' + calculatedDepositMinimum }}). Dejalo en 0 para crearla pendiente.</p>
+        <p *ngIf="selectedDepartmentDepositPercentage !== null" class="text-xs text-gray-400 mt-1">Mínimo según el tipo elegido: {{ calculatedDepositMinimum === null ? 'calculando…' : '$' + formatAmount(calculatedDepositMinimum) }}. Dejalo en 0 para crearla pendiente.</p>
         <p *ngIf="createForm.get('montoSenia')?.value" class="text-xs text-blue-600 mt-1">Resto a pagar: ${{ (createForm.get('precioTotal')?.value || 0) - (createForm.get('montoSenia')?.value || 0) }}</p>
         <p *ngIf="createForm.get('montoSenia')?.touched && createForm.get('montoSenia')?.errors?.['min']" class="text-red-500 text-xs mt-1">La señal no puede ser negativa.</p>
       </div>
@@ -184,10 +205,10 @@
         <p *ngIf="success" class="text-emerald-500 text-sm bg-emerald-50 p-2 rounded mb-2"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-check"></use></svg> {{ success }}</p>
         <div class="flex gap-2">
           <button type="button" (click)="onAutoFill()" class="flex-1 bg-amber-400 hover:bg-amber-500 text-amber-900 font-semibold py-2.5 lg:py-2 rounded-lg transition text-base lg:text-sm"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-dice"></use></svg> Rellenar con ejemplo</button>
-          <button type="submit" [disabled]="createForm.invalid && !getScheduleValidationError()" class="flex-1 bg-emerald-500 hover:bg-emerald-600 disabled:bg-gray-400 text-white font-semibold py-2.5 lg:py-2 rounded-lg transition text-base lg:text-sm">
-            {{ editingReservationId === null ? 'Crear reserva' : 'Guardar cambios' }}
+          <button type="submit" [disabled]="savingReservation || (createForm.invalid && !getScheduleValidationError())" class="flex-1 bg-emerald-500 hover:bg-emerald-600 disabled:bg-gray-400 text-white font-semibold py-2.5 lg:py-2 rounded-lg transition text-base lg:text-sm">
+            {{ savingReservation ? 'Guardando reserva…' : editingReservationId === null ? 'Crear reserva' : 'Guardar cambios' }}
           </button>
-          <button *ngIf="editingReservationId !== null" type="button" (click)="cancelEditReservation()" class="flex-1 bg-gray-200 hover:bg-gray-300 text-gray-700 font-semibold py-2.5 lg:py-2 rounded-lg text-base lg:text-sm">Cancelar edición</button>
+          <button *ngIf="editingReservationId !== null" type="button" (click)="cancelEditReservation()" [disabled]="savingReservation" class="flex-1 bg-gray-200 hover:bg-gray-300 disabled:opacity-50 text-gray-700 font-semibold py-2.5 lg:py-2 rounded-lg text-base lg:text-sm">Cancelar edición</button>
         </div>
       </div>
     </form>

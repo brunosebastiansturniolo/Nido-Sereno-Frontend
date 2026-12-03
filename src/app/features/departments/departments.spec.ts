@@ -147,6 +147,25 @@ describe('DepartmentsComponent filters and pause confirmation', () => {
       .toContain('Ya existe un departamento con ese nombre en este complejo.');
   });
 
+  it('keeps percentage and fixed deposit configuration separate and reports the fixed amount as a night-price percentage', () => {
+    const fixture = TestBed.createComponent(DepartmentsComponent);
+    fixture.detectChanges();
+    fixture.componentInstance.createForm.patchValue({
+      precioPorNoche: 80_000,
+      porcentajeSeniaRequerida: 20,
+      montoSeniaRequerida: 40_000
+    } as any);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('input[formcontrolname="porcentajeSeniaRequerida"]')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('input[formcontrolname="montoSeniaRequerida"]')).not.toBeNull();
+    expect(fixture.componentInstance.getFixedDepositPercentage()).toBe(50);
+    expect(fixture.nativeElement.textContent).toContain('Equivale al 50% del precio de una noche.');
+
+    fixture.componentInstance.createForm.get('montoSeniaRequerida')?.setValue(80_001);
+    expect(fixture.componentInstance.createForm.errors?.['fixedDepositExceedsPrice']).toBeTrue();
+  });
+
   it('renders a strong visible style for the active department filter tag', () => {
     const fixture = TestBed.createComponent(DepartmentsComponent);
     fixture.detectChanges();

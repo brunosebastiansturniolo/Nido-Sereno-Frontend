@@ -41,6 +41,7 @@ export interface StayResponse {
   reservanteFirstName?: string;
   reservanteLastName?: string;
   departmentId: number;
+  departmentName?: string;
   departamentoNombre?: string;
   precioTotalReserva?: number | null;
   montoPagadoReserva?: number | null;

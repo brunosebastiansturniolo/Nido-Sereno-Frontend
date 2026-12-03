@@ -28,7 +28,8 @@ describe('StaysComponent pricing', () => {
           useValue: {
             getMyStays: () => of([]),
             checkInFromReservation: () => of({}),
-            retroactiveCheckInFromReservation: () => of({})
+            retroactiveCheckInFromReservation: () => of({}),
+            finalizeStay: () => of({})
           }
         },
         { provide: ReservationService, useValue: { getMyReservations: () => of([]) } },
@@ -320,6 +321,41 @@ describe('StaysComponent pricing', () => {
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('[data-testid="checkout-date-mismatch"]')).toBeNull();
     expect(dateInput.classList).not.toContain('border-red-500');
+  });
+
+  it('shows the department column for stays and the checkout success dialog returns to the list', () => {
+    component.isCheckInView = false;
+    component.departments = [{ id: 9, nombre: 'Departamento B1' } as DepartmentResponse];
+    component.stays = [{
+      id: 44,
+      departmentId: 9,
+      fechaHoraCheckInReal: '2025-01-10T15:00',
+      status: 'IN_PROGRESS'
+    } as StayResponse];
+    component.checkoutStayId = 44;
+    component.executeCheckout(44, {
+      fechaHoraCheckOutReal: '2025-01-13T10:00',
+      estadoDepartamento: 'GOOD'
+    });
+    component.stays = [{
+      id: 44,
+      departmentId: 9,
+      fechaHoraCheckInReal: '2025-01-10T15:00',
+      status: 'IN_PROGRESS'
+    } as StayResponse];
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('Departamento B1');
+    expect(Array.from(fixture.nativeElement.querySelectorAll('th'))
+      .some((header: any) => header.textContent.trim() === 'Departamento')).toBeTrue();
+    expect(fixture.nativeElement.querySelector('[role="dialog"][aria-labelledby="checkout-success-title"]'))
+      .not.toBeNull();
+    expect(component.checkoutStayId).toBeNull();
+
+    component.closeCheckoutSuccessModal();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[role="dialog"][aria-labelledby="checkout-success-title"]'))
+      .toBeNull();
   });
 
   it('includes the complex name in check-in department selectors', () => {

@@ -382,6 +382,7 @@ export class TutorialComponent implements OnDestroy {
     horaCheckOutPlaneada: '10:00',
     cantidadNoches: 1,
     departmentId: 0,
+    tipoSenia: 'PERCENTAGE' as 'PERCENTAGE' | 'FIXED_AMOUNT',
     precioTotal: 0,
     montoSenia: 0
   });
@@ -657,7 +658,7 @@ export class TutorialComponent implements OnDestroy {
       incluirHorarios: false,
       horaCheckInPlaneada: '13:00',
       horaCheckOutPlaneada: '10:00',
-      cantidadNoches: 1, departmentId: 0, precioTotal: 0, montoSenia: 0
+      cantidadNoches: 1, departmentId: 0, tipoSenia: 'PERCENTAGE', precioTotal: 0, montoSenia: 0
     });
     this.tenantForms.set([this.emptyTenantForm()]);
     this.foundTenantForms.set({});
@@ -778,7 +779,6 @@ export class TutorialComponent implements OnDestroy {
     const filled = this.tutorialService.autoFillDepartment(complexId);
     this.departmentForm.set({
       ...filled,
-      montoSeniaRequerida: Math.round(filled.precioPorNoche * filled.porcentajeSeniaRequerida / 100),
       complexId
     });
     this.departmentPanelError.set('');
@@ -794,9 +794,7 @@ export class TutorialComponent implements OnDestroy {
       precioPorNoche: department.precioPorNoche,
       baseCalculoSenia: department.baseCalculoSenia,
       porcentajeSeniaRequerida: department.porcentajeSeniaRequerida,
-      montoSeniaRequerida: department.baseCalculoSenia === 'NIGHT_PRICE'
-        ? department.precioPorNoche * department.porcentajeSeniaRequerida / 100
-        : 0,
+      montoSeniaRequerida: department.montoSeniaRequerida,
       tamanoM2: department.tamanoM2,
       incluyeCochera: department.incluyeCochera,
       incluyeDesayuno: department.incluyeDesayuno,
@@ -835,9 +833,12 @@ export class TutorialComponent implements OnDestroy {
       this.departmentPanelError.set('Completá los datos requeridos y seleccioná un complejo.');
       return;
     }
-    if (form.baseCalculoSenia === 'NIGHT_PRICE'
-      && (form.montoSeniaRequerida < 0 || form.montoSeniaRequerida > form.precioPorNoche)) {
-      this.departmentPanelError.set('El importe de seña no puede superar el precio de una noche.');
+    if (form.montoSeniaRequerida < 0 || form.montoSeniaRequerida > form.precioPorNoche) {
+      this.departmentPanelError.set('El monto fijo de seña no puede superar el precio de una noche.');
+      return;
+    }
+    if (form.porcentajeSeniaRequerida < 0 || form.porcentajeSeniaRequerida > 100) {
+      this.departmentPanelError.set('El porcentaje debe estar entre 0 y 100.');
       return;
     }
 
@@ -845,9 +846,8 @@ export class TutorialComponent implements OnDestroy {
       nombre: form.nombre.trim(),
       numeroHabitaciones: form.numeroHabitaciones,
       precioPorNoche: form.precioPorNoche,
-      porcentajeSeniaRequerida: form.baseCalculoSenia === 'NIGHT_PRICE'
-        ? form.montoSeniaRequerida / form.precioPorNoche * 100
-        : form.porcentajeSeniaRequerida,
+      porcentajeSeniaRequerida: form.porcentajeSeniaRequerida,
+      montoSeniaRequerida: form.montoSeniaRequerida,
       baseCalculoSenia: form.baseCalculoSenia,
       tamanoM2: form.tamanoM2,
       incluyeCochera: form.incluyeCochera,
@@ -938,7 +938,6 @@ export class TutorialComponent implements OnDestroy {
     const filled = this.tutorialService.autoFillDepartment(this.selectedComplexId());
     this.departmentForm.set({
       ...filled,
-      montoSeniaRequerida: Math.round(filled.precioPorNoche * filled.porcentajeSeniaRequerida / 100),
       complexId: this.selectedComplexId()
     });
   }
@@ -949,16 +948,15 @@ export class TutorialComponent implements OnDestroy {
       this.showInfoModal(' Campos requeridos', 'Completá el nombre, las habitaciones, el precio, el tamaño y seleccioná un complejo.');
       return;
     }
-    if (form.baseCalculoSenia === 'NIGHT_PRICE' && (form.montoSeniaRequerida < 0 || form.montoSeniaRequerida > form.precioPorNoche)) {
-      this.showInfoModal(' Seña mínima inválida', 'El importe mínimo de seña debe ser igual o menor al precio de una noche.');
+    if (form.montoSeniaRequerida < 0 || form.montoSeniaRequerida > form.precioPorNoche) {
+      this.showInfoModal(' Seña mínima inválida', 'El monto fijo debe ser igual o menor al precio de una noche.');
       return;
     }
-    const dept = this.tutorialService.createDepartment({
-      ...form,
-      porcentajeSeniaRequerida: form.baseCalculoSenia === 'NIGHT_PRICE'
-        ? form.montoSeniaRequerida / form.precioPorNoche * 100
-        : form.porcentajeSeniaRequerida
-    });
+    if (form.porcentajeSeniaRequerida < 0 || form.porcentajeSeniaRequerida > 100) {
+      this.showInfoModal(' Seña mínima inválida', 'El porcentaje debe estar entre 0 y 100.');
+      return;
+    }
+    const dept = this.tutorialService.createDepartment(form);
     this.selectedDepartmentId.set(dept.id);
     this.flowStep.set(2);
 
@@ -994,6 +992,7 @@ export class TutorialComponent implements OnDestroy {
       horaCheckOutPlaneada: '10:00',
       cantidadNoches: 1,
       departmentId: this.selectedDepartmentId(),
+      tipoSenia: this.getDefaultDepositType(this.departments().find(item => item.id === this.selectedDepartmentId())),
       precioTotal: 0,
       montoSenia: 0
     });
@@ -1207,6 +1206,7 @@ export class TutorialComponent implements OnDestroy {
       horaCheckOutPlaneada: '10:00',
       cantidadNoches: 1,
       departmentId: department.id,
+      tipoSenia: this.getDefaultDepositType(department),
       precioTotal: 0,
       montoSenia: 0
     });
@@ -1249,10 +1249,20 @@ export class TutorialComponent implements OnDestroy {
   getReservationMinimumForRecord(reservation: TutorialReservation): number {
     const department = this.departments().find(item => item.id === reservation.departmentId);
     if (!department) return 0;
-    const base = department.baseCalculoSenia === 'NIGHT_PRICE'
-      ? department.precioPorNoche
-      : reservation.precioTotal;
-    return Math.round(base * department.porcentajeSeniaRequerida / 100);
+    const type = reservation.tipoSenia || this.getDefaultDepositType(department);
+    return type === 'FIXED_AMOUNT'
+      ? department.montoSeniaRequerida
+      : Math.round(reservation.precioTotal * department.porcentajeSeniaRequerida / 100);
+  }
+
+  private getDefaultDepositType(department?: TutorialDepartment): 'PERCENTAGE' | 'FIXED_AMOUNT' {
+    return department?.baseCalculoSenia === 'NIGHT_PRICE' ? 'FIXED_AMOUNT' : 'PERCENTAGE';
+  }
+
+  getFixedDepositPercentage(): number | null {
+    const form = this.departmentForm();
+    if (!Number.isFinite(form.precioPorNoche) || form.precioPorNoche <= 0) return null;
+    return form.montoSeniaRequerida / form.precioPorNoche * 100;
   }
 
   getReservationDepositRemaining(reservation: TutorialReservation): number {
@@ -2093,34 +2103,17 @@ export class TutorialComponent implements OnDestroy {
   setDeptComplexId(v: number): void { this.departmentForm.update(f => ({...f, complexId: v})); }
   setDeptHabitaciones(v: number): void { this.departmentForm.update(f => ({...f, numeroHabitaciones: v})); }
   setDeptPrecio(v: number): void {
-    this.departmentForm.update(form => ({
-      ...form,
-      precioPorNoche: v,
-      montoSeniaRequerida: form.baseCalculoSenia === 'NIGHT_PRICE'
-        ? Math.round(v * form.porcentajeSeniaRequerida / 100)
-        : form.montoSeniaRequerida
-    }));
-  }
-  setDeptDepositBase(v: 'RESERVATION_TOTAL' | 'NIGHT_PRICE'): void {
-    this.departmentForm.update(form => ({
-      ...form,
-      baseCalculoSenia: v,
-      montoSeniaRequerida: Math.round(form.precioPorNoche * form.porcentajeSeniaRequerida / 100)
-    }));
+    this.departmentForm.update(form => ({ ...form, precioPorNoche: v }));
   }
   setDeptDepositPercentage(v: number): void {
-    this.departmentForm.update(form => ({
-      ...form,
-      porcentajeSeniaRequerida: v,
-      montoSeniaRequerida: Math.round(form.precioPorNoche * v / 100)
-    }));
+    this.departmentForm.update(form => ({ ...form, porcentajeSeniaRequerida: v }));
   }
   setDeptDepositAmount(v: number): void {
-    this.departmentForm.update(form => ({
-      ...form,
-      montoSeniaRequerida: v,
-      porcentajeSeniaRequerida: form.precioPorNoche > 0 ? v / form.precioPorNoche * 100 : 0
-    }));
+    this.departmentForm.update(form => ({ ...form, montoSeniaRequerida: v }));
+  }
+  setReservationDepositType(v: 'PERCENTAGE' | 'FIXED_AMOUNT'): void {
+    this.reservationForm.update(form => ({ ...form, tipoSenia: v }));
+    this.calculateReservationPricing();
   }
   setDeptTamano(v: number): void { this.departmentForm.update(f => ({...f, tamanoM2: v})); }
   setDeptWifi(v: boolean): void { this.departmentForm.update(f => ({...f, tieneWifi: v})); }
@@ -2165,7 +2158,12 @@ export class TutorialComponent implements OnDestroy {
     this.calculateReservationPricing();
   }
   setResDeptId(v: number): void {
-    this.reservationForm.update(f => ({...f, departmentId: Number(v)}));
+    const department = this.departments().find(item => item.id === Number(v));
+    this.reservationForm.update(f => ({
+      ...f,
+      departmentId: Number(v),
+      tipoSenia: this.getDefaultDepositType(department)
+    }));
     this.calculateReservationPricing();
   }
   setResPersonas(v: number): void { this.reservationForm.update(f => ({...f, cantidadPersonas: v})); }
@@ -2183,8 +2181,9 @@ export class TutorialComponent implements OnDestroy {
     const form = this.reservationForm();
     const department = this.departments().find(item => item.id === Number(form.departmentId));
     if (!department) return null;
-    const base = department.baseCalculoSenia === 'NIGHT_PRICE' ? department.precioPorNoche : form.precioTotal;
-    return Math.round(base * department.porcentajeSeniaRequerida / 100);
+    return form.tipoSenia === 'FIXED_AMOUNT'
+      ? department.montoSeniaRequerida
+      : Math.round(form.precioTotal * department.porcentajeSeniaRequerida / 100);
   }
 
   getDepartmentPrice(departmentId: number): number {
@@ -2194,10 +2193,11 @@ export class TutorialComponent implements OnDestroy {
   getReservationDepositDescription(): string {
     const department = this.departments().find(item => item.id === Number(this.reservationForm().departmentId));
     if (!department) return '';
-    const baseDescription = department.baseCalculoSenia === 'NIGHT_PRICE'
-      ? 'del precio de una noche'
-      : 'del total de la reserva';
-    return `Mínimo para confirmar: ${department.porcentajeSeniaRequerida}% ${baseDescription} (${this.formatCurrency(this.getReservationMinimumDeposit() || 0)}). Dejalo en 0 para crearla pendiente.`;
+    const form = this.reservationForm();
+    const depositDescription = form.tipoSenia === 'FIXED_AMOUNT'
+      ? `monto fijo ARS (${this.formatCurrency(department.montoSeniaRequerida)})`
+      : `${department.porcentajeSeniaRequerida}% del total`;
+    return `Mínimo para confirmar usando ${depositDescription}: ${this.formatCurrency(this.getReservationMinimumDeposit() || 0)}. Dejalo en 0 para crearla pendiente.`;
   }
 
   private calculateReservationPricing(): void {

@@ -1,3 +1,5 @@
+export type DepositType = 'PERCENTAGE' | 'FIXED_AMOUNT';
+
 export interface ReservationRequest {
   firstName: string;
   lastName: string;
@@ -12,6 +14,7 @@ export interface ReservationRequest {
   departmentId: number;
   precioTotal: number;
   montoSenia: number;
+  tipoSenia: DepositType;
   estado?: 'PENDING' | 'CONFIRMED';
 }
 
@@ -32,6 +35,7 @@ export interface ReservationResponse {
   estadoCarga?: string | null;
   precioTotal: number;
   montoSenia: number;
+  tipoSenia?: DepositType;
   cantidadNoches: number;
   departmentId: number;
   departmentName: string;

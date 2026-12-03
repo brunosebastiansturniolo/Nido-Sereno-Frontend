@@ -256,6 +256,7 @@ describe('TutorialService time travel', () => {
       numeroHabitaciones: 3,
       precioPorNoche: 100000,
       porcentajeSeniaRequerida: 80,
+      montoSeniaRequerida: 80000,
       baseCalculoSenia: 'NIGHT_PRICE',
       tamanoM2: 80,
       incluyeCochera: true,
@@ -316,6 +317,46 @@ describe('TutorialService time travel', () => {
     dateController.setDateTimeFromString('2026-03-01T10:30');
     expect(tutorialService.reservations()[0].montoSenia).toBe(0);
     expect(tutorialService.reservations()[0].estado).toBe('PENDING');
+  });
+
+  it('uses the selected deposit type to calculate the reservation confirmation threshold', () => {
+    const complex = tutorialService.createComplex('Los Arrayanes', 'Bariloche', '');
+    const department = tutorialService.createDepartment({
+      nombre: 'Cabaña flexible',
+      numeroHabitaciones: 2,
+      precioPorNoche: 80000,
+      porcentajeSeniaRequerida: 20,
+      montoSeniaRequerida: 64000,
+      baseCalculoSenia: 'RESERVATION_TOTAL',
+      tamanoM2: 65,
+      incluyeCochera: false,
+      incluyeDesayuno: true,
+      tieneCocina: false,
+      tieneWifi: true,
+      tienePileta: false,
+      complexId: complex.id
+    });
+    const booking = {
+      firstName: 'Carla',
+      lastName: 'Méndez',
+      documentNumber: '30123456',
+      cantidadPersonas: 2,
+      fechaCheckIn: '2026-03-02',
+      fechaCheckOut: '2026-03-05',
+      cantidadVehiculos: 0,
+      phoneNumber: '1123456789',
+      departmentId: department.id,
+      precioTotal: 240000,
+      montoSenia: 55000
+    };
+
+    const percentageReservation = tutorialService.createReservation({ ...booking, tipoSenia: 'PERCENTAGE' });
+    const fixedAmountReservation = tutorialService.createReservation({ ...booking, tipoSenia: 'FIXED_AMOUNT' });
+
+    expect(percentageReservation.estado).toBe('CONFIRMED');
+    expect(percentageReservation.tipoSenia).toBe('PERCENTAGE');
+    expect(fixedAmountReservation.estado).toBe('PENDING');
+    expect(fixedAmountReservation.tipoSenia).toBe('FIXED_AMOUNT');
   });
 
   it('does not delete a department associated with a reservation and hides a deleted empty one after its effective date', () => {

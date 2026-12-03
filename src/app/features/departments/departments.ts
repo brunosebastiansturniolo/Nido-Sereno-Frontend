@@ -77,7 +77,7 @@ export class DepartmentsComponent implements OnInit {
     numeroHabitaciones: [null, Validators.required],
     precioPorNoche: [null, [Validators.required, Validators.min(0.01)]],
     porcentajeSeniaRequerida: [0, [Validators.required, Validators.min(0), Validators.max(100)]],
-    montoSeniaRequerida: [0, [Validators.min(0)]],
+    montoSeniaRequerida: [0, [Validators.required, Validators.min(0)]],
     baseCalculoSenia: ['RESERVATION_TOTAL', Validators.required],
     tamañoM2: [null, Validators.required],
     incluyeCochera: [false],
@@ -96,14 +96,11 @@ export class DepartmentsComponent implements OnInit {
     this.loadComplexes();
     this.loadReservations();
     this.loadActiveStays();
-    this.createForm.get('baseCalculoSenia')?.valueChanges.subscribe(base => {
-      this.onDepositBaseChange(base as DepositCalculationBase);
-    });
     this.createForm.get('montoSeniaRequerida')?.valueChanges.subscribe(() => {
-      this.updateNightDepositPercentage();
+      this.createForm.updateValueAndValidity({ emitEvent: false });
     });
     this.createForm.get('precioPorNoche')?.valueChanges.subscribe(() => {
-      this.updateNightDepositPercentage();
+      this.createForm.updateValueAndValidity({ emitEvent: false });
     });
   }
 
@@ -243,6 +240,7 @@ export class DepartmentsComponent implements OnInit {
       numeroHabitaciones: formVal.numeroHabitaciones || 0,
       precioPorNoche: formVal.precioPorNoche || 0,
       porcentajeSeniaRequerida: formVal.porcentajeSeniaRequerida ?? 0,
+      montoSeniaRequerida: formVal.montoSeniaRequerida ?? 0,
       baseCalculoSenia: (formVal.baseCalculoSenia || 'RESERVATION_TOTAL') as DepositCalculationBase,
       tamañoM2: formVal.tamañoM2 || 0,
       incluyeCochera: formVal.incluyeCochera || false,
@@ -284,9 +282,10 @@ export class DepartmentsComponent implements OnInit {
       precioPorNoche: department.precioPorNoche,
       porcentajeSeniaRequerida: department.porcentajeSeniaRequerida,
       baseCalculoSenia: department.baseCalculoSenia,
-      montoSeniaRequerida: department.baseCalculoSenia === 'NIGHT_PRICE'
-        ? department.precioPorNoche * department.porcentajeSeniaRequerida / 100
-        : 0,
+      montoSeniaRequerida: department.montoSeniaRequerida
+        ?? (department.baseCalculoSenia === 'NIGHT_PRICE'
+          ? department.precioPorNoche * department.porcentajeSeniaRequerida / 100
+          : 0),
       tamañoM2: department.tamañoM2,
       incluyeCochera: department.incluyeCochera,
       incluyeDesayuno: department.incluyeDesayuno,
@@ -295,7 +294,6 @@ export class DepartmentsComponent implements OnInit {
       tienePileta: department.tienePileta,
       complexId: department.complexId
     } as any);
-    this.onDepositBaseChange(department.baseCalculoSenia);
     this.departmentFormElement?.nativeElement.scrollIntoView({ behavior: 'smooth', block: 'start' });
     this.departmentFormElement?.nativeElement
       .querySelector<HTMLInputElement>('#department-name')?.focus({ preventScroll: true });
@@ -371,47 +369,14 @@ export class DepartmentsComponent implements OnInit {
     } as any);
   }
 
-  private onDepositBaseChange(base: DepositCalculationBase): void {
-    const amountControl = this.createForm.get('montoSeniaRequerida');
-    if (!amountControl) return;
-
-    if (base === 'NIGHT_PRICE') {
-      amountControl.setValidators([Validators.required, Validators.min(0)]);
-      const priceValue = this.createForm.get('precioPorNoche')?.value;
-      const percentageValue = this.createForm.get('porcentajeSeniaRequerida')?.value;
-      const price = Number(priceValue);
-      const percentage = Number(percentageValue);
-      amountControl.setValue(
-        priceValue !== null && percentageValue !== null && Number.isFinite(price) && price > 0 && Number.isFinite(percentage)
-          ? price * percentage / 100
-          : null,
-        { emitEvent: false }
-      );
-    } else {
-      amountControl.setValidators([Validators.min(0)]);
-      amountControl.setValue(0, { emitEvent: false });
-    }
-
-    amountControl.updateValueAndValidity({ onlySelf: true, emitEvent: false });
-    this.createForm.updateValueAndValidity({ emitEvent: false });
-  }
-
-  private updateNightDepositPercentage(): void {
-    if (this.createForm.get('baseCalculoSenia')?.value !== 'NIGHT_PRICE') return;
-
-    const amountValue = this.createForm.get('montoSeniaRequerida')?.value;
-    const priceValue = this.createForm.get('precioPorNoche')?.value;
-    const amount = Number(amountValue);
-    const price = Number(priceValue);
-    const percentage = amountValue !== null && priceValue !== null && Number.isFinite(amount) && Number.isFinite(price) && price > 0
-      ? amount / price * 100
-      : null;
-
-    this.createForm.get('porcentajeSeniaRequerida')?.setValue(percentage, { emitEvent: false });
+  getFixedDepositPercentage(): number | null {
+    const amount = Number(this.createForm.get('montoSeniaRequerida')?.value);
+    const nightlyPrice = Number(this.createForm.get('precioPorNoche')?.value);
+    if (!Number.isFinite(amount) || !Number.isFinite(nightlyPrice) || nightlyPrice <= 0) return null;
+    return amount / nightlyPrice * 100;
   }
 
   private validateNightDepositAmount(group: AbstractControl): ValidationErrors | null {
-    if (group.get('baseCalculoSenia')?.value !== 'NIGHT_PRICE') return null;
 
     const amountValue = group.get('montoSeniaRequerida')?.value;
     const nightPriceValue = group.get('precioPorNoche')?.value;
@@ -421,7 +386,7 @@ export class DepartmentsComponent implements OnInit {
     const nightPrice = Number(nightPriceValue);
     if (!Number.isFinite(amount) || !Number.isFinite(nightPrice)) return null;
 
-    return amount > nightPrice ? { nightDepositExceedsPrice: true } : null;
+    return amount > nightPrice ? { fixedDepositExceedsPrice: true } : null;
   }
 
   private validateUniqueDepartmentName(group: AbstractControl): ValidationErrors | null {

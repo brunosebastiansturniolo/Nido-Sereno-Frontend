@@ -1,11 +1,11 @@
-import { Component, inject, OnInit } from '@angular/core';
+import { Component, ElementRef, inject, OnInit, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { ReservationService } from '../../services/reservation.service';
-import { ReservationRequest, ReservationResponse } from '../../models/reservation.models';
+import { DepositType, ReservationRequest, ReservationResponse } from '../../models/reservation.models';
 import { DepartmentService } from '../../services/department.service';
-import { DepartmentResponse, DepositCalculationBase } from '../../models/department.models';
+import { DepartmentResponse } from '../../models/department.models';
 import { AutoFillService } from '../../services/auto-fill.service';
 import { ErrorModalComponent } from '../../shared/error-modal/error-modal';
 import { addNightsToDate, calculateNightCount, getCurrentLocalDateString } from '../../shared/pricing.utils';
@@ -34,6 +34,7 @@ interface AvailabilityAssessment {
   styleUrl: './reservations.css'
 })
 export class ReservationsComponent implements OnInit {
+  @ViewChild('reservationForm') private reservationFormElement?: ElementRef<HTMLElement>;
   private resService = inject(ReservationService);
   private deptService = inject(DepartmentService);
   private autoFill = inject(AutoFillService);
@@ -46,6 +47,8 @@ export class ReservationsComponent implements OnInit {
   loading = false;
   error = '';
   success = '';
+  savingReservation = false;
+  showEditSuccessModal = false;
   showErrorModal = false;
   errorMessage = '';
   showDepositModal = false;
@@ -87,7 +90,7 @@ export class ReservationsComponent implements OnInit {
   createForm!: FormGroup;
   selectedDepartmentPrice: number | null = null;
   selectedDepartmentDepositPercentage: number | null = null;
-  selectedDepartmentDepositBase: DepositCalculationBase | null = null;
+  selectedDepartmentFixedDeposit: number | null = null;
   calculatedDepositMinimum: number | null = null;
   calculatedNights: number | null = null;
   calculatedTotal: number | null = null;
@@ -109,13 +112,19 @@ export class ReservationsComponent implements OnInit {
       horaCheckOutPlaneada: ['10:00'],
       cantidadNoches: [null, [Validators.min(1)]],
       departmentId: [null, [Validators.required]],
+      tipoSenia: ['PERCENTAGE' as DepositType, [Validators.required]],
       precioTotal: [null, [Validators.min(0)]],
       montoSenia: [null, [Validators.min(0)]]
     });
 
     // Recalcular cuando cambian las fechas o el departamento
+    this.createForm.get('departmentId')?.valueChanges.subscribe(departmentId => {
+      const selectedDepartment = this.departments.find(item => item.id === Number(departmentId));
+      this.createForm.get('tipoSenia')?.setValue(this.getDefaultDepositType(selectedDepartment), { emitEvent: false });
+      this.calculateSmartPricing();
+    });
+
     const controlsToWatch = [
-      this.createForm.get('departmentId')!,
       this.createForm.get('fechaCheckIn')!,
       this.createForm.get('fechaCheckOut')!,
       this.createForm.get('incluirHorarios')!
@@ -125,6 +134,10 @@ export class ReservationsComponent implements OnInit {
       control?.valueChanges.subscribe(() => {
         this.calculateSmartPricing();
       });
+    });
+    this.createForm.get('tipoSenia')?.valueChanges.subscribe(() => {
+      this.calculateDepositMinimum();
+      this.updateRecommendedEditStatus();
     });
     this.createForm.get('montoSenia')?.valueChanges.subscribe(() => this.updateRecommendedEditStatus());
 
@@ -263,6 +276,7 @@ export class ReservationsComponent implements OnInit {
       departmentId: formValue.departmentId,
       precioTotal: formValue.precioTotal ?? 0,
       montoSenia: formValue.montoSenia ?? 0,
+      tipoSenia: formValue.tipoSenia as DepositType,
       ...(this.editingReservationId !== null ? { estado: this.editReservationStatus } : {})
     };
   }
@@ -271,14 +285,15 @@ export class ReservationsComponent implements OnInit {
     this.error = '';
     this.success = '';
     const editingId = this.editingReservationId;
+    this.savingReservation = true;
     const operation = editingId === null
       ? this.resService.createReservation(request)
       : this.resService.updateReservation(editingId, request);
     operation.subscribe({
       next: () => {
-        this.success = editingId === null
-          ? 'Reserva creada exitosamente.'
-          : 'Reserva actualizada exitosamente.';
+        this.savingReservation = false;
+        this.success = editingId === null ? 'Reserva creada exitosamente.' : '';
+        this.showEditSuccessModal = editingId !== null;
         this.createForm.enable({ emitEvent: false });
         this.createForm.reset({
           cantidadPersonas: 1,
@@ -287,6 +302,7 @@ export class ReservationsComponent implements OnInit {
           horaCheckInPlaneada: '13:00',
           horaCheckOutPlaneada: '10:00',
           cantidadNoches: null,
+          tipoSenia: 'PERCENTAGE',
           precioTotal: null,
           montoSenia: null
         });
@@ -296,13 +312,14 @@ export class ReservationsComponent implements OnInit {
         this.showEditPriceModal = false;
         this.selectedDepartmentPrice = null;
         this.selectedDepartmentDepositPercentage = null;
-        this.selectedDepartmentDepositBase = null;
+        this.selectedDepartmentFixedDeposit = null;
         this.calculatedDepositMinimum = null;
         this.calculatedNights = null;
         this.calculatedTotal = null;
         this.loadReservations();
       },
       error: (err) => {
+        this.savingReservation = false;
         this.errorMessage = this.extractErrorMessage(err);
         this.showErrorModal = true;
         console.error(err);
@@ -329,6 +346,9 @@ export class ReservationsComponent implements OnInit {
       horaCheckOutPlaneada: reservation.horaCheckOutPlaneada?.slice(0, 5) || '10:00',
       cantidadNoches: reservation.cantidadNoches,
       departmentId: reservation.departmentId,
+      tipoSenia: reservation.tipoSenia || this.getDefaultDepositType(
+        this.departments.find(item => item.id === reservation.departmentId)
+      ),
       precioTotal: reservation.precioTotal,
       montoSenia: reservation.montoSenia ?? 0
     }, { emitEvent: false });
@@ -341,7 +361,9 @@ export class ReservationsComponent implements OnInit {
     this.editStatusManuallySelected = false;
     this.calculateSmartPricing();
     this.updateRecommendedEditStatus();
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    this.reservationFormElement?.nativeElement.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    this.reservationFormElement?.nativeElement
+      .querySelector<HTMLInputElement>('input[formcontrolname="documentNumber"]')?.focus({ preventScroll: true });
   }
 
   cancelEditReservation(): void {
@@ -356,12 +378,13 @@ export class ReservationsComponent implements OnInit {
       horaCheckInPlaneada: '13:00',
       horaCheckOutPlaneada: '10:00',
       cantidadNoches: null,
+      tipoSenia: 'PERCENTAGE',
       precioTotal: null,
       montoSenia: null
     });
     this.selectedDepartmentPrice = null;
     this.selectedDepartmentDepositPercentage = null;
-    this.selectedDepartmentDepositBase = null;
+    this.selectedDepartmentFixedDeposit = null;
     this.calculatedDepositMinimum = null;
     this.calculatedNights = null;
     this.calculatedTotal = null;
@@ -412,8 +435,10 @@ export class ReservationsComponent implements OnInit {
     const total = choice === 'previous' ? this.getEditPriceOldTotal() : this.getEditPriceNewTotal();
     const department = this.departments.find(item => item.id === departmentId);
     if (!department) return 0;
-    const baseAmount = department.baseCalculoSenia === 'NIGHT_PRICE' ? department.precioPorNoche : total;
-    return baseAmount * department.porcentajeSeniaRequerida / 100;
+    const type = choice === 'previous'
+      ? this.editingReservation?.tipoSenia || this.getDefaultDepositType(department)
+      : this.createForm.get('tipoSenia')?.value as DepositType;
+    return this.getDepartmentDepositMinimum(department, total, type);
   }
 
   getManualPriceNeedsMinimumChoice(): boolean {
@@ -620,7 +645,10 @@ export class ReservationsComponent implements OnInit {
       horaCheckOutPlaneada: candidate.checkOutTime,
       departmentId: reservation.departmentId,
       precioTotal: reservation.precioTotal,
-      montoSenia: reservation.montoSenia || 0
+      montoSenia: reservation.montoSenia || 0,
+      tipoSenia: reservation.tipoSenia || this.getDefaultDepositType(
+        this.departments.find(item => item.id === reservation.departmentId)
+      )
     };
     this.resService.updateReservation(reservation.id, updateRequest).subscribe({
       next: updated => {
@@ -656,11 +684,14 @@ export class ReservationsComponent implements OnInit {
       const dept = this.departments.find(d => d.id === Number(deptId));
       this.selectedDepartmentPrice = dept?.precioPorNoche ?? null;
       this.selectedDepartmentDepositPercentage = dept?.porcentajeSeniaRequerida ?? null;
-      this.selectedDepartmentDepositBase = dept?.baseCalculoSenia ?? null;
+      this.selectedDepartmentFixedDeposit = dept?.montoSeniaRequerida
+        ?? (dept?.baseCalculoSenia === 'NIGHT_PRICE'
+          ? (dept.precioPorNoche * dept.porcentajeSeniaRequerida / 100)
+          : null);
     } else {
       this.selectedDepartmentPrice = null;
       this.selectedDepartmentDepositPercentage = null;
-      this.selectedDepartmentDepositBase = null;
+      this.selectedDepartmentFixedDeposit = null;
     }
 
     // Calcular cantidad de noches
@@ -687,23 +718,37 @@ export class ReservationsComponent implements OnInit {
 
   private calculateDepositMinimum(): void {
     const total = Number(this.createForm.get('precioTotal')?.value);
-    const baseAmount = this.selectedDepartmentDepositBase === 'NIGHT_PRICE'
-      ? this.selectedDepartmentPrice
-      : total;
-    if (this.selectedDepartmentDepositPercentage === null || baseAmount === null || !Number.isFinite(baseAmount) || baseAmount <= 0) {
+    const department = this.departments.find(item => item.id === Number(this.createForm.get('departmentId')?.value));
+    const depositType = this.createForm.get('tipoSenia')?.value as DepositType;
+    if (!department || !Number.isFinite(total) || total <= 0) {
       this.calculatedDepositMinimum = null;
       return;
     }
-    this.calculatedDepositMinimum = baseAmount * this.selectedDepartmentDepositPercentage / 100;
+    this.calculatedDepositMinimum = this.getDepartmentDepositMinimum(department, total, depositType);
   }
 
   getReservationDepositMinimum(reservation: ReservationResponse): number {
     const department = this.departments.find(item => item.id === reservation.departmentId);
     if (!department) return 0;
-    const baseAmount = department.baseCalculoSenia === 'NIGHT_PRICE'
-      ? department.precioPorNoche
-      : reservation.precioTotal;
-    return baseAmount * department.porcentajeSeniaRequerida / 100;
+    return this.getDepartmentDepositMinimum(
+      department,
+      reservation.precioTotal,
+      reservation.tipoSenia || this.getDefaultDepositType(department)
+    );
+  }
+
+  private getDepartmentDepositMinimum(department: DepartmentResponse, total: number, type: DepositType): number {
+    if (type === 'FIXED_AMOUNT') {
+      return department.montoSeniaRequerida
+        ?? (department.baseCalculoSenia === 'NIGHT_PRICE'
+          ? department.precioPorNoche * department.porcentajeSeniaRequerida / 100
+          : 0);
+    }
+    return total * department.porcentajeSeniaRequerida / 100;
+  }
+
+  private getDefaultDepositType(department?: DepartmentResponse): DepositType {
+    return department?.baseCalculoSenia === 'NIGHT_PRICE' ? 'FIXED_AMOUNT' : 'PERCENTAGE';
   }
 
   getDepositRemainingToConfirm(reservation: ReservationResponse): number {
@@ -777,6 +822,10 @@ export class ReservationsComponent implements OnInit {
   closeErrorModal(): void {
     this.showErrorModal = false;
     this.errorMessage = '';
+  }
+
+  closeEditSuccessModal(): void {
+    this.showEditSuccessModal = false;
   }
 
   onAutoFill(): void {

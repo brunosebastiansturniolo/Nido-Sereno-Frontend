@@ -51,6 +51,29 @@ describe('ReservationsComponent', () => {
     expect(component.calculatedTotal).toBe(20000);
   });
 
+  it('calculates the minimum deposit from the selected percentage or fixed-amount mode', () => {
+    component.departments = [{
+      id: 5,
+      precioPorNoche: 80_000,
+      porcentajeSeniaRequerida: 20,
+      montoSeniaRequerida: 64_000,
+      baseCalculoSenia: 'RESERVATION_TOTAL'
+    } as DepartmentResponse];
+    component.createForm.patchValue({
+      departmentId: '5',
+      fechaCheckIn: '2025-01-10',
+      fechaCheckOut: '2025-01-13'
+    });
+    component.calculateSmartPricing();
+
+    expect(component.createForm.get('tipoSenia')?.value).toBe('PERCENTAGE');
+    expect(component.calculatedDepositMinimum).toBe(48_000);
+
+    component.createForm.get('tipoSenia')?.setValue('FIXED_AMOUNT');
+
+    expect(component.calculatedDepositMinimum).toBe(64_000);
+  });
+
   it('shows the associated department in mobile and desktop reservation lists', () => {
     const fixture = TestBed.createComponent(ReservationsComponent);
     fixture.detectChanges();

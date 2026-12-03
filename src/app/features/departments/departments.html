@@ -48,24 +48,20 @@
         <p *ngIf="createForm.get('precioPorNoche')?.touched && createForm.get('precioPorNoche')?.errors?.['min']" class="text-red-500 text-xs mt-1">El precio por noche debe ser mayor a $0.</p>
       </div>
       <div>
-        <label class="block text-sm font-medium text-gray-700 mb-1">Base para calcular la seña mínima</label>
-        <select formControlName="baseCalculoSenia" class="w-full px-3 lg:px-4 py-2.5 lg:py-2 border rounded-lg text-base lg:text-sm">
-          <option value="RESERVATION_TOTAL">Porcentaje del total de la reserva</option>
-          <option value="NIGHT_PRICE">Porcentaje del precio de una noche</option>
-        </select>
+        <label class="block text-sm font-medium text-gray-700 mb-1">Seña mínima por porcentaje del total (%)</label>
+        <input formControlName="porcentajeSeniaRequerida" (focus)="onNumericFieldFocus('porcentajeSeniaRequerida')" (blur)="onNumericFieldBlur('porcentajeSeniaRequerida')" type="number" min="0" max="100" step="0.01" class="w-full px-3 lg:px-4 py-2.5 lg:py-2 border rounded-lg placeholder:text-gray-400 placeholder:italic text-base lg:text-sm" placeholder="Ej: 20" />
+        <p class="text-xs text-gray-400 mt-1">Se calcula sobre el precio total de la reserva.</p>
+        <p *ngIf="createForm.get('porcentajeSeniaRequerida')?.touched && createForm.get('porcentajeSeniaRequerida')?.errors?.['required']" class="text-red-500 text-xs mt-1">Ingresá el porcentaje mínimo.</p>
+        <p *ngIf="createForm.get('porcentajeSeniaRequerida')?.touched && (createForm.get('porcentajeSeniaRequerida')?.errors?.['min'] || createForm.get('porcentajeSeniaRequerida')?.errors?.['max'])" class="text-red-500 text-xs mt-1">Ingresá un porcentaje entre 0 y 100.</p>
       </div>
       <div>
-        <label *ngIf="createForm.get('baseCalculoSenia')?.value === 'RESERVATION_TOTAL'" class="block text-sm font-medium text-gray-700 mb-1">Porcentaje mínimo para confirmar (%)</label>
-        <input *ngIf="createForm.get('baseCalculoSenia')?.value === 'RESERVATION_TOTAL'" formControlName="porcentajeSeniaRequerida" (focus)="onNumericFieldFocus('porcentajeSeniaRequerida')" (blur)="onNumericFieldBlur('porcentajeSeniaRequerida')" type="number" min="0" max="100" step="0.01" class="w-full px-3 lg:px-4 py-2.5 lg:py-2 border rounded-lg placeholder:text-gray-400 placeholder:italic text-base lg:text-sm" placeholder="Ej: 20" />
-        <label *ngIf="createForm.get('baseCalculoSenia')?.value === 'NIGHT_PRICE'" class="block text-sm font-medium text-gray-700 mb-1">Importe mínimo de seña ($)</label>
-        <input *ngIf="createForm.get('baseCalculoSenia')?.value === 'NIGHT_PRICE'" formControlName="montoSeniaRequerida" (focus)="onNumericFieldFocus('montoSeniaRequerida')" (blur)="onNumericFieldBlur('montoSeniaRequerida')" type="number" min="0" step="0.01" [max]="createForm.get('precioPorNoche')?.value ?? null" class="w-full px-3 lg:px-4 py-2.5 lg:py-2 border rounded-lg placeholder:text-gray-400 placeholder:italic text-base lg:text-sm" placeholder="Ej: 15000" />
-        <p *ngIf="createForm.get('baseCalculoSenia')?.value === 'RESERVATION_TOTAL'" class="text-xs text-gray-400 mt-1">Se calcula sobre el precio total de la reserva.</p>
-        <p *ngIf="createForm.get('baseCalculoSenia')?.value === 'NIGHT_PRICE'" class="text-xs text-gray-400 mt-1">Ingresá un importe igual o menor al precio de una noche.</p>
-        <p *ngIf="createForm.get('baseCalculoSenia')?.value === 'NIGHT_PRICE' && (createForm.get('precioPorNoche')?.value || 0) > 0" class="text-xs text-blue-600 mt-1">Equivale al {{ createForm.get('porcentajeSeniaRequerida')?.value | number:'1.0-2' }}% del precio de una noche.</p>
-        <p *ngIf="createForm.get('baseCalculoSenia')?.value === 'RESERVATION_TOTAL' && createForm.get('porcentajeSeniaRequerida')?.touched && (createForm.get('porcentajeSeniaRequerida')?.errors?.['min'] || createForm.get('porcentajeSeniaRequerida')?.errors?.['max'])" class="text-red-500 text-xs mt-1">Ingresá un porcentaje entre 0 y 100.</p>
-        <p *ngIf="createForm.get('montoSeniaRequerida')?.touched && createForm.get('montoSeniaRequerida')?.errors?.['required']" class="text-red-500 text-xs mt-1">Ingresá el importe mínimo de seña.</p>
+        <label class="block text-sm font-medium text-gray-700 mb-1">Monto fijo en pesos ARS ($)</label>
+        <input formControlName="montoSeniaRequerida" (focus)="onNumericFieldFocus('montoSeniaRequerida')" (blur)="onNumericFieldBlur('montoSeniaRequerida')" type="number" min="0" step="0.01" [max]="createForm.get('precioPorNoche')?.value ?? null" class="w-full px-3 lg:px-4 py-2.5 lg:py-2 border rounded-lg placeholder:text-gray-400 placeholder:italic text-base lg:text-sm" placeholder="Ej: 15000" />
+        <p class="text-xs text-gray-400 mt-1">Ingresá un importe igual o menor al precio de una noche.</p>
+        <p *ngIf="getFixedDepositPercentage() !== null" class="text-xs text-blue-600 mt-1">Equivale al {{ getFixedDepositPercentage() | number:'1.0-2' }}% del precio de una noche.</p>
+        <p *ngIf="createForm.get('montoSeniaRequerida')?.touched && createForm.get('montoSeniaRequerida')?.errors?.['required']" class="text-red-500 text-xs mt-1">Ingresá el monto fijo mínimo.</p>
         <p *ngIf="createForm.get('montoSeniaRequerida')?.touched && createForm.get('montoSeniaRequerida')?.errors?.['min']" class="text-red-500 text-xs mt-1">El importe no puede ser negativo.</p>
-        <p *ngIf="createForm.errors?.['nightDepositExceedsPrice'] && (createForm.get('montoSeniaRequerida')?.touched || createForm.get('precioPorNoche')?.touched)" class="text-red-500 text-xs mt-1">El importe de la seña no puede superar el precio de una noche (${{ createForm.get('precioPorNoche')?.value }}).</p>
+        <p *ngIf="createForm.errors?.['fixedDepositExceedsPrice'] && (createForm.get('montoSeniaRequerida')?.touched || createForm.get('precioPorNoche')?.touched)" class="text-red-500 text-xs mt-1">El importe de la seña no puede superar el precio de una noche (${{ createForm.get('precioPorNoche')?.value }}).</p>
       </div>
       <div>
         <label class="block text-sm font-medium text-gray-700 mb-1">Tamaño (m²)</label>
@@ -131,7 +127,7 @@
               <span class="px-2 py-1 bg-purple-50 rounded text-purple-600"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-building"></use></svg> {{ d.complexNombre || 'Sin complejo asignado' }}</span>
               <span class="px-2 py-1 bg-gray-100 rounded text-gray-600"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-bed"></use></svg> {{ d.numeroHabitaciones }} hab</span>
               <span class="px-2 py-1 bg-emerald-50 rounded text-emerald-600">$ {{ d.precioPorNoche }}/noche</span>
-              <span class="px-2 py-1 bg-blue-50 rounded text-blue-600">Seña mínima: {{ d.porcentajeSeniaRequerida }}% {{ d.baseCalculoSenia === 'NIGHT_PRICE' ? 'de una noche' : 'del total' }}</span>
+              <span class="px-2 py-1 bg-blue-50 rounded text-blue-600">Seña mínima: {{ d.porcentajeSeniaRequerida }}% del total · ${{ d.montoSeniaRequerida || 0 }} fijo</span>
               <span [class]="d.tieneCocina ? 'px-2 py-1 bg-amber-50 rounded text-amber-600' : 'px-2 py-1 bg-gray-100 rounded text-gray-600'">
                 <svg *ngIf="d.tieneCocina" class="mr-1 inline-block size-[1em] align-[-0.125em]" aria-hidden="true"><use href="nido-sereno-icons.svg#icon-cooking-pot"></use></svg>
                 {{ d.tieneCocina ? 'Cocina' : 'Sin cocina' }}
@@ -167,7 +163,7 @@
             <td class="py-2 px-3 text-sm">{{ d.complexNombre || 'Sin complejo asignado' }}</td>
             <td class="py-2 px-3 text-sm">{{ d.numeroHabitaciones }}</td>
             <td class="py-2 px-3 text-sm">$ {{ d.precioPorNoche }}</td>
-            <td class="py-2 px-3 text-sm">{{ d.porcentajeSeniaRequerida }}% {{ d.baseCalculoSenia === 'NIGHT_PRICE' ? 'de una noche' : 'del total' }}</td>
+            <td class="py-2 px-3 text-sm">{{ d.porcentajeSeniaRequerida }}% del total · $ {{ d.montoSeniaRequerida || 0 }} fijo ARS</td>
             <td class="py-2 px-3 text-sm">{{ d.tieneCocina ? 'Sí' : 'No' }}</td>
             <td class="py-2 px-3 text-sm">
               <div class="flex flex-wrap gap-1.5">

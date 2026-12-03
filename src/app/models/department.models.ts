@@ -5,6 +5,7 @@ export interface DepartmentRequest {
   numeroHabitaciones: number;
   precioPorNoche: number;
   porcentajeSeniaRequerida: number;
+  montoSeniaRequerida: number;
   baseCalculoSenia: DepositCalculationBase;
   tamañoM2: number;
   incluyeCochera: boolean;
@@ -21,6 +22,7 @@ export interface DepartmentResponse {
   numeroHabitaciones: number;
   precioPorNoche: number;
   porcentajeSeniaRequerida: number;
+  montoSeniaRequerida?: number;
   baseCalculoSenia: DepositCalculationBase;
   tamañoM2: number;
   incluyeCochera: boolean;

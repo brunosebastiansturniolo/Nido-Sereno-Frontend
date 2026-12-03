@@ -178,6 +178,7 @@ export class TutorialService {
     numeroHabitaciones: number;
     precioPorNoche: number;
     porcentajeSeniaRequerida: number;
+    montoSeniaRequerida?: number;
     baseCalculoSenia: 'RESERVATION_TOTAL' | 'NIGHT_PRICE';
     tamanoM2: number;
     incluyeCochera: boolean;
@@ -191,6 +192,10 @@ export class TutorialService {
     const effectiveAt = this.currentTime();
     const snapshot: TutorialDepartmentSnapshot = {
       ...req,
+      montoSeniaRequerida: req.montoSeniaRequerida
+        ?? (req.baseCalculoSenia === 'NIGHT_PRICE'
+          ? req.precioPorNoche * req.porcentajeSeniaRequerida / 100
+          : 0),
       pausado: false,
       complejoNombre: complex?.nombre || '',
       effectiveAt
@@ -244,6 +249,7 @@ export class TutorialService {
     numeroHabitaciones: number;
     precioPorNoche: number;
     porcentajeSeniaRequerida: number;
+    montoSeniaRequerida: number;
     baseCalculoSenia: 'RESERVATION_TOTAL' | 'NIGHT_PRICE';
     tamanoM2: number;
     incluyeCochera: boolean;
@@ -252,12 +258,14 @@ export class TutorialService {
     tieneWifi: boolean;
     tienePileta: boolean;
   } {
+    const precioPorNoche = Math.floor(5000 + Math.random() * 15000);
     return {
       nombre: randomFrom(nombresDepto),
       numeroHabitaciones: Math.floor(1 + Math.random() * 3),
-      precioPorNoche: Math.floor(5000 + Math.random() * 15000),
+      precioPorNoche,
       porcentajeSeniaRequerida: 30,
-      baseCalculoSenia: 'NIGHT_PRICE',
+      montoSeniaRequerida: Math.round(precioPorNoche * 0.3),
+      baseCalculoSenia: 'RESERVATION_TOTAL',
       tamanoM2: Math.floor(30 + Math.random() * 70),
       incluyeCochera: Math.random() > 0.3,
       incluyeDesayuno: Math.random() > 0.4,
@@ -285,6 +293,7 @@ export class TutorialService {
     departmentId: number;
     precioTotal: number;
     montoSenia: number;
+    tipoSenia?: 'PERCENTAGE' | 'FIXED_AMOUNT';
   }): TutorialReservation {
     if (req.fechaCheckOut < req.fechaCheckIn) throw new Error('El check-out debe ser posterior al check-in.');
     if (!!req.horaCheckInPlaneada !== !!req.horaCheckOutPlaneada) {
@@ -302,6 +311,7 @@ export class TutorialService {
     const nights = sameDayStay ? 1 : calculateNightCount(req.fechaCheckIn, req.fechaCheckOut) || 0;
     const createdAt = this.currentTime();
     const initialStatus = this.initialReservationStatus(req, dept);
+    const tipoSenia = req.tipoSenia ?? (dept?.baseCalculoSenia === 'NIGHT_PRICE' ? 'FIXED_AMOUNT' : 'PERCENTAGE');
     const initialSchedule: TutorialReservationScheduleEvent = {
       effectiveAt: createdAt,
       horaCheckInPlaneada: req.horaCheckInPlaneada || null,
@@ -310,6 +320,7 @@ export class TutorialService {
 
     const reservation: TutorialReservation = {
       ...req,
+      tipoSenia,
       id: ++this._resId,
       estado: initialStatus,
       statusHistory: [{ estado: initialStatus, effectiveAt: createdAt }],
@@ -812,6 +823,7 @@ export class TutorialService {
       numeroHabitaciones: overrides.numeroHabitaciones ?? department.numeroHabitaciones,
       precioPorNoche: overrides.precioPorNoche ?? department.precioPorNoche,
       porcentajeSeniaRequerida: overrides.porcentajeSeniaRequerida ?? department.porcentajeSeniaRequerida,
+      montoSeniaRequerida: overrides.montoSeniaRequerida ?? department.montoSeniaRequerida,
       baseCalculoSenia: overrides.baseCalculoSenia ?? department.baseCalculoSenia,
       tamanoM2: overrides.tamanoM2 ?? department.tamanoM2,
       incluyeCochera: overrides.incluyeCochera ?? department.incluyeCochera,
@@ -848,14 +860,14 @@ export class TutorialService {
   }
 
   private initialReservationStatus(
-    request: { montoSenia: number; precioTotal: number },
+    request: { montoSenia: number; precioTotal: number; tipoSenia?: 'PERCENTAGE' | 'FIXED_AMOUNT' },
     department: TutorialDepartment | undefined
   ): TutorialReservation['estado'] {
     if (!department || request.montoSenia <= 0) return 'PENDING';
-    const depositBase = department.baseCalculoSenia === 'NIGHT_PRICE'
-      ? department.precioPorNoche
-      : request.precioTotal;
-    const minimum = depositBase * department.porcentajeSeniaRequerida / 100;
+    const tipoSenia = request.tipoSenia ?? (department.baseCalculoSenia === 'NIGHT_PRICE' ? 'FIXED_AMOUNT' : 'PERCENTAGE');
+    const minimum = tipoSenia === 'FIXED_AMOUNT'
+      ? department.montoSeniaRequerida
+      : request.precioTotal * department.porcentajeSeniaRequerida / 100;
     return request.montoSenia >= minimum ? 'CONFIRMED' : 'PENDING';
   }
 

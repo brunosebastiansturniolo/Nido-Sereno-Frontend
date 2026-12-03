@@ -49,6 +49,7 @@ export class StaysComponent implements OnInit {
   errorMessage = '';
   checkInDateBusinessError = '';
   showCheckInSuccessModal = false;
+  showCheckoutSuccessModal = false;
   showRetroactiveCheckInModal = false;
   retroactiveCheckInAcknowledged = false;
 
@@ -145,11 +146,22 @@ export class StaysComponent implements OnInit {
     this.showCheckInSuccessModal = false;
   }
 
+  closeCheckoutSuccessModal(): void {
+    this.showCheckoutSuccessModal = false;
+  }
+
   getStayStatusLabel(stay: StayResponse): string {
     const status = this.getStayFilter(stay);
     if (status === 'COMPLETED') return 'Completada';
     if (status === 'IN_PROGRESS') return 'En curso';
     return 'Programada';
+  }
+
+  getStayDepartmentName(stay: StayResponse): string {
+    return stay.departmentName
+      || stay.departamentoNombre
+      || this.departments.find(department => department.id === stay.departmentId)?.nombre
+      || 'No disponible';
   }
 
   // Modal de justificación de fecha
@@ -1190,7 +1202,9 @@ export class StaysComponent implements OnInit {
     this.success = '';
     this.stayService.finalizeStay(stayId, request).subscribe({
       next: () => {
-        this.success = 'Check-out realizado exitosamente.';
+        this.success = '';
+        this.checkoutStayId = null;
+        this.showCheckoutSuccessModal = true;
         this.checkoutForm.reset({
           fechaHoraCheckOutReal: getCurrentLocalDateTimeString(),
           estadoDepartamento: 'GOOD'

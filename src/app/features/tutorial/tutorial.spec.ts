@@ -23,7 +23,13 @@ describe('TutorialComponent reservation pricing', () => {
     staysSignal = signal(stays);
     reservationsSignal = signal(reservations);
     simulatedDateSignal = signal(simulatedDate);
-    const department = { id: 4, precioPorNoche: 15000 };
+    const department = {
+      id: 4,
+      precioPorNoche: 15000,
+      porcentajeSeniaRequerida: 20,
+      montoSeniaRequerida: 12000,
+      baseCalculoSenia: 'RESERVATION_TOTAL'
+    };
     TestBed.configureTestingModule({
       providers: [
         { provide: Router, useValue: { navigate: () => Promise.resolve(true) } },
@@ -41,6 +47,7 @@ describe('TutorialComponent reservation pricing', () => {
             complexSummaries: () => [],
             findReservationDateConflicts: () => [],
             findActiveReservationForDepartment: () => null,
+            hasActiveStay: () => false,
             updateReservationSchedule: () => true,
             autoFillReservation: () => ({}),
             registerReservationDeposit: () => false,
@@ -80,6 +87,20 @@ describe('TutorialComponent reservation pricing', () => {
     expect(component.reservationForm().montoSenia).toBe(0);
   });
 
+  it('switches the reservation minimum between percentage and fixed amount', () => {
+    component.setResDeptId(4);
+    component.setResCheckIn('2025-01-10');
+    component.setResCheckOut('2025-01-13');
+
+    expect(component.reservationForm().tipoSenia).toBe('PERCENTAGE');
+    expect(component.getReservationMinimumDeposit()).toBe(9000);
+
+    component.setReservationDepositType('FIXED_AMOUNT');
+
+    expect(component.getReservationMinimumDeposit()).toBe(12000);
+    expect(component.getReservationDepositDescription()).toContain('monto fijo ARS');
+  });
+
   it('does not replace a manually edited total on a later recalculation', () => {
     component.setResDeptId(4);
     component.setResCheckIn('2025-01-10');
@@ -113,6 +134,24 @@ describe('TutorialComponent reservation pricing', () => {
     expect(attendanceNote.textContent).toContain('Desatendida · No cargada');
     expect(attendanceNote.textContent).toContain('Desatendida · Cargada');
     expect(attendanceNote.textContent).toContain('check-in retroactivo vinculado');
+  });
+
+  it('shows both department deposit settings and a reservation deposit-type selector in the tutorial', () => {
+    const fixture = TestBed.createComponent(TutorialComponent);
+    fixture.componentInstance.navigate('departments');
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Seña mínima por porcentaje del total (%)');
+    expect(fixture.nativeElement.textContent).toContain('Monto fijo en pesos ARS ($)');
+
+    fixture.componentInstance.navigate('reservations');
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('select[aria-label="Tipo de seña mínima"]')).not.toBeNull();
+
+    fixture.componentInstance.navigate('flow');
+    fixture.componentInstance.flowStep.set(1);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Seña mínima por porcentaje del total (%)');
+    expect(fixture.nativeElement.textContent).toContain('Monto fijo en pesos ARS ($)');
   });
 
   it('maps checkout conditions to their matching SVG icon', () => {
@@ -310,6 +349,7 @@ describe('TutorialComponent reservation pricing', () => {
       horaCheckOutPlaneada: '10:00',
       cantidadNoches: 1,
       departmentId: 4,
+      tipoSenia: 'PERCENTAGE',
       precioTotal: 10000,
       montoSenia: 4000
     });
@@ -421,6 +461,7 @@ describe('TutorialComponent reservation pricing', () => {
       horaCheckOutPlaneada: '10:00',
       cantidadNoches: 1,
       departmentId: 4,
+      tipoSenia: 'PERCENTAGE',
       precioTotal: 15000,
       montoSenia: 0
     });

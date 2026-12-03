@@ -16,6 +16,7 @@ export interface TutorialDepartment {
   numeroHabitaciones: number;
   precioPorNoche: number;
   porcentajeSeniaRequerida: number;
+  montoSeniaRequerida: number;
   baseCalculoSenia: 'RESERVATION_TOTAL' | 'NIGHT_PRICE';
   tamanoM2: number;
   incluyeCochera: boolean;
@@ -38,6 +39,7 @@ export interface TutorialDepartmentSnapshot {
   numeroHabitaciones: number;
   precioPorNoche: number;
   porcentajeSeniaRequerida: number;
+  montoSeniaRequerida: number;
   baseCalculoSenia: 'RESERVATION_TOTAL' | 'NIGHT_PRICE';
   tamanoM2: number;
   incluyeCochera: boolean;
@@ -78,6 +80,7 @@ export interface TutorialReservation {
   scheduleHistory: TutorialReservationScheduleEvent[];
   precioTotal: number;
   montoSenia: number;
+  tipoSenia: 'PERCENTAGE' | 'FIXED_AMOUNT';
   paymentHistory: Array<{ amount: number; effectiveAt: string }>;
   cantidadNoches: number;
   departmentId: number;

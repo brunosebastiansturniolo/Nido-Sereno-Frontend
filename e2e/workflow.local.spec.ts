@@ -110,7 +110,8 @@ async function selectDepartment(page: Page, name: string): Promise<void> {
 async function createReservation(
   page: Page,
   booking: Booking,
-  selectedDepartmentName = departmentName
+  selectedDepartmentName = departmentName,
+  depositType?: 'PERCENTAGE' | 'FIXED_AMOUNT'
 ): Promise<number> {
   await page.goto('/#/dashboard/reservations');
   await page.locator('input[formcontrolname="firstName"]').fill(booking.firstName);
@@ -121,6 +122,7 @@ async function createReservation(
   await page.locator('input[formcontrolname="fechaCheckIn"]').fill(booking.checkInDate);
   await page.locator('input[formcontrolname="cantidadNoches"]').fill(String(booking.nights));
   await selectDepartment(page, selectedDepartmentName);
+  if (depositType) await page.locator('select[formcontrolname="tipoSenia"]').selectOption(depositType);
   await page.locator('input[formcontrolname="montoSenia"]').fill(String(booking.deposit));
   const responsePromise = page.waitForResponse(response =>
     response.request().method() === 'POST' && response.url().endsWith('/reservations')
@@ -147,6 +149,7 @@ async function createDepartmentForScenario(
       numeroHabitaciones: 2,
       precioPorNoche: nightlyPrice,
       porcentajeSeniaRequerida: 80,
+      montoSeniaRequerida: nightlyPrice * 0.8,
       baseCalculoSenia: 'NIGHT_PRICE',
       tamañoM2: 75,
       incluyeCochera: false,
@@ -376,6 +379,7 @@ test.describe('Flujos E2E de reservas y estadías', () => {
         numeroHabitaciones: 2,
         precioPorNoche: pricePerNight,
         porcentajeSeniaRequerida: 80,
+        montoSeniaRequerida: minimumDeposit,
         baseCalculoSenia: 'NIGHT_PRICE',
         tamañoM2: 65,
         incluyeCochera: false,
@@ -624,12 +628,15 @@ test.describe('Flujos E2E de reservas y estadías', () => {
     await page.locator('input[formcontrolname="precioPorNoche"]').fill(String(pricePerNight));
     const depositPercentage = page.locator('input[formcontrolname="porcentajeSeniaRequerida"]');
     await depositPercentage.focus();
-    await depositPercentage.pressSequentially('8');
-    await expect(depositPercentage).toHaveValue('8');
+    await depositPercentage.pressSequentially('2');
+    await expect(depositPercentage).toHaveValue('2');
     await depositPercentage.pressSequentially('0');
-    await expect(depositPercentage).toHaveValue('80');
-    await page.locator('select[formcontrolname="baseCalculoSenia"]').selectOption('NIGHT_PRICE');
-    await expect(page.locator('input[formcontrolname="montoSeniaRequerida"]')).toHaveValue(String(minimumDeposit));
+    await expect(depositPercentage).toHaveValue('20');
+    const fixedDeposit = page.locator('input[formcontrolname="montoSeniaRequerida"]');
+    await fixedDeposit.focus();
+    await fixedDeposit.pressSequentially(String(minimumDeposit));
+    await expect(fixedDeposit).toHaveValue(String(minimumDeposit));
+    await expect(page.getByText('Equivale al 80% del precio de una noche.')).toBeVisible();
     await page.getByPlaceholder('Ej: 65').fill('65');
     await page.locator('select[formcontrolname="complexId"]').selectOption({ label: complexName });
     const kitchenCheckbox = page.locator('input[formcontrolname="tieneCocina"]');
@@ -646,11 +653,14 @@ test.describe('Flujos E2E de reservas y estadías', () => {
     expect(createdResponse.status()).toBe(201);
     const createdDepartment = await createdResponse.json();
     expect(createdDepartment.tieneCocina).toBe(true);
+    expect(createdDepartment.porcentajeSeniaRequerida).toBe(20);
+    expect(createdDepartment.montoSeniaRequerida).toBe(minimumDeposit);
     await expect(page.getByText('Departamento creado exitosamente.')).toBeVisible();
     const entry = page.locator('tr:visible, div.border.rounded-lg:visible').filter({ hasText: uiDepartmentName }).first();
     await expect(entry).toContainText(complexName);
     await expect(entry).toContainText(`$ ${pricePerNight}`);
-    await expect(entry).toContainText('80% de una noche');
+    await expect(entry).toContainText('20% del total');
+    await expect(entry).toContainText(`$ ${minimumDeposit} fijo ARS`);
     await expect(entry).toContainText('Sí');
     await expect(entry).toContainText('WiFi');
     await expect(entry).toContainText('Pileta');
@@ -682,12 +692,56 @@ test.describe('Flujos E2E de reservas y estadías', () => {
     await expect(page.locator('#department-name')).toBeFocused();
     await page.getByRole('button', { name: 'Cancelar edición' }).click();
 
-    await page.locator('select[formcontrolname="baseCalculoSenia"]').selectOption('NIGHT_PRICE');
     const depositAmount = page.locator('input[formcontrolname="montoSeniaRequerida"]');
-    await expect(depositAmount).toHaveValue('');
+    await expect(depositAmount).toHaveValue('0');
     await depositAmount.focus();
     await depositAmount.pressSequentially('15000');
     await expect(depositAmount).toHaveValue('15000');
+
+    await page.setViewportSize({ width: 1280, height: 900 });
+    const percentageBooking = createBooking('SeñaPorcentaje', 32, 3, 1, 40_000);
+    const percentageResponsePromise = page.waitForResponse(response =>
+      response.request().method() === 'POST' && response.url().endsWith('/reservations')
+    );
+    await createReservation(page, percentageBooking, uiDepartmentName, 'PERCENTAGE');
+    const percentageResponse = await percentageResponsePromise;
+    const percentageReservation = await percentageResponse.json();
+    expect(percentageReservation.estado).toBe('PENDING');
+    expect(percentageResponse.request().postDataJSON().tipoSenia).toBe('PERCENTAGE');
+    const percentageRow = page.getByRole('row').filter({ hasText: percentageBooking.name });
+    await percentageRow.getByRole('button', { name: 'Señar' }).click();
+    await expect(page.getByText(/Falta para confirmar:.*8\.000/)).toBeVisible();
+    await page.locator('#depositAmount').fill('8000');
+    const percentageDepositPromise = page.waitForResponse(response =>
+      response.request().method() === 'POST'
+        && response.url().endsWith(`/reservations/${percentageReservation.id}/deposit`)
+    );
+    await page.getByRole('button', { name: 'Aceptar' }).click();
+    const percentageDeposit = await percentageDepositPromise;
+    expect(percentageDeposit.status()).toBe(200);
+    expect((await percentageDeposit.json()).estado).toBe('CONFIRMED');
+
+    const fixedBooking = createBooking('SeñaMontoFijo', 37, 3, 1, 40_000);
+    const fixedResponsePromise = page.waitForResponse(response =>
+      response.request().method() === 'POST' && response.url().endsWith('/reservations')
+    );
+    await createReservation(page, fixedBooking, uiDepartmentName, 'FIXED_AMOUNT');
+    const fixedResponse = await fixedResponsePromise;
+    const fixedReservation = await fixedResponse.json();
+    expect(fixedReservation.estado).toBe('PENDING');
+    expect(fixedResponse.request().postDataJSON().tipoSenia).toBe('FIXED_AMOUNT');
+    const fixedRow = page.getByRole('row').filter({ hasText: fixedBooking.name });
+    await fixedRow.getByRole('button', { name: 'Señar' }).click();
+    await expect(page.getByText(/Falta para confirmar:.*24\.000/)).toBeVisible();
+    await page.locator('#depositAmount').fill('24000');
+    const fixedDepositPromise = page.waitForResponse(response =>
+      response.request().method() === 'POST'
+        && response.url().endsWith(`/reservations/${fixedReservation.id}/deposit`)
+    );
+    await page.getByRole('button', { name: 'Aceptar' }).click();
+    const fixedDepositResponse = await fixedDepositPromise;
+    expect(fixedDepositResponse.status()).toBe(200);
+    expect((await fixedDepositResponse.json()).estado).toBe('CONFIRMED');
   });
 
   test('impide quitar un departamento con reservas activas y conserva el historial al archivarlo', async ({ page, request }) => {
@@ -901,6 +955,9 @@ test.describe('Flujos E2E de reservas y estadías', () => {
     const row = page.getByRole('row').filter({ hasText: booking.name });
 
     await row.getByRole('button', { name: 'Editar' }).click();
+    const editPanel = page.getByTestId('reservation-form-panel');
+    await expect(editPanel).toBeInViewport();
+    await expect(editPanel).toContainText('Modo de edición activo.');
     const firstName = page.locator('input[formcontrolname="firstName"]');
     const lastName = page.locator('input[formcontrolname="lastName"]');
     const phoneNumber = page.locator('input[formcontrolname="phoneNumber"]');
@@ -920,7 +977,14 @@ test.describe('Flujos E2E de reservas y estadías', () => {
     const updatePromise = page.waitForResponse(response =>
       response.request().method() === 'PUT' && response.url().endsWith(`/reservations/${reservationId}`)
     );
+    await page.route(`**/reservations/${reservationId}`, async route => {
+      if (route.request().method() === 'PUT') await new Promise(resolve => setTimeout(resolve, 400));
+      await route.continue();
+    });
     await page.getByRole('button', { name: 'Guardar cambios' }).click();
+    const savingButton = page.getByRole('button', { name: 'Guardando reserva…' });
+    await expect(savingButton).toBeVisible();
+    await expect(savingButton).toBeDisabled();
     const response = await updatePromise;
     expect(response.status()).toBe(200);
     const updated = await response.json();
@@ -930,6 +994,9 @@ test.describe('Flujos E2E de reservas y estadías', () => {
     expect(updated.precioTotal).toBe(320_000);
     expect(updated.montoSenia).toBe(minimumDeposit);
     expect(updated.estado).toBe('CONFIRMED');
+    const successDialog = page.getByRole('dialog', { name: 'Reserva editada exitosamente' });
+    await expect(successDialog).toBeVisible();
+    await successDialog.getByRole('button', { name: 'Entendido' }).click();
     await expect(row).toContainText('Confirmada');
     await expect(row).toContainText('$ 320000');
     await expect(row).toContainText(`$ ${minimumDeposit}`);
@@ -964,6 +1031,9 @@ test.describe('Flujos E2E de reservas y estadías', () => {
     expect(updated.precioTotal).toBe(300_000);
     expect(updated.montoSenia).toBe(minimumDeposit);
     expect(updated.estado).toBe('PENDING');
+    const successDialog = page.getByRole('dialog', { name: 'Reserva editada exitosamente' });
+    await expect(successDialog).toBeVisible();
+    await successDialog.getByRole('button', { name: 'Entendido' }).click();
     await expect(row).toContainText('Pendiente');
 
     await row.getByRole('button', { name: 'Señar' }).click();
@@ -1182,7 +1252,11 @@ test.describe('Flujos E2E de reservas y estadías', () => {
     expect(request.postDataJSON().comentariosCheckOut).toContain('Pagó el saldo al retirarse.');
     expect(request.postDataJSON().comentariosCheckOut).toContain(`[FECHA JUSTIFICADA] Motivo: ${reason}`);
     expect(request.postDataJSON().comentariosCheckOut).not.toContain('SALDO IMPAGO');
-    await expect(page.getByText('Check-out realizado exitosamente.')).toBeVisible();
+    const successDialog = page.getByRole('dialog', { name: 'Check-out finalizado' });
+    await expect(successDialog).toBeVisible();
+    await expect(stayRow).toContainText(departmentName);
+    await successDialog.getByRole('button', { name: 'Volver a Estadías' }).click();
+    await expect(successDialog).toBeHidden();
     await expect(stayRow).toContainText('Completada');
     await page.goto('/#/dashboard/tenants');
     const tenantRow = page.getByRole('row').filter({ hasText: tenantName });
@@ -1234,7 +1308,9 @@ test.describe('Flujos E2E de reservas y estadías', () => {
       await dateDialog.getByRole('button', { name: 'Confirmar' }).click();
       const checkoutRequest = await checkoutRequestPromise;
       expect(checkoutRequest.postDataJSON().comentariosCheckOut).toContain(dateReason);
-      await expect(page.getByText('Check-out realizado exitosamente.')).toBeVisible();
+      const checkoutSuccess = page.getByRole('dialog', { name: 'Check-out finalizado' });
+      await expect(checkoutSuccess).toBeVisible();
+      await checkoutSuccess.getByRole('button', { name: 'Volver a Estadías' }).click();
       await expect(stayRow).toContainText('Completada');
       await page.goto('/#/dashboard/reservations');
       const reservationRow = page.getByRole('row').filter({ hasText: booking.name });
@@ -1596,7 +1672,9 @@ test.describe('Flujos E2E de reservas y estadías', () => {
     const request = await requestPromise;
     expect(request.postDataJSON().montoPagadoEnCheckOut).toBe(80_000);
     expect(request.postDataJSON().comentariosCheckOut).toContain(`[FECHA JUSTIFICADA] Motivo: ${reason}`);
-    await expect(page.getByText('Check-out realizado exitosamente.')).toBeVisible();
+    const checkoutSuccess = page.getByRole('dialog', { name: 'Check-out finalizado' });
+    await expect(checkoutSuccess).toBeVisible();
+    await checkoutSuccess.getByRole('button', { name: 'Volver a Estadías' }).click();
     await page.goto('/#/dashboard/reservations');
     await expect(page.getByRole('row').filter({ hasText: booking.name })).toContainText('$ 240000');
   });
@@ -1679,7 +1757,9 @@ test.describe('Flujos E2E de reservas y estadías', () => {
     const checkoutRequest = await checkoutRequestPromise;
     expect(checkoutRequest.postDataJSON()).not.toHaveProperty('classificationScore');
     expect(checkoutRequest.postDataJSON()).not.toHaveProperty('classificationReviewComment');
-    await expect(page.getByText('Check-out realizado exitosamente.')).toBeVisible();
+    const checkoutSuccess = page.getByRole('dialog', { name: 'Check-out finalizado' });
+    await expect(checkoutSuccess).toBeVisible();
+    await checkoutSuccess.getByRole('button', { name: 'Volver a Estadías' }).click();
     await expect(stayRow).toContainText('Completada');
   });
 
@@ -1739,7 +1819,9 @@ test.describe('Flujos E2E de reservas y estadías', () => {
     const request = await requestPromise;
     expect(request.postDataJSON().fechaHoraCheckOutReal).toBe(checkoutDateTime);
     expect(request.postDataJSON().comentariosCheckOut).toContain(`[FECHA JUSTIFICADA] Motivo: ${reason}`);
-    await expect(page.getByText('Check-out realizado exitosamente.')).toBeVisible();
+    const checkoutSuccess = page.getByRole('dialog', { name: 'Check-out finalizado' });
+    await expect(checkoutSuccess).toBeVisible();
+    await checkoutSuccess.getByRole('button', { name: 'Volver a Estadías' }).click();
     await page.goto('/#/dashboard/reservations');
     await expect(page.getByRole('row').filter({ hasText: booking.name })).toContainText('$ 240000');
   });

@@ -548,25 +548,19 @@
                      class="w-full px-3 lg:px-4 py-2.5 lg:py-2 border rounded-lg placeholder:text-gray-400 placeholder:italic text-base lg:text-sm" />
             </div>
             <div>
-              <label class="block text-sm font-medium text-gray-700 mb-1">Base para calcular la seña mínima</label>
-              <select [ngModel]="departmentForm().baseCalculoSenia" (ngModelChange)="setDeptDepositBase($event)"
-                      class="w-full px-3 lg:px-4 py-2.5 lg:py-2 border rounded-lg text-base lg:text-sm">
-                <option value="RESERVATION_TOTAL">Porcentaje del total de la reserva</option>
-                <option value="NIGHT_PRICE">Porcentaje del precio de una noche</option>
-              </select>
-            </div>
-            <div>
-              <label *ngIf="departmentForm().baseCalculoSenia === 'RESERVATION_TOTAL'" class="block text-sm font-medium text-gray-700 mb-1">Porcentaje mínimo para confirmar (%)</label>
-              <input *ngIf="departmentForm().baseCalculoSenia === 'RESERVATION_TOTAL'" type="number" min="0" max="100" step="0.01"
+              <label class="block text-sm font-medium text-gray-700 mb-1">Seña mínima por porcentaje del total (%)</label>
+              <input type="number" min="0" max="100" step="0.01"
                      [ngModel]="departmentForm().porcentajeSeniaRequerida" (ngModelChange)="setDeptDepositPercentage($event)"
                      class="w-full px-3 lg:px-4 py-2.5 lg:py-2 border rounded-lg text-base lg:text-sm" />
-              <label *ngIf="departmentForm().baseCalculoSenia === 'NIGHT_PRICE'" class="block text-sm font-medium text-gray-700 mb-1">Importe mínimo de seña ($)</label>
-              <input *ngIf="departmentForm().baseCalculoSenia === 'NIGHT_PRICE'" type="number" min="0" [max]="departmentForm().precioPorNoche"
+              <p class="text-xs text-gray-400 mt-1">Se calcula sobre el precio total de cada reserva.</p>
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-gray-700 mb-1">Monto fijo en pesos ARS ($)</label>
+              <input type="number" min="0" [max]="departmentForm().precioPorNoche"
                      [ngModel]="departmentForm().montoSeniaRequerida" (ngModelChange)="setDeptDepositAmount($event)"
                      class="w-full px-3 lg:px-4 py-2.5 lg:py-2 border rounded-lg text-base lg:text-sm" />
-              <p *ngIf="departmentForm().baseCalculoSenia === 'NIGHT_PRICE'" class="text-xs text-gray-400 mt-1">Ingresá un importe igual o menor al precio de una noche.</p>
-              <p *ngIf="departmentForm().baseCalculoSenia === 'NIGHT_PRICE'" class="text-xs text-blue-600 mt-1">Equivale al {{ departmentForm().porcentajeSeniaRequerida | number:'1.0-2' }}% de una noche.</p>
-              <p *ngIf="departmentForm().baseCalculoSenia === 'RESERVATION_TOTAL'" class="text-xs text-gray-400 mt-1">Se calcula sobre el precio total de cada reserva.</p>
+              <p class="text-xs text-gray-400 mt-1">Ingresá un importe igual o menor al precio de una noche.</p>
+              <p *ngIf="getFixedDepositPercentage() !== null" class="text-xs text-blue-600 mt-1">Equivale al {{ getFixedDepositPercentage() | number:'1.0-2' }}% del precio de una noche.</p>
             </div>
             <div>
               <label class="block text-sm font-medium text-gray-700 mb-1">Tamaño (m²)</label>
@@ -680,6 +674,14 @@
                       class="w-full px-3 lg:px-4 py-2.5 lg:py-2 border rounded-lg text-base lg:text-sm">
                 <option [ngValue]="0">Seleccionar...</option>
                 <option *ngFor="let d of departments()" [ngValue]="d.id" [disabled]="d.pausado">{{ d.complejoNombre }} - {{ d.nombre }}{{ d.pausado ? ' (Pausado)' : '' }}</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-gray-700 mb-1">Tipo de seña mínima</label>
+              <select aria-label="Tipo de seña mínima" [ngModel]="reservationForm().tipoSenia" (ngModelChange)="setReservationDepositType($event)"
+                      class="w-full px-3 lg:px-4 py-2.5 lg:py-2 border rounded-lg text-base lg:text-sm">
+                <option value="PERCENTAGE">Porcentaje del total</option>
+                <option value="FIXED_AMOUNT">Monto fijo ARS</option>
               </select>
             </div>
             <div>
@@ -1238,12 +1240,14 @@
           <label class="text-sm font-medium text-gray-700">Precio por noche ($) *
             <input type="number" min="1" [ngModel]="departmentForm().precioPorNoche" (ngModelChange)="setDeptPrecio($event)" class="mt-1 w-full px-3 py-2.5 lg:py-2 border rounded-lg text-base lg:text-sm" />
           </label>
-          <label class="text-sm font-medium text-gray-700">Base de seña mínima
-            <select [ngModel]="departmentForm().baseCalculoSenia" (ngModelChange)="setDeptDepositBase($event)" class="mt-1 w-full px-3 py-2.5 lg:py-2 border rounded-lg text-base lg:text-sm"><option value="RESERVATION_TOTAL">Porcentaje del total</option><option value="NIGHT_PRICE">Importe de una noche</option></select>
+          <label class="text-sm font-medium text-gray-700">Seña mínima por porcentaje del total (%)
+            <input type="number" min="0" max="100" step="0.01" [ngModel]="departmentForm().porcentajeSeniaRequerida" (ngModelChange)="setDeptDepositPercentage($event)" class="mt-1 w-full px-3 py-2.5 lg:py-2 border rounded-lg text-base lg:text-sm" />
+            <span class="mt-1 block text-xs font-normal text-gray-500">Se calcula sobre el precio total de cada reserva.</span>
           </label>
-          <label class="text-sm font-medium text-gray-700">{{ departmentForm().baseCalculoSenia === 'NIGHT_PRICE' ? 'Seña mínima ($)' : 'Porcentaje mínimo (%)' }}
-            <input *ngIf="departmentForm().baseCalculoSenia === 'NIGHT_PRICE'" type="number" min="0" [max]="departmentForm().precioPorNoche" [ngModel]="departmentForm().montoSeniaRequerida" (ngModelChange)="setDeptDepositAmount($event)" class="mt-1 w-full px-3 py-2.5 lg:py-2 border rounded-lg text-base lg:text-sm" />
-            <input *ngIf="departmentForm().baseCalculoSenia === 'RESERVATION_TOTAL'" type="number" min="0" max="100" step="0.01" [ngModel]="departmentForm().porcentajeSeniaRequerida" (ngModelChange)="setDeptDepositPercentage($event)" class="mt-1 w-full px-3 py-2.5 lg:py-2 border rounded-lg text-base lg:text-sm" />
+          <label class="text-sm font-medium text-gray-700">Monto fijo en pesos ARS ($)
+            <input type="number" min="0" [max]="departmentForm().precioPorNoche" [ngModel]="departmentForm().montoSeniaRequerida" (ngModelChange)="setDeptDepositAmount($event)" class="mt-1 w-full px-3 py-2.5 lg:py-2 border rounded-lg text-base lg:text-sm" />
+            <span class="mt-1 block text-xs font-normal text-gray-500">El monto debe ser igual o menor al precio de una noche.</span>
+            <span *ngIf="getFixedDepositPercentage() !== null" class="mt-1 block text-xs font-normal text-blue-600">Equivale al {{ getFixedDepositPercentage() | number:'1.0-2' }}% del precio de una noche.</span>
           </label>
           <label class="text-sm font-medium text-gray-700">Tamaño (m²) *
             <input type="number" min="1" [ngModel]="departmentForm().tamanoM2" (ngModelChange)="setDeptTamano($event)" class="mt-1 w-full px-3 py-2.5 lg:py-2 border rounded-lg text-base lg:text-sm" />
@@ -1272,7 +1276,7 @@
         </div>
         <div *ngIf="departments().length > 0" class="overflow-x-auto"><table class="w-full text-sm text-left">
           <thead class="bg-gray-50 text-gray-600"><tr><th class="px-4 py-3">Departamento</th><th class="px-4 py-3">Complejo</th><th class="px-4 py-3">Habitaciones</th><th class="px-4 py-3">Precio/noche</th><th class="px-4 py-3">Seña mínima</th><th class="px-4 py-3">Cocina</th><th class="px-4 py-3">Estado</th><th class="px-4 py-3">Acciones</th></tr></thead>
-          <tbody><tr *ngFor="let d of filteredDepartments()" class="border-t hover:bg-gray-50"><td class="px-4 py-3 font-semibold">{{ d.nombre }}</td><td class="px-4 py-3">{{ d.complejoNombre || 'Sin complejo asignado' }}</td><td class="px-4 py-3">{{ d.numeroHabitaciones }}</td><td class="px-4 py-3">{{ formatCurrency(d.precioPorNoche) }}</td><td class="px-4 py-3">{{ d.porcentajeSeniaRequerida | number:'1.0-2' }}% {{ d.baseCalculoSenia === 'NIGHT_PRICE' ? 'de una noche' : 'del total' }}</td><td class="px-4 py-3">{{ d.tieneCocina ? 'Sí' : 'No' }}</td><td class="px-4 py-3"><span [class]="d.disponible ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'" class="px-2 py-1 rounded-full text-xs">{{ d.pausado ? 'Pausado' : d.disponible ? 'Disponible' : 'Ocupado' }}</span></td><td class="px-4 py-3"><div class="flex flex-wrap gap-1"><button type="button" (click)="editDepartment(d)" class="px-2 py-1 rounded bg-blue-100 text-blue-800">Editar</button><button *ngIf="!d.pausado" type="button" (click)="openPauseConfirmation(d)" [disabled]="isDepartmentOccupiedForPause(d)" [title]="isDepartmentOccupiedForPause(d) ? 'No se puede pausar: hay inquilinos en estadía.' : 'Pausar departamento'" class="px-2 py-1 rounded bg-amber-100 text-amber-800 disabled:opacity-50">Pausar</button><button *ngIf="d.pausado" type="button" (click)="resumeDepartment(d)" class="px-2 py-1 rounded bg-emerald-100 text-emerald-800">Reactivar</button><button type="button" (click)="requestDeleteDepartment(d)" class="px-2 py-1 rounded bg-red-100 text-red-800">Eliminar</button></div></td></tr>
+          <tbody><tr *ngFor="let d of filteredDepartments()" class="border-t hover:bg-gray-50"><td class="px-4 py-3 font-semibold">{{ d.nombre }}</td><td class="px-4 py-3">{{ d.complejoNombre || 'Sin complejo asignado' }}</td><td class="px-4 py-3">{{ d.numeroHabitaciones }}</td><td class="px-4 py-3">{{ formatCurrency(d.precioPorNoche) }}</td><td class="px-4 py-3">{{ d.porcentajeSeniaRequerida | number:'1.0-2' }}% del total · {{ formatCurrency(d.montoSeniaRequerida) }} fijo ARS</td><td class="px-4 py-3">{{ d.tieneCocina ? 'Sí' : 'No' }}</td><td class="px-4 py-3"><span [class]="d.disponible ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'" class="px-2 py-1 rounded-full text-xs">{{ d.pausado ? 'Pausado' : d.disponible ? 'Disponible' : 'Ocupado' }}</span></td><td class="px-4 py-3"><div class="flex flex-wrap gap-1"><button type="button" (click)="editDepartment(d)" class="px-2 py-1 rounded bg-blue-100 text-blue-800">Editar</button><button *ngIf="!d.pausado" type="button" (click)="openPauseConfirmation(d)" [disabled]="isDepartmentOccupiedForPause(d)" [title]="isDepartmentOccupiedForPause(d) ? 'No se puede pausar: hay inquilinos en estadía.' : 'Pausar departamento'" class="px-2 py-1 rounded bg-amber-100 text-amber-800 disabled:opacity-50">Pausar</button><button *ngIf="d.pausado" type="button" (click)="resumeDepartment(d)" class="px-2 py-1 rounded bg-emerald-100 text-emerald-800">Reactivar</button><button type="button" (click)="requestDeleteDepartment(d)" class="px-2 py-1 rounded bg-red-100 text-red-800">Eliminar</button></div></td></tr>
           <tr *ngIf="filteredDepartments().length === 0"><td colspan="8" class="px-4 py-5 text-center text-gray-500">No hay departamentos que coincidan con los filtros.</td></tr></tbody>
         </table></div>
       </div>
@@ -1300,6 +1304,7 @@
           </div>
           <label class="text-sm font-medium text-gray-700">Noches<input type="number" min="1" [ngModel]="reservationForm().cantidadNoches" (ngModelChange)="setResNights($event)" class="mt-1 w-full px-3 py-2.5 lg:py-2 border rounded-lg text-base lg:text-sm" /></label>
           <label class="text-sm font-medium text-gray-700">Departamento *<select [ngModel]="reservationForm().departmentId" (ngModelChange)="setResDeptId($event)" class="mt-1 w-full px-3 py-2.5 lg:py-2 border rounded-lg text-base lg:text-sm"><option [ngValue]="0">Seleccionar departamento...</option><option *ngFor="let d of departments()" [ngValue]="d.id" [disabled]="d.pausado">{{ d.complejoNombre }} - {{ d.nombre }}{{ d.pausado ? ' (Pausado)' : '' }}</option></select></label>
+          <label class="text-sm font-medium text-gray-700">Tipo de seña mínima<select aria-label="Tipo de seña mínima" [ngModel]="reservationForm().tipoSenia" (ngModelChange)="setReservationDepositType($event)" class="mt-1 w-full px-3 py-2.5 lg:py-2 border rounded-lg text-base lg:text-sm"><option value="PERCENTAGE">Porcentaje del total</option><option value="FIXED_AMOUNT">Monto fijo ARS</option></select></label>
           <label class="text-sm font-medium text-gray-700">Personas<input type="number" min="1" [ngModel]="reservationForm().cantidadPersonas" (ngModelChange)="setResPersonas($event)" class="mt-1 w-full px-3 py-2.5 lg:py-2 border rounded-lg text-base lg:text-sm" /></label>
           <label class="text-sm font-medium text-gray-700">Vehículos<input type="number" min="0" [ngModel]="reservationForm().cantidadVehiculos" (ngModelChange)="setResVehicles($event)" class="mt-1 w-full px-3 py-2.5 lg:py-2 border rounded-lg text-base lg:text-sm" /></label>
           <label class="text-sm font-medium text-gray-700">Precio total ($)<input type="number" min="0" [ngModel]="reservationForm().precioTotal" (ngModelChange)="setResPrecio($event)" class="mt-1 w-full px-3 py-2.5 lg:py-2 border rounded-lg text-base lg:text-sm" /></label>

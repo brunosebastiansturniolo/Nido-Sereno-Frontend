@@ -1,14 +1,14 @@
 # Estado de cobertura de pruebas E2E
 
-**Revisión:** 2 de diciembre de 2026
+**Revisión:** 3 de diciembre de 2026
 
 **Alcance:** pruebas de navegador Playwright del frontend y comparación con los casos de uso conversados.
 
 ## Resumen
 
-No están automatizados todos los casos que definimos. Playwright lista **60 pruebas en 9 archivos**: 3 de autenticación, 2 de marca/imagen, 2 de iconos, 47 de complejos, departamentos, reservas y estadías, 3 del tutorial avanzado, 2 del selector de ubicación del tutorial y 1 de jerarquía. La ubicación se elige desde un modal, se confirma explícitamente y tiene pruebas de alineación en escritorio, carga de dirección y viewport móvil; el formulario del tutorial replica esta interacción con solicitudes de mapa simuladas en la prueba. También se hace visible si el punto está adjunto, permite revisarlo o quitarlo conservando solo el texto. Siguen pendientes funciones como cambios auditados de perfiles de inquilinos, pagos durante la estadía y alertas operativas.
+No están automatizados todos los casos que definimos. Playwright lista **60 pruebas en 9 archivos**: 3 de autenticación, 2 de marca/imagen, 2 de iconos, 47 de complejos, departamentos, reservas y estadías, 3 del tutorial avanzado, 2 del selector de ubicación del tutorial y 1 de jerarquía. La ubicación se elige desde un modal, se confirma explícitamente y tiene pruebas de alineación en escritorio, carga de dirección y viewport móvil; el formulario del tutorial replica esta interacción con solicitudes de mapa simuladas. En esta iteración se cubrieron las dos modalidades de seña, el loader y diálogo al editar una reserva, el diálogo de checkout y la columna de departamento en Estadías. Siguen pendientes funciones como cambios auditados de perfiles de inquilinos, pagos durante la estadía y alertas operativas.
 
-La lista se obtuvo con `PLAYWRIGHT_LOCAL_STACK=true npx playwright test --list`; listar pruebas no implica que todas se hayan ejecutado. El 2 de diciembre pasó `workflow.local.spec.ts` completa (**47/47**), incluidos los nuevos casos de fecha hoy/ayer/futura, estado desatendida y carga retroactiva vinculada; `StaysComponent` pasó **19/19**, `CheckInDateValidatorTest` **2/2** y `ReservationAttendanceTest` **4/4**. La lista local actual contiene **60 pruebas**; no se ejecutó la suite E2E global de todos los archivos. La suite Maven completa registrada anteriormente compiló, pero no quedó verde: **74 pruebas, 7 fallas y 10 errores**; el contexto de Spring no conectó con PostgreSQL en `localhost:5433` y varias pruebas de servicio fallaron porque sus mocks no devuelven un departamento. Esta suite completa no se volvió a ejecutar en esta iteración.
+La lista se obtuvo con `PLAYWRIGHT_LOCAL_STACK=true npx playwright test --list`. El 3 de diciembre pasó la suite E2E local completa (**60/60**) en el stack efímero de Docker; no se tocó Neon ni producción. El frontend pasó **96/96** pruebas unitarias, con cobertura agregada **46,78% statements, 39,77% branches, 45,19% functions y 49,12% lines**. La prueba Maven focalizada `ReservationDepositTypeTest` pasó **2/2**. La suite Maven completa que se había ejecutado anteriormente registró **78 pruebas: 57 pasaron, 8 fallaron y 13 dieron error**; se anotaron problemas de PostgreSQL en `localhost:5433`, mocks sin departamentos, mensajes de validación y reglas de check-in para reservas desatendidas. No se repitió la suite Maven completa en esta iteración.
 
 ### Cómo leer el estado
 
@@ -61,17 +61,17 @@ La lista se obtuvo con `PLAYWRIGHT_LOCAL_STACK=true npx playwright test --list`;
 | Reserva desatendida | Tras la fecha reservada y un día completo de margen muestra “Desatendida · No cargada”; una llegada puntual requiere la ruta retroactiva y, tras cargarla, permanece “Desatendida · Cargada”. El check-in normal permite continuar solo si la llegada real fue posterior a la reservada y se cargó hoy o ayer. |
 | Crear complejo y elegir o escribir ubicación | Abre el mapa desde el botón junto a la dirección, confirma el punto y comprueba la dirección sugerida y persistida; el formulario identifica el punto adjunto y permite reabrir el mapa para revisar sus coordenadas; mide la alineación de los campos en escritorio y bloquea nuevas selecciones/envío mientras carga la dirección; en móvil mide el modal, verifica cancelar sin persistir y confirmar; otro caso crea el complejo con dirección manual y sin coordenadas. |
 | Nombre duplicado de complejo | Un `409` muestra un mensaje neutral y la sugerencia siguiente, sin exponer detalles internos sobre el alcance de validación; «Usar sugerencia» completa el formulario y ya no aparece el botón de reporte. |
-| Crear y editar departamento | Crea una unidad y comprueba su asociación, servicios WiFi/pileta/cochera, el ingreso directo sin cero inicial y los tags en escritorio/móvil; al editar comprueba el modo visible, el desplazamiento al formulario y el foco en el nombre. |
+| Crear y editar departamento | Crea una unidad con porcentaje sobre el total y monto fijo ARS independientes; comprueba el equivalente porcentual del monto fijo por noche, el límite de monto fijo, servicios WiFi/pileta/cochera, la entrada numérica directa y el modo de edición. |
 | Archivar departamento | Impide quitarlo mientras tiene una reserva activa; al cancelar la reserva lo archiva, lo oculta de listas/selectores, conserva la reserva histórica y rechaza nuevas reservas para ese departamento. |
 | Pausar departamento | Con una reserva futura, muestra una advertencia con la reserva, pausa sin cancelarla, refleja el estado y limita selectores de nuevas reservas/check-in express; permite reactivar. |
 | Crear reserva y recalcular fechas | Comprueba valores iniciales (hoy/mañana, una noche), total al elegir unidad, recálculo al cambiar fechas/noches y la fila de una reserva pendiente para dos personas. |
 | Cancelar con y sin seña | Usa un modal propio; muestra el importe pagado, conserva el historial sin devolución y permite volver sin cambios. Para `$0`, presenta una confirmación simple; otro caso comprueba que las fechas se liberan para una reserva nueva. |
-| Editar duración | Permite cambiar las noches, recalcula fechas y total, conserva pagos y bloquea la edición del nombre/teléfono del reservante. |
+| Editar duración | Permite cambiar las noches, recalcula fechas y total, conserva pagos y bloquea la edición del nombre/teléfono del reservante; el ancla lleva al formulario y muestra el modo de edición. Al guardar, comprueba el loader y el diálogo de éxito. |
 | Cambiar de departamento | Compara el importe anterior con el recálculo, prueba conservar el precio, aceptar el nuevo total y elegir un precio manual intermedio con mínimo y estado. |
-| Registrar seña en abonos | Comprueba que cancelar el diálogo no altera el importe, que un abono parcial mantiene el estado pendiente y que al alcanzar el mínimo pasa a confirmada. |
+| Seña por porcentaje y monto fijo | Comprueba que un pago bajo mantiene Pendiente y que el abono exacto confirma la reserva con cada umbral; el request identifica la modalidad elegida. También verifica la selección al crear una reserva. |
 | Check-in desde reserva para dos | Comprueba dos formularios iniciales, identidad de inquilinos distinta de la persona reservante, confirmación/cancelación al agregar o quitar formularios, envío de dos huéspedes y check-in en curso. |
 | Validaciones del check-in | Al intentar enviar sin reserva, resalta el campo y explica el error; permite el check-in sin email; solo permite fechas de hoy/ayer y muestra junto al campo el motivo del rechazo de fechas futuras. Las fechas anteriores a ayer requieren confirmar la carga retroactiva vinculada. |
-| Check-out con pago completo | Cobra exactamente el saldo restante, verifica el request, finalización, estado completado y persistencia de clasificación. |
+| Check-out con pago completo | Cobra exactamente el saldo restante, verifica el request, finalización, estado completado y persistencia de clasificación; muestra el diálogo «Check-out finalizado» y vuelve a la lista de Estadías. |
 | Check-out con deuda: `$40.000`, `$20.000` o `$0` | Tres variaciones sobre `$76.000` pendientes: saldo restante, advertencia, cancelación del modal en una variante, requisito de motivo según el comportamiento actual del test, y cierre como completada. |
 | Check-in en otra fecha | Al llegar un día después, permite cancelar el primer intento, exige motivo y verifica la fecha/comentario enviados. |
 | Check-in un día antes | Comprueba el aviso, el incremento de una noche de `$240.000` a `$320.000`, motivo obligatorio y total actualizado. |
@@ -138,7 +138,7 @@ La lista se obtuvo con `PLAYWRIGHT_LOCAL_STACK=true npx playwright test --list`;
 - El aviso de conflicto muestra estado, nombre y teléfono de la reserva pendiente, recomienda contactar al reservante y bloquea la confirmación; al cancelar esa reserva se libera la fecha para crear otra.
 - “Mis reservas” muestra las horas planeadas cuando están guardadas.
 
-Los tres E2E nuevos o ampliados para completar estos criterios pasaron de forma dirigida (**3/3**). La suite principal completa todavía no se volvió a ejecutar después de estos cambios.
+La suite E2E local completa pasó **60/60** el 3 de diciembre, incluidos los casos de horarios y disponibilidad.
 
 ### Crear/cancelar reservas — Parcial
 
@@ -178,7 +178,7 @@ No hay prueba de editar el total acumulado pagado durante una estadía en curso,
 
 ### Check-out y clasificación — Parcial / A confirmar
 
-- Se prueban el pago total al salir, tres importes parciales/cero, clasificación guardada y la recomendación si falta puntuación o comentario por separado.
+- Se prueban el pago total al salir, tres importes parciales/cero, clasificación guardada y la recomendación si falta puntuación o comentario por separado. Al finalizar aparece el diálogo accesible «Check-out finalizado» y el listado de Estadías queda visible al cerrarlo.
 - La regla vigente confirmada es exigir una explicación para cerrar con saldo impago; el test valida que se pueda cancelar y que el check-out no termine sin esa explicación.
 - No se comprueba la secuencia combinada acordada de deuda/pago primero y recomendación de clasificación después, conservando el pago si se cancela la segunda confirmación.
 - La clasificación se prueba sin comentario y sin puntuación en casos distintos; no hay una aserción específica para omitir ambos a la vez.
