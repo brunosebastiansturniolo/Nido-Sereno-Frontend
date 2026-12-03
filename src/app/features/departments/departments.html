@@ -4,6 +4,17 @@
   <!-- Modal de error -->
   <app-error-modal [visible]="showErrorModal" [message]="errorMessage" (closed)="closeErrorModal()"></app-error-modal>
 
+  <div *ngIf="showDepartmentUpdatedModal" class="fixed inset-0 z-[70] flex items-center justify-center bg-black/50 p-4">
+    <section role="dialog" aria-modal="true" aria-labelledby="department-updated-title" aria-describedby="department-updated-description" class="w-full max-w-md rounded-2xl bg-white p-6 text-center shadow-2xl">
+      <div class="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
+        <svg class="h-7 w-7" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-check"></use></svg>
+      </div>
+      <h2 id="department-updated-title" class="mb-2 text-xl font-bold text-gray-800">Departamento actualizado con éxito</h2>
+      <p id="department-updated-description" class="mb-6 text-sm text-gray-600">Los cambios del departamento se guardaron correctamente.</p>
+      <button type="button" (click)="closeDepartmentUpdatedModal()" class="w-full rounded-lg bg-emerald-600 px-4 py-2.5 font-semibold text-white transition hover:bg-emerald-700">Entendido</button>
+    </section>
+  </div>
+
   <div *ngIf="showPauseConfirmation && pauseTarget" class="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
     <div role="dialog" aria-modal="true" aria-labelledby="pause-dialog-title" class="bg-white rounded-xl shadow-2xl max-w-lg w-full p-5">
       <h2 id="pause-dialog-title" class="text-lg font-bold text-gray-800 mb-3">Pausar {{ pauseTarget.nombre }}</h2>

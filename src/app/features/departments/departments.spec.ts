@@ -147,6 +147,35 @@ describe('DepartmentsComponent filters and pause confirmation', () => {
       .toContain('Ya existe un departamento con ese nombre en este complejo.');
   });
 
+  it('confirms a department update with an accessible success dialog', () => {
+    const fixture = TestBed.createComponent(DepartmentsComponent);
+    const departmentService = TestBed.inject(DepartmentService);
+    const updateDepartment = spyOn(departmentService, 'updateDepartment').and.returnValue(of({} as DepartmentResponse));
+    fixture.detectChanges();
+    fixture.componentInstance.editingDepartmentId = 1;
+    fixture.componentInstance.createForm.patchValue({
+      nombre: 'Departamento actualizado',
+      numeroHabitaciones: 2,
+      precioPorNoche: 100,
+      porcentajeSeniaRequerida: 0,
+      montoSeniaRequerida: 0,
+      tamañoM2: 50,
+      complexId: 1
+    } as any);
+
+    fixture.componentInstance.onSubmit();
+    fixture.detectChanges();
+
+    const dialog = fixture.nativeElement.querySelector('[role="dialog"][aria-labelledby="department-updated-title"]');
+    expect(updateDepartment).toHaveBeenCalledWith(1, jasmine.any(Object));
+    expect(dialog?.textContent).toContain('Departamento actualizado con éxito');
+    expect(fixture.nativeElement.textContent).not.toContain('Departamento actualizado exitosamente.');
+
+    (dialog.querySelector('button') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[aria-labelledby="department-updated-title"]')).toBeNull();
+  });
+
   it('keeps percentage and fixed deposit configuration separate and reports the fixed amount as a night-price percentage', () => {
     const fixture = TestBed.createComponent(DepartmentsComponent);
     fixture.detectChanges();

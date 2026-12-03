@@ -244,6 +244,26 @@ describe('StaysComponent pricing', () => {
     expect(component.existingTenants.at(1).get('firstName')?.value).toBe(firstTenant.firstName);
   });
 
+  it('autofills only the express tenant selected by its card action', () => {
+    component.expressForm.get('cantidadPersonas')?.setValue(2);
+    const tenant = {
+      documentNumber: '87654321', firstName: 'Eva', lastName: 'Gómez',
+      email: 'eva@example.com', phoneNumber: '1199999999', dateOfBirth: '1990-01-01'
+    };
+    spyOn(TestBed.inject(AutoFillService), 'autoFillTenant').and.returnValue(tenant);
+    component.expressTenants.at(0).get('documentNumber')?.setValue('manual-first');
+    component.expressTenants.at(1).get('documentNumber')?.setValue('manual-second');
+
+    component.onAutoFillExpressTenant(1);
+
+    expect(component.expressTenants.at(0).get('documentNumber')?.value).toBe('manual-first');
+    expect(component.expressTenants.at(1).get('documentNumber')?.value).toBe(tenant.documentNumber);
+    expect(component.expressTenants.at(1).get('firstName')?.value).toBe(tenant.firstName);
+    fixture.detectChanges();
+    const expressCard = fixture.nativeElement.querySelector('[formArrayName="tenants"]');
+    expect(expressCard.textContent).toContain('Rellenar inquilino');
+  });
+
   it('updates the express checkout date and total when the number of nights changes', () => {
     component.expressForm.patchValue({
       fechaHoraCheckInReal: '2025-01-10T15:00',

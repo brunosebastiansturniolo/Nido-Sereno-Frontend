@@ -680,6 +680,9 @@ test.describe('Flujos E2E de reservas y estadías', () => {
     const updatedResponse = await updateResponsePromise;
     expect(updatedResponse.status()).toBe(200);
     expect((await updatedResponse.json()).tieneCocina).toBe(false);
+    const updateSuccess = page.getByRole('dialog', { name: 'Departamento actualizado con éxito' });
+    await expect(updateSuccess).toBeVisible();
+    await updateSuccess.getByRole('button', { name: 'Entendido' }).click();
 
     await page.setViewportSize({ width: 390, height: 844 });
     const mobileEntry = page.locator('div.border.rounded-lg:visible').filter({ hasText: uiDepartmentName }).first();
@@ -1695,10 +1698,16 @@ test.describe('Flujos E2E de reservas y estadías', () => {
     await peopleCount.fill('2');
     const cards = page.locator('div[formArrayName="tenants"] > div.border.rounded-lg');
     await expect(cards).toHaveCount(2);
+    await cards.nth(0).locator('input[formcontrolname="documentNumber"]').fill('manual-first-express');
+    await cards.nth(1).getByRole('button', { name: 'Rellenar inquilino' }).click();
+    await expect(cards.nth(0).locator('input[formcontrolname="documentNumber"]')).toHaveValue('manual-first-express');
     const firstTenant = { firstName: 'Eva', lastName: `Express${Date.now()}` };
     const secondTenant = { firstName: 'Nora', lastName: `Express${Date.now()}` };
     await fillTenantCard(page, 0, firstTenant, 'express-eva');
     await fillTenantCard(page, 1, secondTenant, 'express-nora');
+    const sharedEmail = `express-shared-${Date.now()}@example.com`;
+    await cards.nth(0).locator('input[formcontrolname="email"]').fill(sharedEmail);
+    await cards.nth(1).locator('input[formcontrolname="email"]').fill(sharedEmail);
     await page.locator('textarea[formcontrolname="comentariosCheckIn"]').fill('Llegada sin reserva previa.');
     await checkOutTime.fill(checkInTime);
     const submit = page.getByRole('button', { name: 'Realizar Check-In Express' });

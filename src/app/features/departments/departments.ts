@@ -43,6 +43,7 @@ export class DepartmentsComponent implements OnInit {
   error = '';
   success = '';
   showErrorModal = false;
+  showDepartmentUpdatedModal = false;
   errorMessage = '';
   editingDepartmentId: number | null = null;
   showPauseConfirmation = false;
@@ -258,9 +259,9 @@ export class DepartmentsComponent implements OnInit {
 
     saveRequest.subscribe({
       next: () => {
-        this.success = this.editingDepartmentId === null
-          ? 'Departamento creado exitosamente.'
-          : 'Departamento actualizado exitosamente.';
+        const wasEditing = this.editingDepartmentId !== null;
+        this.success = wasEditing ? '' : 'Departamento creado exitosamente.';
+        this.showDepartmentUpdatedModal = wasEditing;
         this.loadDepartments();
         this.cancelEdit();
       },
@@ -270,6 +271,10 @@ export class DepartmentsComponent implements OnInit {
         console.error(err);
       }
     });
+  }
+
+  closeDepartmentUpdatedModal(): void {
+    this.showDepartmentUpdatedModal = false;
   }
 
   onEdit(department: DepartmentResponse): void {

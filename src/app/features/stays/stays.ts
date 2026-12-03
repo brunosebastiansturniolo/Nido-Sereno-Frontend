@@ -1321,6 +1321,19 @@ export class StaysComponent implements OnInit {
     }
   }
 
+  onAutoFillExpressTenant(index: number): void {
+    const tenantControl = this.expressTenants.at(index) as FormGroup | undefined;
+    if (!tenantControl) return;
+
+    tenantControl.patchValue(this.autoFill.autoFillTenant(), { emitEvent: false });
+    Object.keys(tenantControl.controls).forEach(key => {
+      const control = tenantControl.get(key);
+      control?.markAsDirty();
+      control?.markAsTouched();
+      control?.updateValueAndValidity({ emitEvent: false });
+    });
+  }
+
   onAutoFillExisting(): void {
     this.checkInDateBusinessError = '';
     this.retroactiveCheckInAcknowledged = false;
