@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { FormBuilder } from '@angular/forms';
+import { FormBuilder, FormControl } from '@angular/forms';
 import { provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 import { ComplexService } from '../../services/complex.service';
@@ -117,11 +117,66 @@ describe('DepartmentsComponent filters and pause confirmation', () => {
     expect(component.filteredDepartments.map(item => item.id)).toEqual([1, 2]);
   });
 
-  it('rejects a name already used in the selected complex, ignoring case and outer spaces', () => {
+  it('allows a department name that differs only by letter case', () => {
     component.departments = [{ ...department(1, 1, false), nombre: 'B1' }];
-    component.createForm.patchValue({ nombre: ' b1 ', complexId: 1 } as any);
+    component.createForm.patchValue({ nombre: 'b1', complexId: 1 } as any);
+
+    expect(component.createForm.errors?.['duplicateDepartmentName']).toBeUndefined();
+  });
+
+  it('trims outer spaces when detecting an exact department-name duplicate', () => {
+    component.departments = [{ ...department(1, 1, false), nombre: 'B1' }];
+    component.createForm.patchValue({ nombre: ' B1 ', complexId: 1 } as any);
 
     expect(component.createForm.errors?.['duplicateDepartmentName']).toBeTrue();
+  });
+
+  it('defaults the room count to one', () => {
+    const rooms = component.createForm.get('numeroHabitaciones') as FormControl<number | null>;
+    expect(rooms.value).toBe(1);
+  });
+
+  it('enforces room, nightly-price, and surface ranges and decimal precision', () => {
+    const rooms = component.createForm.get('numeroHabitaciones') as FormControl<number | null>;
+    const price = component.createForm.get('precioPorNoche') as FormControl<number | null>;
+    const area = component.createForm.get('tamañoM2') as FormControl<number | null>;
+
+    rooms.setValue(0);
+    expect(rooms.invalid).toBeTrue();
+    rooms.setValue(1.5);
+    expect(rooms.invalid).toBeTrue();
+    rooms.setValue(1);
+    expect(rooms.valid).toBeTrue();
+
+    price.setValue(0);
+    expect(price.invalid).toBeTrue();
+    price.setValue(80_000.001);
+    expect(price.invalid).toBeTrue();
+    price.setValue(80_000.01);
+    expect(price.valid).toBeTrue();
+
+    area.setValue(0);
+    expect(area.invalid).toBeTrue();
+    area.setValue(42.5);
+    expect(area.valid).toBeTrue();
+  });
+
+  it('marks invalid numeric fields red and explains the correction', () => {
+    const fixture = TestBed.createComponent(DepartmentsComponent);
+    fixture.detectChanges();
+    const form = fixture.componentInstance.createForm;
+    form.patchValue({ numeroHabitaciones: 0, precioPorNoche: 0, tamañoM2: 0 } as any);
+    form.get('numeroHabitaciones')?.markAsTouched();
+    form.get('precioPorNoche')?.markAsTouched();
+    form.get('tamañoM2')?.markAsTouched();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('[formcontrolname="numeroHabitaciones"]').className).toMatch(/border-red-/);
+    expect(fixture.nativeElement.querySelector('[formcontrolname="precioPorNoche"]').className).toMatch(/border-red-/);
+    expect(fixture.nativeElement.querySelector('[formcontrolname="tamañoM2"]').className).toMatch(/border-red-/);
+    expect(fixture.nativeElement.textContent).toContain('Al menos una habitación');
+    expect(fixture.nativeElement.textContent).toContain('mayor que cero');
+    expect(fixture.nativeElement.textContent).toContain('superficie debe ser mayor que cero');
   });
 
   it('allows the same name in another complex and when editing the matching department', () => {

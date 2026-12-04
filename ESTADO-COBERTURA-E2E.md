@@ -1,14 +1,22 @@
 # Estado de cobertura de pruebas E2E
 
-**Revisión:** 3 de diciembre de 2026
+**Revisión:** 4 de diciembre de 2026
 
 **Alcance:** pruebas de navegador Playwright del frontend y comparación con los casos de uso conversados.
 
 ## Resumen
 
-No están automatizados todos los casos que definimos. Playwright lista **60 pruebas en 9 archivos**: 3 de autenticación, 2 de marca/imagen, 2 de iconos, 47 de complejos, departamentos, reservas y estadías, 3 del tutorial avanzado, 2 del selector de ubicación del tutorial y 1 de jerarquía. La ubicación se elige desde un modal, se confirma explícitamente y tiene pruebas de alineación en escritorio, carga de dirección y viewport móvil; el formulario del tutorial replica esta interacción con solicitudes de mapa simuladas. En esta iteración se cubren también el diálogo de actualización de departamento, el autocompletado por ficha en Check-in Express y el uso de un email compartido por huéspedes distintos. Siguen pendientes funciones como cambios auditados de perfiles de inquilinos, pagos durante la estadía y alertas operativas.
+No están automatizados todos los casos que definimos. Playwright lista actualmente **73 pruebas en 9 archivos**: 12 de autenticación, 2 de marca/imagen, 2 de iconos, 51 de complejos, departamentos, reservas, estadías y huéspedes, 3 del tutorial avanzado, 2 del selector de ubicación del tutorial y 1 de jerarquía. En esta iteración se añadieron escenarios de feedback de registro, errores de autenticación, recuperación, ubicación de complejos y búsqueda de huéspedes; las ejecuciones dirigidas identificaron discrepancias de producto y pruebas que fallan, detalladas abajo. Siguen pendientes funciones como cambios auditados de perfiles de inquilinos, pagos durante la estadía y alertas operativas.
 
-La lista se obtuvo con `PLAYWRIGHT_LOCAL_STACK=true npx playwright test --list`; sigue teniendo **60 pruebas en 9 archivos**. La suite E2E local completa había pasado **60/60** antes de estos cambios; en esta iteración los dos flujos afectados pasaron **2/2** en el stack efímero de Docker. Las pruebas unitarias dirigidas de `DepartmentsComponent` y `StaysComponent` pasaron **32/32**, `TenantEmailMappingTest` **1/1** y `npm run build` finalizó correctamente. No se repitieron las suites E2E ni unitarias completas ni se recalculó la cobertura; el último resultado global previo del frontend era **96/96**, con **46,78% statements, 39,77% branches, 45,19% functions y 49,12% lines**. La suite Maven completa anterior registró **78 pruebas: 57 pasaron, 8 fallaron y 13 dieron error**; se anotaron problemas de PostgreSQL en `localhost:5433`, mocks sin departamentos, mensajes de validación y reglas de check-in para reservas desatendidas. No se repitió la suite Maven completa en esta iteración. No se tocó Neon ni producción.
+La línea base reproducible del **4 de diciembre de 2026** es: frontend **98/98** con `npm test -- --watch=false --browsers=ChromeHeadless --code-coverage` (47,30% de sentencias, 41,00% de ramas, 45,78% de funciones y 49,73% de líneas); E2E **60/60** con `npm run test:e2e:local` en el stack efímero de Docker; backend Maven **59 aprobadas, 9 fallidas y 13 con error (81 en total)** con `mvn test`. Maven terminó en `BUILD FAILURE`: además de la conexión rechazada a PostgreSQL de prueba en `localhost:5433`, varios tests de reservas/estadías no preparan departamentos y reciben `EntityNotFoundException`; también hay expectativas por revisar en actualización de departamento y check-in de reservas desatendidas. Son hallazgos de tests/entorno pendientes de clasificación, no defectos de producto confirmados. `pom.xml` no configura JaCoCo, por lo que todavía no hay una medición de cobertura backend. El frontend reportó una advertencia de deprecación de Node y Maven una advertencia de Commons Logging; no impidieron las suites verdes. No se conectó ni escribió en Neon y no se desplegó.
+
+**Verificación dirigida posterior a la revisión de requisitos:** `ComplexesComponent.spec.ts`: **10/14**; `departments.spec.ts`: **11/15**; `auth.spec.ts`: **1/7**; las fallas son límites/feedback de requisitos aprobados. `auth-workflow.local.spec.ts`: **0/4**; fallan mensajes específicos, reenvío y aviso/vigencia. El enlace usado sí se rechaza; tras logout el refresh anterior responde `200`, y tras reset el access anterior responde `200` y el refresh anterior `500`, no `401`. Cuatro E2E de ubicación: **2 aprobados y 2 fallidos**; los casos incompletos enviaron un POST (`createRequests = 1`) en vez de bloquearse. `TenantsComponent`: **6/6 unitarias**; E2E con API simulada **1/1**, E2E real de estadía retroactiva **0/1**: el huésped no aparece en la búsqueda del owner. Maven dirigido (`ComplexRequestValidationTest`, `DepartmentRequestValidationTest`): **4 tests, 1 aprobado y 3 fallidos**; Bean Validation no rechaza coordenadas ausentes, habitación/precio/superficie cero ni precio con más de dos decimales. No se ejecutó ninguna suite global ni el conjunto unitario completo.
+
+**Verificación dirigida de departamentos:** `departments.spec.ts` tiene **15 pruebas: 11 aprobadas y 4 fallidas**, por el nombre sensible a mayúsculas, habitación inicial/mínimo, valores numéricos y feedback rojo. `DepartmentRequestValidationTest` ejecutó **3 pruebas: 1 aprobada y 2 fallidas**; el backend admite habitaciones/precio/superficie cero y precio con más de dos decimales.
+
+La suite Playwright contiene **73 pruebas en 9 archivos** (incluye 51 casos integrados de complejos, departamentos, reservas, estadías y huéspedes); el frontend cuenta con **12 archivos `*.spec.ts`**. El detalle de escenarios afirmados y sus límites se inventaría más abajo. El conjunto no se considera aún una puerta de calidad confiable mientras Maven permanezca fallando y los requisitos no estén trazados caso por caso.
+
+El borrador de requisitos y casos de uso para identidad, huéspedes, complejos y departamentos está en [`docs/requisitos/especificacion-producto.md`](docs/requisitos/especificacion-producto.md) y [`docs/requisitos/casos-de-uso.md`](docs/requisitos/casos-de-uso.md). El propietario confirmó el resumen como base para continuar; los criterios «Por validar» siguen abiertos y no son contrato de pruebas.
 
 ### Cómo leer el estado
 
@@ -28,12 +36,12 @@ La lista se obtuvo con `PLAYWRIGHT_LOCAL_STACK=true npx playwright test --list`;
 
 ## Pruebas que existen actualmente
 
-### Autenticación — 3 pruebas
+### Autenticación — 12 pruebas
 
 | Archivo | Qué comprueba |
 |---|---|
-| `e2e/auth.spec.ts` | Abre el login y navega al formulario de registro. No envía el formulario. |
-| `e2e/auth-workflow.local.spec.ts` | Registra una cuenta, recibe y usa el código de activación de MailDev, inicia sesión, rechaza un email duplicado, solicita recuperación, cambia la contraseña y comprueba que la anterior ya no sirve y la nueva sí. |
+| `e2e/auth.spec.ts` | Una prueba navega entre login y registro. Seis casos verifican nombre/apellido/email requeridos, email inválido, contraseña corta y confirmación distinta; navegación pasa (**1/7**), los seis casos negativos no muestran el feedback requerido. |
+| `e2e/auth-workflow.local.spec.ts` | Cuatro tests: registro/activación/recuperación, login con email desconocido, cuenta pendiente con reenvío y recuperación de email inexistente. **0/4 aprobados**: fallan mensajes específicos, reenvío y aviso/vigencia. El enlace usado sí muestra el error esperado; logout/reset no revocan todos los tokens previos. |
 | `e2e/auth-refresh.local.spec.ts` | Espera el vencimiento del access token, dispara una petición protegida, verifica el refresh exitoso, la rotación de tokens y que la sesión no vuelva al login. |
 
 ### Marca — 2 pruebas
@@ -49,7 +57,7 @@ La lista se obtuvo con `PLAYWRIGHT_LOCAL_STACK=true npx playwright test --list`;
 |---|---|
 | `e2e/icons.spec.ts` | Comprueba que la interfaz use iconos SVG locales en vez de emojis y que el sprite se cargue en el tutorial. |
 
-### Complejos, departamentos, reservas y estadías — 47 pruebas
+### Complejos, departamentos, reservas, estadías y huéspedes — 51 pruebas
 
 | Caso E2E | Qué comprueba |
 |---|---|
@@ -59,7 +67,7 @@ La lista se obtuvo con `PLAYWRIGHT_LOCAL_STACK=true npx playwright test --list`;
 | Confirmación exitosa de check-in | Tras registrar un check-in aparece un diálogo accesible con opciones para continuar en Check-in o abrir Estadías; comprueba ambas acciones y que la estadía creada figure en la lista. |
 | Ventana y carga retroactiva de check-in | Acepta hoy y ayer, marca y bloquea fechas futuras, y ante fechas anteriores a ayer muestra el modal de carga retroactiva; registra la llegada en una ruta separada vinculada a la reserva y deja la estadía en curso. |
 | Reserva desatendida | Tras la fecha reservada y un día completo de margen muestra “Desatendida · No cargada”; una llegada puntual requiere la ruta retroactiva y, tras cargarla, permanece “Desatendida · Cargada”. El check-in normal permite continuar solo si la llegada real fue posterior a la reservada y se cargó hoy o ayer. |
-| Crear complejo y elegir o escribir ubicación | Abre el mapa desde el botón junto a la dirección, confirma el punto y comprueba la dirección sugerida y persistida; el formulario identifica el punto adjunto y permite reabrir el mapa para revisar sus coordenadas; mide la alineación de los campos en escritorio y bloquea nuevas selecciones/envío mientras carga la dirección; en móvil mide el modal, verifica cancelar sin persistir y confirmar; otro caso crea el complejo con dirección manual y sin coordenadas. |
+| Crear complejo y elegir o escribir ubicación | Abre el mapa, confirma el punto y comprueba la dirección sugerida y persistida; el formulario permite revisar coordenadas; mide el layout escritorio/móvil y cancelar/confirmar; un caso admite dirección escrita manualmente junto con coordenadas confirmadas. Los tests nuevos de dirección sin punto y punto sin dirección fallan: ambos envían un POST en vez de bloquear el guardado. |
 | Nombre duplicado de complejo | Un `409` muestra un mensaje neutral y la sugerencia siguiente, sin exponer detalles internos sobre el alcance de validación; «Usar sugerencia» completa el formulario y ya no aparece el botón de reporte. |
 | Crear y editar departamento | Crea una unidad con porcentaje sobre el total y monto fijo ARS independientes; comprueba el equivalente porcentual del monto fijo por noche, el límite de monto fijo, servicios WiFi/pileta/cochera, la entrada numérica directa, el modo de edición y el diálogo accesible de actualización exitosa. |
 | Archivar departamento | Impide quitarlo mientras tiene una reserva activa; al cancelar la reserva lo archiva, lo oculta de listas/selectores, conserva la reserva histórica y rechaza nuevas reservas para ese departamento. |
@@ -79,27 +87,29 @@ La lista se obtuvo con `PLAYWRIGHT_LOCAL_STACK=true npx playwright test --list`;
 | Check-out un día tarde | Suma una noche, recalcula el saldo, exige justificación y finaliza el checkout. |
 | Check-in express el mismo día | Comprueba salida planeada a las `10:00`, rechazo de una hora de salida igual a la llegada, una noche de precio y dos inquilinos. La cantidad genera los formularios automáticamente; comprueba que el botón de autocompletado afecta solo la ficha seleccionada y que dos huéspedes pueden compartir email. Otro test valida cancelar o confirmar la eliminación de un formulario con datos. También prueba la recomendación de clasificación opcional. |
 | Check-out anticipado | Exige motivo por la fecha distinta, conserva el precio reservado y finaliza la estadía. |
+| Buscar huéspedes y ver clasificaciones | Con respuestas API simuladas, comprueba documento parcial, búsqueda por nombre, limpieza de filtros, puntaje/comentario/fecha y mensaje vacío de clasificaciones. No valida aislamiento real del backend. |
 | Horarios y disponibilidad | Nueve pruebas: fechas sin horarios por defecto y horas sugeridas al activarlos; completar horas faltantes y cancelar si siguen incompletas; márgenes verde de 4 horas, amarillo de 2 y rojo menor a 2; bloqueo por solapamiento o estadía activa; liberar una reserva pendiente tras cancelarla; mostrar horarios guardados; aceptar la salida posterior en el mismo día y rechazar la hora igual o anterior. |
 
-### Departamentos: archivo, edición, entrada numérica y servicios — E2E verificado
+### Departamentos: archivo, edición y servicios — E2E parcial; validaciones nuevas fallan
 
-- El backend bloquea el archivo si hay reservas pendientes/confirmadas o check-in sin check-out; cuando solo queda historial, archiva sin borrar relaciones, oculta la unidad de listas/selectores y no permite crear nuevas reservas con su ID.
+- Los E2E existentes verifican que el backend bloquee el archivo si hay reservas pendientes/confirmadas o check-in sin check-out; cuando solo queda historial, archiva sin borrar relaciones, oculta la unidad de listas/selectores y no permite crear nuevas reservas con su ID.
 - La interfaz muestra claramente el modo de edición, desplaza al formulario y enfoca el nombre en escritorio y móvil. Los campos numéricos de seña quitan el `0` al comenzar a escribir y lo restauran si se dejan vacíos.
 - Las etiquetas WiFi, pileta y cochera aparecen como tags tanto en escritorio como en móvil.
-- En esta iteración, las pruebas dirigidas de `DepartmentsComponent` y `StaysComponent` pasaron **32/32**; los E2E afectados de edición y Express, **2/2**; `npm run build` también finalizó correctamente.
+- Los nuevos requisitos fijan nombre sensible a mayúsculas, una habitación entera por defecto/mínimo, precio positivo con hasta dos decimales y superficie positiva con decimales permitidos. La implementación actual no cumple todos esos límites.
+- `departments.spec.ts` obtiene **11/15**; `DepartmentRequestValidationTest`, **1/3**. Las fallas cubren capitalización de nombres, habitación por defecto/mínimo, superficie/precio y feedback rojo. No se repitió `npm run build` tras estos tests.
 
-**Cobertura automatizada complementaria para ubicación (no suma al total E2E):** las pruebas de `ComplexesComponent` cubren validación, dirección manual sin coordenadas, selección provisional, cancelación sin cambios, loader y bloqueo durante geocodificación, preservación de correcciones manuales, quitar el punto sin borrar el texto, rechazo de geolocalización y envío de coordenadas. `TutorialComponent` comprueba que quitar el punto deje ambas coordenadas nulas al guardar. `ReverseGeocodingService` comprueba el formato de la calle/altura, el fallback al nombre del lugar y la caché. `ComplexServiceTest` verifica la persistencia tanto de coordenadas como de una dirección sin coordenadas.
+**Cobertura automatizada complementaria para ubicación (no suma al total E2E):** `ComplexesComponent.spec.ts` tiene 14 tests, 10 verdes y 4 fallidos contra la regla revisada: dirección sin punto, quitar punto, punto sin dirección y placeholder de mapa tratado como dirección. `ComplexRequestValidationTest` confirma que el backend tampoco rechaza latitud/longitud ausentes; la vieja `ComplexServiceTest.createComplexPersistsManualAddressWithoutCoordinates` llama directamente al servicio y no ejecuta `@Valid`, por lo que no es evidencia del contrato HTTP. `TutorialComponent` comprueba que quitar el punto deje coordenadas nulas en su flujo propio. `ReverseGeocodingService` cubre formato de calle/altura, fallback y caché.
 
 **Nota sobre fixtures:** el `beforeAll` prepara la cuenta e inserta el complejo/departamento base mediante API. Hay pruebas separadas de creación por interfaz, pero no todos los escenarios recrean esas entidades por la pantalla.
 
-### Crear complejos y seleccionar o escribir ubicación — Cubierto
+### Ubicación de complejos — Regla acordada; defecto reproducido
 
-- Se puede escribir una dirección sin elegir coordenadas, o abrir el mapa con el botón junto al campo, ajustar un punto y confirmarlo; cancelar o cerrar el modal descarta el punto provisional. Si hay coordenadas guardadas, la interfaz indica que el punto está adjunto, muestra latitud/longitud y permite reabrir el mapa para revisarlo o quitarlo sin borrar la dirección. Sin punto, indica que se guardará solo el texto; en escritorio los campos de nombre, ubicación y descripción quedan alineados.
-- El diálogo se ajusta al viewport móvil y pide geolocalización solo al abrir el mapa; si el permiso no está disponible, se puede elegir el punto manualmente.
-- Al elegir un punto, la aplicación intenta completar calle, altura y localidad con geocodificación inversa de OpenStreetMap. Mientras carga, muestra un indicador y bloquea otro cambio de ubicación y el envío; la sugerencia es editable y, si falla o no hay dirección disponible, se guarda el punto con una etiqueta descriptiva. Cambiar el texto no mueve ni quita el punto.
-- Los E2E simulan la respuesta de geocodificación y comprueban confirmación, cancelación, layout móvil, dirección sugerida, revisión de las coordenadas guardadas, quitar el punto conservando el texto y creación solo con texto; el backend conserva las coordenadas nulas en este último caso.
-- Si la persona modifica el texto mientras se obtiene la sugerencia, la respuesta tardía no sobrescribe su edición. Se consulta al confirmar el punto y la caché en memoria evita repetir solicitudes de coordenadas ya consultadas.
-- La geocodificación depende de la cobertura y disponibilidad del servicio público Nominatim; las pruebas no dependen de su red ni calidad real. El permiso de geolocalización se prueba a nivel unitario; el E2E no cubre rechazo real del navegador ni selección mediante controles de accesibilidad.
+- Regla acordada: se requieren una dirección escrita y coordenadas de un punto confirmado; la descripción es opcional. Si no hay sugerencia de geocodificación, se permite escribir la dirección manualmente y conservar el punto confirmado. La interfaz debe señalar en rojo y explicar cada dato de ubicación faltante.
+- El formulario actual usa `locationRequiredValidator`, que permite dirección **o** coordenadas. `onCreate()` además sustituye una dirección vacía por la etiqueta «Ubicación seleccionada en el mapa» cuando existen coordenadas; así puede enviar una dirección ficticia. El botón permite quitar el punto y continuar con dirección sola.
+- En cuatro E2E dirigidos, el duplicado y la dirección manual con punto confirmado pasaron; los casos con ubicación incompleta enviaron una solicitud y fallaron la expectativa de bloqueo/feedback. El POST quedó interceptado, así que no se crearon registros inválidos.
+- `ComplexesComponent.spec.ts`: **14 pruebas, 10 aprobadas y 4 fallidas** en los mismos límites (dirección sin punto, quitar punto, punto sin dirección y etiqueta del mapa usada como dirección). El test backend confirma que el DTO no exige ambas coordenadas.
+- E2E anteriores que creaban solo con dirección ya no representan el requisito. El fixture de `beforeAll` se actualizó para incluir coordenadas; el caso de dirección manual ahora también confirma el punto.
+- El selector sigue cubriendo confirmación/cancelación, coordenadas, geocodificación simulada, carga, viewport móvil y dirección editable. La disponibilidad real de Nominatim y del mapa público no se prueba contra Internet.
 
 ### Nombre de complejo duplicado — Cubierto
 
@@ -154,12 +164,13 @@ Se cubren la edición de duración y las tres ramas de cambio de departamento/pr
 - Caso concreto Cabaña 1 → Suite Familiar: aceptar `$300.000` y requerir `$16.000` adicionales para el mínimo de `$80.000`, o conservar `$240.000` y la política anterior; las dos ramas ya tienen E2E.
 - La prueba de precio manual intermedio verifica elegir el mínimo y sobrescribir el estado recomendado; falta cubrir límites exactos en los extremos del intervalo.
 
-### Inquilinos y datos personales — Pendiente
+### Huéspedes e historial — Parcial
 
-- Búsqueda/autocompletado por DNI y uso de los datos existentes.
-- Edición del perfil encontrado, modal inmediato, verificación del DNI físico y cambio de persona cuando el DNI no coincide.
-- Actualización del perfil global sin alterar datos históricos de estadías anteriores.
-- Historial de modificaciones con propietario y fecha.
+- `TenantsComponent.spec.ts` pasa **6/6**: carga inicial, búsqueda por documento/nombre, limpiar filtros, consultar clasificaciones, cerrar el panel y manejar error de consulta.
+- Un E2E dirigido con API simulada pasa **1/1**: documento parcial, búsqueda por nombre, restaurar la lista completa, puntaje/comentario/fecha y estado vacío.
+- Un E2E con API real crea una estadía retroactiva sin reserva (`201`), pero el huésped no aparece en el historial (**1 fallida**): `TenantRepository` exige que `stay` se una a `reservations`, omitiendo estadías retroactivas vinculadas directamente al departamento.
+- El aislamiento de huéspedes por owner y las clasificaciones con persistencia real aún no están verificados.
+- El perfil global sigue siendo de solo lectura; la suplantación de identidad se difiere al dominio de check-in. No se piden pruebas de edición de perfil global ni de auditoría en este alcance.
 
 ### Check-in y express — Parcial
 
@@ -207,7 +218,7 @@ Estas funciones se conversaron y el alcance actual incluye desarrollarlas junto 
 
 1. **Crear/cancelar reservas:** aclarar y cubrir la tabla de opciones de horarios mencionada entre los criterios pendientes.
 2. **Estado operativo del departamento:** condición de check-out, recordatorio, alerta de cuatro horas y “Marcar listo”.
-3. **Inquilinos:** edición verificada por DNI, perfil global e historial de autor/fecha.
+3. **Huéspedes:** verificar aislamiento/autorización y búsqueda contra la API real; mantener el perfil global de solo lectura y la suplantación diferida.
 4. **Llegada anticipada por horas y check-in con departamento pausado:** verificar los criterios ya conversados.
 5. **Pagos durante la estadía y extensión:** implementar las acciones y probar pagos, cancelación, saldo y cambios de fechas.
 
@@ -219,4 +230,4 @@ Desde la carpeta del frontend, la suite E2E local completa se ejecuta con:
 npm run test:e2e:local
 ```
 
-Última verificación local: el 2 de diciembre `workflow.local.spec.ts` completa **47/47**; tras el último ajuste se repitieron los tres E2E de fecha retroactiva/futura/ayer (**3/3**); `StaysComponent` **19/19**; `CheckInDateValidatorTest` **2/2**; `ReservationAttendanceTest` **4/4**; `npm run build` y los chequeos de formato de los cambios pasaron. Playwright lista **60 pruebas en 9 archivos**. La suite E2E global no se ejecutó. La suite Maven completa anterior registró 7 fallas y 10 errores relacionados con PostgreSQL local no disponible y mocks de departamento incompletos; no se repitió.
+Última verificación dirigida: Playwright lista **73 pruebas en 9 archivos**; `TenantsComponent` **6/6**, un E2E de huéspedes con API simulada **1/1** y el E2E real de estadía retroactiva **0/1**; `ComplexesComponent` **10/14** y `auth.spec.ts` **1/7** por brechas acordadas; `ComplexRequestValidationTest` **1 test con 2 aserciones fallidas**. La ejecución local de los E2E de auth y ubicación también dejó los resultados fallidos descritos arriba. No se repitieron `npm test`, Maven completo ni la suite E2E global; las últimas líneas base globales siguen siendo las del 4 de diciembre de 2026 indicadas al inicio.

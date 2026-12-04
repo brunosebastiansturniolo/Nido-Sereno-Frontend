@@ -42,8 +42,8 @@ describe('ComplexesComponent complex creation and location selection', () => {
     component.ngOnInit();
   });
 
-  it('requires either a typed address or a selected map point', () => {
-    component.createForm.patchValue({ nombre: 'Complejo' });
+  it('requires both a typed address and a selected map point', () => {
+    component.createForm.patchValue({ nombre: 'Complejo', ubicacion: 'Dirección manual' });
 
     component.onCreate();
 
@@ -51,16 +51,40 @@ describe('ComplexesComponent complex creation and location selection', () => {
     expect(component.createForm.hasError('locationRequired')).toBeTrue();
   });
 
-  it('creates a complex with a manually entered address and no coordinates', () => {
+  it('requires a written address even when a map point is selected', () => {
+    component.createForm.patchValue({ nombre: 'Complejo', latitud: -41.1335, longitud: -71.3103 });
+
+    component.onCreate();
+
+    expect(createComplexSpy).not.toHaveBeenCalled();
+    expect(component.createForm.hasError('locationRequired')).toBeTrue();
+  });
+
+  it('creates a complex with a manual address and confirmed map coordinates', () => {
     component.createForm.patchValue({ nombre: 'Complejo', ubicacion: 'Calle Mitre 200, Bariloche' });
+    component.createForm.patchValue({ latitud: -41.1335, longitud: -71.3103 });
 
     component.onCreate();
 
     expect(createComplexSpy).toHaveBeenCalledWith(jasmine.objectContaining({
       ubicacion: 'Calle Mitre 200, Bariloche',
-      latitud: null,
-      longitud: null
+      latitud: -41.1335,
+      longitud: -71.3103
     }));
+  });
+
+  it('does not treat the map placeholder as a written address', () => {
+    reverseGeocodeSpy.and.returnValue(of(null));
+    spyOn(navigator.geolocation, 'getCurrentPosition').and.stub();
+    component.createForm.controls.nombre.setValue('Complejo');
+    component.openLocationMap();
+    component.updateDraftLocation(-41.1335, -71.3103);
+    component.confirmLocation();
+
+    component.onCreate();
+
+    expect(createComplexSpy).not.toHaveBeenCalled();
+    expect(component.createForm.hasError('locationRequired')).toBeTrue();
   });
 
   it('shows a dedicated duplicate-name modal with the backend suggestion', () => {
@@ -71,7 +95,7 @@ describe('ComplexesComponent complex creation and location selection', () => {
         suggestedName: 'Bosque 4'
       }
     })));
-    component.createForm.patchValue({ nombre: 'Bosque 3', ubicacion: 'Bariloche' });
+    component.createForm.patchValue({ nombre: 'Bosque 3', ubicacion: 'Bariloche', latitud: -41.1335, longitud: -71.3103 });
 
     component.onCreate();
 
@@ -93,7 +117,7 @@ describe('ComplexesComponent complex creation and location selection', () => {
     expect(component.showDuplicateNameModal).toBeFalse();
   });
 
-  it('removes the map point without changing the address and creates a text-only location', () => {
+  it('removes the map point without changing the address and blocks creation', () => {
     component.createForm.patchValue({
       nombre: 'Complejo',
       ubicacion: 'Dirección corregida a mano',
@@ -107,11 +131,8 @@ describe('ComplexesComponent complex creation and location selection', () => {
     expect(component.locationStatus).toContain('Solo se guardará la dirección escrita');
 
     component.onCreate();
-    expect(createComplexSpy).toHaveBeenCalledWith(jasmine.objectContaining({
-      ubicacion: 'Dirección corregida a mano',
-      latitud: null,
-      longitud: null
-    }));
+    expect(createComplexSpy).not.toHaveBeenCalled();
+    expect(component.createForm.hasError('locationRequired')).toBeTrue();
   });
 
   it('fills in the suggested address after a map point is selected', () => {

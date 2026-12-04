@@ -1,6 +1,6 @@
 import { Component, ElementRef, inject, OnInit, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { FormBuilder, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { AbstractControl, FormBuilder, FormGroup, FormsModule, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { ReservationService } from '../../services/reservation.service';
 import { DepositType, ReservationRequest, ReservationResponse } from '../../models/reservation.models';
@@ -95,6 +95,11 @@ export class ReservationsComponent implements OnInit {
   calculatedNights: number | null = null;
   calculatedTotal: number | null = null;
 
+  private validateNewReservationCheckInDate = (control: AbstractControl): ValidationErrors | null => {
+    if (this.editingReservationId !== null || !control.value) return null;
+    return control.value < getCurrentLocalDateString() ? { pastDate: true } : null;
+  };
+
   ngOnInit(): void {
     this.loadReservations();
     this.loadDepartments();
@@ -105,7 +110,7 @@ export class ReservationsComponent implements OnInit {
       phoneNumber: ['', [Validators.required]],
       cantidadPersonas: [1, [Validators.required, Validators.min(1)]],
       cantidadVehiculos: [null, [Validators.min(0)]],
-      fechaCheckIn: [getCurrentLocalDateString(), [Validators.required]],
+      fechaCheckIn: [getCurrentLocalDateString(), [Validators.required, this.validateNewReservationCheckInDate]],
       fechaCheckOut: [addNightsToDate(getCurrentLocalDateString(), 1), [Validators.required]],
       incluirHorarios: [false],
       horaCheckInPlaneada: ['13:00'],
@@ -210,8 +215,12 @@ export class ReservationsComponent implements OnInit {
   }
 
   /**
-   * Devuelve la fecha mínima para el check-out (día después del check-in).
+   * Devuelve la fecha mínima de check-in permitida para una reserva nueva.
    */
+  getCheckInMinDate(): string | null {
+    return this.editingReservationId === null ? getCurrentLocalDateString() : null;
+  }
+
   getCheckOutMinDate(): string {
     const checkIn = this.createForm.get('fechaCheckIn')?.value;
     if (!checkIn) return '';
@@ -237,6 +246,11 @@ export class ReservationsComponent implements OnInit {
   }
 
   onCreate(): void {
+    const checkInControl = this.createForm.get('fechaCheckIn');
+    checkInControl?.updateValueAndValidity({ emitEvent: false });
+    if (this.editingReservationId === null && checkInControl?.errors?.['pastDate']) {
+      checkInControl.markAsTouched();
+    }
     const scheduleError = this.getScheduleValidationError();
     if (scheduleError) {
       this.errorMessage = scheduleError;
@@ -271,6 +285,7 @@ export class ReservationsComponent implements OnInit {
       cantidadVehiculos: formValue.cantidadVehiculos ?? 0,
       fechaCheckIn: formValue.fechaCheckIn,
       fechaCheckOut: formValue.fechaCheckOut,
+      ownerTimeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
       horaCheckInPlaneada: formValue.incluirHorarios ? formValue.horaCheckInPlaneada : null,
       horaCheckOutPlaneada: formValue.incluirHorarios ? formValue.horaCheckOutPlaneada : null,
       departmentId: formValue.departmentId,
@@ -522,6 +537,9 @@ export class ReservationsComponent implements OnInit {
   checkReservationAvailability(): boolean {
     if (this.showAvailabilityModal) return true;
     if (this.loading) return false;
+    const checkInControl = this.createForm.get('fechaCheckIn');
+    checkInControl?.updateValueAndValidity({ emitEvent: false });
+    if (this.editingReservationId === null && checkInControl?.errors?.['pastDate']) return false;
     const form = this.createForm.value;
     if (!form.departmentId || !form.fechaCheckIn || !form.fechaCheckOut) return false;
     const activeStay = this.reservations.find(reservation =>
@@ -641,6 +659,7 @@ export class ReservationsComponent implements OnInit {
       cantidadVehiculos: reservation.cantidadVehiculos || 0,
       fechaCheckIn: reservation.fechaCheckIn,
       fechaCheckOut: reservation.fechaCheckOut,
+      ownerTimeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
       horaCheckInPlaneada: candidate.checkInTime,
       horaCheckOutPlaneada: candidate.checkOutTime,
       departmentId: reservation.departmentId,

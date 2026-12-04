@@ -51,6 +51,22 @@ describe('ReservationsComponent', () => {
     expect(component.calculatedTotal).toBe(20000);
   });
 
+  it('marks a check-in before the owner device date as invalid and explains the rule', () => {
+    const fixture = TestBed.createComponent(ReservationsComponent);
+    fixture.detectChanges();
+    const checkIn = fixture.componentInstance.createForm.get('fechaCheckIn')!;
+    checkIn.setValue(offsetDate(getCurrentLocalDateString(), -1));
+    checkIn.markAsTouched();
+    fixture.detectChanges();
+
+    const input = fixture.nativeElement.querySelector('[formControlName="fechaCheckIn"]') as HTMLInputElement;
+    expect(checkIn.hasError('pastDate')).toBeTrue();
+    expect(input.classList.contains('border-red-500')).toBeTrue();
+    expect(fixture.nativeElement.textContent).toContain(
+      'El check-in debe ser hoy o una fecha posterior según el calendario local de este dispositivo.'
+    );
+  });
+
   it('calculates the minimum deposit from the selected percentage or fixed-amount mode', () => {
     component.departments = [{
       id: 5,

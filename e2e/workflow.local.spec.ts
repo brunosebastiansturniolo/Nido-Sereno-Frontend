@@ -184,6 +184,7 @@ async function createTimedReservation(
       cantidadVehiculos: 0,
       fechaCheckIn: checkIn,
       fechaCheckOut: checkOut,
+      ownerTimeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
       horaCheckInPlaneada: checkInTime,
       horaCheckOutPlaneada: checkOutTime,
       departmentId,
@@ -348,6 +349,8 @@ test.describe('Flujos E2E de reservas y estadías', () => {
       data: {
         nombre: complexName,
         ubicacion: 'Bariloche, Río Negro',
+        latitud: -41.1335,
+        longitud: -71.3103,
         descripcion: 'Complejo base para las pruebas E2E'
       }
     });
@@ -486,8 +489,20 @@ test.describe('Flujos E2E de reservas y estadías', () => {
   });
 
   test('rechaza un nombre repetido y muestra una sugerencia sin revelar detalles internos', async ({ page }) => {
+    await page.context().grantPermissions(['geolocation']);
+    await page.context().setGeolocation({ latitude: -41.1335, longitude: -71.3103 });
+    await page.route('https://*.tile.openstreetmap.org/**', route => route.abort());
+    await page.route('https://nominatim.openstreetmap.org/reverse**', route => route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ address: { road: 'Calle Mitre', house_number: '200', city: 'Bariloche' } })
+    }));
     await page.goto('/#/dashboard/complexes');
     await page.getByPlaceholder('Nombre').fill(complexName);
+    await page.getByRole('button', { name: 'Ubicar en mapa' }).click();
+    await page.locator('#complex-location-map').click({ position: { x: 120, y: 120 } });
+    await page.getByTestId('confirm-map-location').click();
+    await expect(page.getByTestId('selected-complex-coordinates')).toHaveAttribute('data-latitude', /-?\d/);
     await page.getByPlaceholder('Calle y altura, ciudad').fill('Calle Mitre 200, Bariloche');
 
     const responsePromise = page.waitForResponse(response =>
@@ -509,6 +524,64 @@ test.describe('Flujos E2E de reservas y estadías', () => {
     await page.getByTestId('use-suggested-complex-name').click();
     await expect(page.getByTestId('duplicate-complex-name-modal')).toHaveCount(0);
     await expect(page.getByPlaceholder('Nombre')).toHaveValue(conflict.suggestedName);
+  });
+
+  test('bloquea la creación si hay dirección pero falta confirmar el punto del mapa', async ({ page }) => {
+    let createRequests = 0;
+    await page.route('**/api/v1/complexs', async route => {
+      if (route.request().method() === 'POST') {
+        createRequests++;
+        await route.fulfill({ status: 422, contentType: 'application/json', body: JSON.stringify({ error: 'Ubicación incompleta' }) });
+        return;
+      }
+      await route.continue();
+    });
+    await page.goto('/#/dashboard/complexes');
+    await page.getByPlaceholder('Nombre').fill(`Complejo sin punto ${Date.now()}`);
+    await page.getByPlaceholder('Calle y altura, ciudad').fill('Calle Mitre 200, Bariloche');
+
+    await page.getByRole('button', { name: 'Crear complejo' }).click();
+
+    expect(createRequests).toBe(0);
+    await expect(page.getByTestId('location-required-error')).toBeVisible();
+    await expect(page.getByTestId('location-required-error')).toContainText(/dirección.*punto|punto.*dirección/i);
+    await expect(page.getByTestId('location-required-error')).toHaveClass(/text-red-/);
+    await expect(page.getByTestId('open-location-map')).toHaveClass(/border-red-/);
+  });
+
+  test('bloquea la creación si hay punto confirmado pero falta una dirección escrita', async ({ page }) => {
+    let createRequests = 0;
+    await page.context().grantPermissions(['geolocation']);
+    await page.context().setGeolocation({ latitude: -41.1335, longitude: -71.3103 });
+    await page.route('**/api/v1/complexs', async route => {
+      if (route.request().method() === 'POST') {
+        createRequests++;
+        await route.fulfill({ status: 422, contentType: 'application/json', body: JSON.stringify({ error: 'Ubicación incompleta' }) });
+        return;
+      }
+      await route.continue();
+    });
+    await page.route('https://*.tile.openstreetmap.org/**', route => route.abort());
+    await page.route('https://nominatim.openstreetmap.org/reverse**', route => route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({})
+    }));
+    await page.goto('/#/dashboard/complexes');
+    await page.getByPlaceholder('Nombre').fill(`Complejo sin dirección ${Date.now()}`);
+    await page.getByRole('button', { name: 'Ubicar en mapa' }).click();
+    await page.locator('#complex-location-map').click({ position: { x: 120, y: 120 } });
+    await page.getByTestId('confirm-map-location').click();
+    await expect(page.getByTestId('selected-complex-coordinates')).toHaveAttribute('data-latitude', /-?\d/);
+    await page.getByPlaceholder('Calle y altura, ciudad').fill('');
+
+    await page.getByRole('button', { name: 'Crear complejo' }).click();
+
+    expect(createRequests).toBe(0);
+    await expect(page.getByTestId('location-required-error')).toBeVisible();
+    await expect(page.getByTestId('location-required-error')).toContainText(/dirección.*punto|punto.*dirección/i);
+    await expect(page.getByTestId('location-required-error')).toHaveClass(/text-red-/);
+    await expect(page.getByPlaceholder('Calle y altura, ciudad')).toHaveClass(/border-red-/);
   });
 
   test('alinea los campos de complejo en escritorio y bloquea otra ubicación mientras carga la dirección', async ({ page }) => {
@@ -598,12 +671,24 @@ test.describe('Flujos E2E de reservas y estadías', () => {
     await expect(page.getByPlaceholder('Calle y altura, ciudad')).toHaveValue('Bariloche, Río Negro, Argentina');
   });
 
-  test('crea un complejo con la dirección escrita, sin coordenadas', async ({ page }) => {
+  test('crea un complejo con dirección manual y punto confirmado si no hay sugerencia', async ({ page }) => {
     const uiComplexName = `Complejo dirección manual ${Date.now()}`;
+    await page.context().grantPermissions(['geolocation']);
+    await page.context().setGeolocation({ latitude: -41.1335, longitude: -71.3103 });
     await page.route('https://*.tile.openstreetmap.org/**', route => route.abort());
+    await page.route('https://nominatim.openstreetmap.org/reverse**', route => route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({})
+    }));
     await page.goto('/#/dashboard/complexes');
     await page.getByPlaceholder('Nombre').fill(uiComplexName);
-    await page.getByPlaceholder('Calle y altura, ciudad').fill('Calle Mitre 200, Bariloche');
+    await page.getByRole('button', { name: 'Ubicar en mapa' }).click();
+    await page.locator('#complex-location-map').click({ position: { x: 120, y: 120 } });
+    await page.getByTestId('confirm-map-location').click();
+    const locationInput = page.getByPlaceholder('Calle y altura, ciudad');
+    await expect(locationInput).toHaveValue('Ubicación seleccionada en el mapa');
+    await locationInput.fill('Calle Mitre 200, Bariloche');
     const responsePromise = page.waitForResponse(response =>
       response.request().method() === 'POST' && response.url().endsWith('/complexs')
     );
@@ -614,8 +699,8 @@ test.describe('Flujos E2E de reservas y estadías', () => {
     expect(response.status()).toBe(201);
     const requestBody = response.request().postDataJSON();
     expect(requestBody.ubicacion).toBe('Calle Mitre 200, Bariloche');
-    expect(requestBody.latitud).toBeNull();
-    expect(requestBody.longitud).toBeNull();
+    expect(requestBody.latitud).not.toBeNull();
+    expect(requestBody.longitud).not.toBeNull();
     const row = page.getByRole('row').filter({ hasText: uiComplexName });
     await expect(row).toContainText('Calle Mitre 200, Bariloche');
   });
@@ -766,6 +851,7 @@ test.describe('Flujos E2E de reservas y estadías', () => {
         cantidadVehiculos: 0,
         fechaCheckIn: checkIn,
         fechaCheckOut: addDays(checkIn, 2),
+        ownerTimeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
         departmentId: archivedDepartment.id,
         precioTotal: pricePerNight * 2,
         montoSenia: 0
@@ -819,6 +905,7 @@ test.describe('Flujos E2E de reservas y estadías', () => {
         cantidadVehiculos: 0,
         fechaCheckIn: addDays(baseDate, 28),
         fechaCheckOut: addDays(baseDate, 30),
+        ownerTimeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
         departmentId: archivedDepartment.id,
         precioTotal: pricePerNight * 2,
         montoSenia: 0
@@ -917,16 +1004,17 @@ test.describe('Flujos E2E de reservas y estadías', () => {
     await selectDepartment(page, departmentName);
     await expect(total).toHaveValue(String(pricePerNight));
 
-    await checkIn.fill(addDays(baseDate, -1));
-    await expect(checkOut).toHaveValue(addDays(baseDate, 1));
+    await checkIn.fill(addDays(baseDate, 1));
+    await checkOut.fill(addDays(baseDate, 3));
+    await expect(checkOut).toHaveValue(addDays(baseDate, 3));
     await expect(nights).toHaveValue('2');
     await expect(total).toHaveValue(String(pricePerNight * 2));
-    await checkOut.fill(addDays(baseDate, 2));
-    await expect(checkIn).toHaveValue(addDays(baseDate, -1));
+    await checkOut.fill(addDays(baseDate, 4));
+    await expect(checkIn).toHaveValue(addDays(baseDate, 1));
     await expect(nights).toHaveValue('3');
     await expect(total).toHaveValue(String(pricePerNight * 3));
     await nights.fill('2');
-    await expect(checkOut).toHaveValue(addDays(baseDate, 1));
+    await expect(checkOut).toHaveValue(addDays(baseDate, 3));
     await expect(total).toHaveValue(String(pricePerNight * 2));
 
     const booking = createBooking('Pendiente', 4, 3, 2, 0);
@@ -938,6 +1026,53 @@ test.describe('Flujos E2E de reservas y estadías', () => {
     await expect(row).toContainText('$ 0');
     await expect(row.getByRole('button', { name: 'Señar' })).toBeVisible();
     await expect(row.getByRole('button', { name: 'Cancelar' })).toBeVisible();
+  });
+
+  test('rechaza un check-in anterior al calendario local en frontend y backend', async ({ page, request }) => {
+    await page.goto('/#/dashboard/reservations');
+    const ownerTimeZone = await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone);
+    const deviceToday = await page.evaluate(() => {
+      const now = new Date();
+      return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    });
+    const yesterday = addDays(deviceToday, -1);
+    await page.locator('input[formcontrolname="firstName"]').fill('Huésped');
+    await page.locator('input[formcontrolname="lastName"]').fill(`Fecha pasada ${Date.now()}`);
+    await page.locator('input[formcontrolname="documentNumber"]').fill(nextDocumentNumber());
+    await page.locator('input[formcontrolname="phoneNumber"]').fill('1123456789');
+    await page.locator('input[formcontrolname="cantidadPersonas"]').fill('1');
+    await selectDepartment(page, departmentName);
+
+    const checkIn = page.locator('input[formcontrolname="fechaCheckIn"]');
+    await checkIn.fill(yesterday);
+    await checkIn.blur();
+
+    await expect(checkIn).toHaveAttribute('min', deviceToday);
+    await expect(checkIn).toHaveClass(/border-red-500/);
+    await expect(page.getByText(/hoy o una fecha posterior según el calendario local/i)).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Crear reserva' })).toBeDisabled();
+
+    const token = await page.evaluate(() => localStorage.getItem('token'));
+    expect(token).toBeTruthy();
+    const response = await request.post('http://localhost:8081/api/v1/reservations', {
+      headers: { Authorization: `Bearer ${token}` },
+      data: {
+        firstName: 'Huésped',
+        lastName: `Rechazo API ${Date.now()}`,
+        documentNumber: nextDocumentNumber(),
+        phoneNumber: '1123456789',
+        cantidadPersonas: 1,
+        cantidadVehiculos: 0,
+        fechaCheckIn: yesterday,
+        fechaCheckOut: deviceToday,
+        ownerTimeZone,
+        departmentId,
+        precioTotal: pricePerNight,
+        montoSenia: 0
+      }
+    });
+    expect(response.status()).toBe(400);
+    expect(await response.text()).toMatch(/fechas pasadas según la fecha local/i);
   });
 
   test('una reserva pagada sigue confirmada hasta el check-in y luego queda completada', async ({ page }) => {
@@ -1964,6 +2099,7 @@ test.describe('Flujos E2E de reservas y estadías', () => {
         cantidadVehiculos: 0,
         fechaCheckIn: startDate,
         fechaCheckOut: endDate,
+        ownerTimeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
         horaCheckInPlaneada: '13:00',
         horaCheckOutPlaneada: '10:00',
         departmentId,
@@ -2119,5 +2255,117 @@ test.describe('Flujos E2E de reservas y estadías', () => {
 
     expect(reservationCreateRequested).toBe(false);
     await expect(page.getByText('Reserva creada exitosamente.')).toHaveCount(0);
+  });
+
+  test('busca huéspedes, limpia filtros y muestra las clasificaciones o el estado vacío', async ({ page }) => {
+    const tenants = [
+      {
+        id: 61,
+        documentNumber: '123456789',
+        firstName: 'Ana',
+        lastName: 'Pérez',
+        email: 'ana@example.com',
+        phoneNumber: '099123456',
+        dateOfBirth: '1990-04-15',
+        averageScore: 4.5
+      },
+      {
+        id: 62,
+        documentNumber: '987654321',
+        firstName: 'Bruno',
+        lastName: 'Acosta',
+        email: 'bruno@example.com',
+        phoneNumber: '098654321',
+        dateOfBirth: '1988-03-22'
+      }
+    ];
+    const classifications = [{
+      id: 71,
+      score: 4,
+      reviewComment: 'Buena estadía',
+      date: '2026-12-01T10:00:00',
+      stayId: 81,
+      tenantName: 'Ana Pérez'
+    }];
+    const tenantQueries: URL[] = [];
+
+    await page.route('**/api/v1/tenants**', async route => {
+      const url = new URL(route.request().url());
+      if (url.pathname.endsWith('/classifications')) {
+        await route.fulfill({ json: url.pathname.includes('/62/') ? [] : classifications });
+        return;
+      }
+
+      tenantQueries.push(url);
+      const documentQuery = url.searchParams.get('documentNumber')?.toLowerCase() ?? '';
+      const nameQuery = url.searchParams.get('name')?.toLowerCase() ?? '';
+      const results = tenants.filter(tenant =>
+        tenant.documentNumber.toLowerCase().includes(documentQuery)
+        && `${tenant.firstName} ${tenant.lastName}`.toLowerCase().includes(nameQuery)
+      );
+      await route.fulfill({ json: results });
+    });
+
+    await page.goto('/#/dashboard/tenants');
+    await expect(page.getByRole('cell', { name: 'Ana Pérez' })).toBeVisible();
+    await expect(page.getByRole('cell', { name: 'Bruno Acosta' })).toBeVisible();
+
+    await page.getByPlaceholder('Ej: 12345678').fill('345');
+    await page.getByRole('button', { name: 'Buscar' }).click();
+    await expect(page.getByRole('cell', { name: 'Ana Pérez' })).toBeVisible();
+    await expect(page.getByRole('cell', { name: 'Bruno Acosta' })).toHaveCount(0);
+    expect(tenantQueries[tenantQueries.length - 1].searchParams.get('documentNumber')).toBe('345');
+
+    await page.getByRole('button', { name: 'Limpiar' }).click();
+    await expect(page.getByPlaceholder('Ej: 12345678')).toHaveValue('');
+    await expect(page.getByPlaceholder('Ej: Juan Pérez')).toHaveValue('');
+    await expect(page.getByRole('cell', { name: 'Ana Pérez' })).toBeVisible();
+    await expect(page.getByRole('cell', { name: 'Bruno Acosta' })).toBeVisible();
+
+    await page.getByPlaceholder('Ej: Juan Pérez').fill('Ana Pérez');
+    await page.getByRole('button', { name: 'Buscar' }).click();
+    await expect(page.getByRole('cell', { name: 'Ana Pérez' })).toBeVisible();
+    await expect(page.getByRole('cell', { name: 'Bruno Acosta' })).toHaveCount(0);
+    expect(tenantQueries[tenantQueries.length - 1].searchParams.get('name')).toBe('Ana Pérez');
+
+    await page.getByRole('row').filter({ hasText: 'Ana Pérez' })
+      .getByRole('button', { name: 'Ver clasificaciones' }).click();
+    await expect(page.getByText('(4/5)')).toBeVisible();
+    await expect(page.getByText('Buena estadía')).toBeVisible();
+    await expect(page.getByText(/01\/12\/2026/)).toBeVisible();
+
+    await page.getByRole('button', { name: 'Limpiar' }).click();
+    await page.getByRole('row').filter({ hasText: 'Bruno Acosta' })
+      .getByRole('button', { name: 'Ver clasificaciones' }).click();
+    await expect(page.getByText('Este inquilino aún no tiene clasificaciones.')).toBeVisible();
+  });
+
+  test('incluye en el historial del owner huéspedes de estadías retroactivas sin reserva', async ({ page, request }) => {
+    const documentNumber = nextDocumentNumber();
+    const accessToken = await page.evaluate(() => localStorage.getItem('token'));
+    expect(accessToken).toBeTruthy();
+    const retroactiveStayResponse = await request.post('http://localhost:8081/api/v1/stays/retroactive', {
+      headers: { Authorization: `Bearer ${accessToken}` },
+      data: {
+        departmentId,
+        fechaCheckIn: addDays(baseDate, -60),
+        fechaCheckOut: addDays(baseDate, -57),
+        cantidadPersonas: 1,
+        tenants: [{
+          documentNumber,
+          firstName: 'Huesped',
+          lastName: `Retroactivo${Date.now()}`,
+          phoneNumber: '099123456'
+        }]
+      }
+    });
+    expect(retroactiveStayResponse.status()).toBe(201);
+
+    await page.goto('/#/dashboard/tenants');
+    await page.getByPlaceholder('Ej: 12345678').fill(documentNumber);
+    await page.getByRole('button', { name: 'Buscar' }).click();
+
+    await expect(page.getByText(new RegExp(`Huesped Retroactivo`))).toBeVisible();
+    await expect(page.getByRole('cell', { name: documentNumber })).toBeVisible();
   });
 });

@@ -7,6 +7,7 @@ export interface ReservationRequest {
   cantidadPersonas: number;
   fechaCheckIn: string;
   fechaCheckOut: string;
+  ownerTimeZone: string;
   horaCheckInPlaneada?: string | null;
   horaCheckOutPlaneada?: string | null;
   cantidadVehiculos: number;

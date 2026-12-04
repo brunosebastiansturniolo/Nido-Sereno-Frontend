@@ -71,6 +71,22 @@ test('registra, activa y recupera la contraseña de una cuenta', async ({ page, 
   await page.getByPlaceholder('••••••••').fill(originalPassword);
   await page.getByRole('button', { name: 'Iniciar sesión' }).click();
   await expect(page).toHaveURL(/#\/dashboard/);
+  const originalSession = await page.evaluate(() => ({
+    accessToken: localStorage.getItem('token'),
+    refreshToken: localStorage.getItem('refreshToken')
+  }));
+  expect(originalSession.accessToken).toBeTruthy();
+  expect(originalSession.refreshToken).toBeTruthy();
+
+  const openMenuButton = page.getByRole('button', { name: 'Abrir menú' });
+  if (await openMenuButton.isVisible()) await openMenuButton.click();
+  await page.getByRole('button', { name: 'Cerrar sesión' }).click();
+  await expect(page).toHaveURL(/#\/login$/);
+  expect(await page.evaluate(() => localStorage.getItem('refreshToken'))).toBeNull();
+  const refreshAfterLogoutResponse = await request.post('http://localhost:8081/api/v1/auth/refresh-token', {
+    headers: { Authorization: `Bearer ${originalSession.refreshToken}` }
+  });
+  expect.soft(refreshAfterLogoutResponse.status()).toBe(401);
 
   await page.goto('/#/register');
   await page.getByPlaceholder('Juan').fill('Cuenta');
@@ -83,12 +99,14 @@ test('registra, activa y recupera la contraseña de una cuenta', async ({ page, 
   );
   await page.getByRole('button', { name: 'Registrarse' }).click();
   expect((await duplicateRegistrationResponsePromise).status()).toBe(409);
-  await expect(page.getByText('Error al registrar. Intentá de nuevo.')).toBeVisible();
+  await expect.soft(page.getByText(/email.*ya está registrado/i)).toBeVisible();
+  await expect.soft(page.getByRole('link', { name: 'Iniciá sesión' })).toBeVisible();
 
   await page.goto('/#/forgot-password');
   await page.getByPlaceholder('tu@email.com').fill(email);
   await page.getByRole('button', { name: 'Enviar enlace' }).click();
-  await expect(page.getByText('Si el correo está registrado, recibirás instrucciones para recuperar tu contraseña.')).toBeVisible();
+  await expect.soft(page.getByText(/enviamos|se envió|te llegará un enlace/i)).toBeVisible();
+  await expect.soft(page.getByText(/5 minutos/i)).toBeVisible();
 
   const resetEmail = await getEmail(request, email, String(activationMessageId));
   const resetBody = getEmailBody(resetEmail);
@@ -97,11 +115,45 @@ test('registra, activa y recupera la contraseña de una cuenta', async ({ page, 
   expect(resetToken, 'El correo de recuperación debe incluir un enlace con token').toBeDefined();
 
   await page.goto(`/#/reset-password?token=${encodeURIComponent(resetToken!)}`);
-  await page.getByLabel('Nueva contraseña').fill(newPassword);
-  await page.getByLabel('Confirmar contraseña').fill(newPassword);
+  await expect.soft(page.getByText(/una hora/i)).toBeVisible();
+  const newPasswordInput = page.getByLabel('Nueva contraseña');
+  const confirmationInput = page.getByLabel('Confirmar contraseña');
+  await newPasswordInput.fill('1234567');
+  await newPasswordInput.blur();
+  await expect.soft(newPasswordInput).toHaveClass(/border-red-/);
+  await expect.soft(page.getByText(/8 caracteres/i)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Cambiar contraseña' })).toBeDisabled();
+
+  await newPasswordInput.fill(newPassword);
+  await confirmationInput.fill(`${newPassword}x`);
+  await confirmationInput.blur();
+  await page.getByRole('button', { name: 'Cambiar contraseña' }).click();
+  await expect.soft(confirmationInput).toHaveClass(/border-red-/);
+  await expect(page.getByText(/contraseñas.*no coinciden/i)).toBeVisible();
+
+  await confirmationInput.fill(newPassword);
   await page.getByRole('button', { name: 'Cambiar contraseña' }).click();
   await expect(page.getByText('Tu contraseña fue actualizada correctamente.')).toBeVisible();
   await expect(page).toHaveURL(/#\/login$/, { timeout: 10_000 });
+
+  const oldAccessResponse = await request.get('http://localhost:8081/api/v1/complexs/myComplexs', {
+    headers: { Authorization: `Bearer ${originalSession.accessToken}` }
+  });
+  expect.soft(oldAccessResponse.status()).toBe(401);
+  const oldRefreshResponse = await request.post('http://localhost:8081/api/v1/auth/refresh-token', {
+    headers: { Authorization: `Bearer ${originalSession.refreshToken}` }
+  });
+  expect.soft(oldRefreshResponse.status()).toBe(401);
+
+  await page.goto(`/#/reset-password?token=${encodeURIComponent(resetToken!)}`);
+  await page.getByLabel('Nueva contraseña').fill(newPassword);
+  await page.getByLabel('Confirmar contraseña').fill(newPassword);
+  const reusedLinkResponsePromise = page.waitForResponse(response =>
+    response.url().endsWith('/auth/reset-password') && response.request().method() === 'POST'
+  );
+  await page.getByRole('button', { name: 'Cambiar contraseña' }).click();
+  await reusedLinkResponsePromise;
+  await expect(page.getByText(/enlace.*(inválido|expiró|no sirve)/i)).toBeVisible();
 
   await page.goto('/#/login');
   await page.getByPlaceholder('tu@email.com').fill(email);
@@ -111,9 +163,63 @@ test('registra, activa y recupera la contraseña de una cuenta', async ({ page, 
   );
   await page.getByRole('button', { name: 'Iniciar sesión' }).click();
   expect((await oldPasswordResponsePromise).status()).toBe(401);
-  await expect(page.getByText('El email o la contraseña son incorrectos.')).toBeVisible();
+  await expect.soft(page.getByText(/contraseña.*incorrecta/i)).toBeVisible();
 
   await page.getByPlaceholder('••••••••').fill(newPassword);
   await page.getByRole('button', { name: 'Iniciar sesión' }).click();
   await expect(page).toHaveURL(/#\/dashboard/);
+});
+
+test('distingue un email inexistente de una contraseña incorrecta en login', async ({ page }) => {
+  await page.goto('/#/login');
+  await page.getByPlaceholder('tu@email.com').fill(`no-existe-${Date.now()}@nido-sereno.local`);
+  await page.getByPlaceholder('••••••••').fill('E2e-local-Password-123!');
+  const responsePromise = page.waitForResponse(response =>
+    response.url().endsWith('/auth/authenticate') && response.request().method() === 'POST'
+  );
+
+  await page.getByRole('button', { name: 'Iniciar sesión' }).click();
+
+  expect((await responsePromise).status()).toBe(401);
+  await expect(page.getByText(/email.*(no existe|no está registrado)/i)).toBeVisible();
+});
+
+test('informa que la cuenta está pendiente y ofrece solicitar otro código', async ({ page }) => {
+  const unique = Date.now();
+  const email = `pending-e2e-${unique}@nido-sereno.local`;
+  const password = 'E2e-local-Password-123!';
+
+  await page.goto('/#/register');
+  await page.getByPlaceholder('Juan').fill('Pending');
+  await page.getByPlaceholder('Pérez').fill(`E2E${unique}`);
+  await page.getByPlaceholder('tu@email.com').fill(email);
+  await page.getByPlaceholder('Mínimo 8 caracteres').fill(password);
+  await page.getByPlaceholder('Repetí la contraseña').fill(password);
+  await page.getByRole('button', { name: 'Registrarse' }).click();
+  await expect(page.getByText('¡Registro exitoso! Revisá tu email para activar tu cuenta.')).toBeVisible();
+
+  await page.goto('/#/login');
+  await page.getByPlaceholder('tu@email.com').fill(email);
+  await page.getByPlaceholder('••••••••').fill(password);
+  const responsePromise = page.waitForResponse(response =>
+    response.url().endsWith('/auth/authenticate') && response.request().method() === 'POST'
+  );
+  await page.getByRole('button', { name: 'Iniciar sesión' }).click();
+  expect((await responsePromise).status()).toBe(401);
+
+  await expect(page.getByText(/cuenta.*(desactivada|no está activada)/i)).toBeVisible();
+  await expect(page.getByRole('button', { name: /reenviar|nuevo código/i })).toBeVisible();
+});
+
+test('informa cuando el email no existe al pedir recuperación', async ({ page }) => {
+  await page.goto('/#/forgot-password');
+  await page.getByPlaceholder('tu@email.com').fill(`no-reset-${Date.now()}@nido-sereno.local`);
+  const responsePromise = page.waitForResponse(response =>
+    response.url().endsWith('/auth/forgot-password') && response.request().method() === 'POST'
+  );
+
+  await page.getByRole('button', { name: 'Enviar enlace' }).click();
+
+  await responsePromise;
+  await expect(page.getByText(/no existe una cuenta/i)).toBeVisible();
 });
