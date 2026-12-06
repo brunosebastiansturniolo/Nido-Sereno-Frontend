@@ -128,7 +128,7 @@ describe('ComplexesComponent complex creation and location selection', () => {
     component.removeSelectedMapLocation();
     expect(component.createForm.controls.ubicacion.value).toBe('Dirección corregida a mano');
     expect(component.selectedLocation).toBeNull();
-    expect(component.locationStatus).toContain('Solo se guardará la dirección escrita');
+    expect(component.locationStatus).toContain('confirmá un punto');
 
     component.onCreate();
     expect(createComplexSpy).not.toHaveBeenCalled();

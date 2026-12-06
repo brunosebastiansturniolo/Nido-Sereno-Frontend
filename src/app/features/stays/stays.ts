@@ -901,10 +901,12 @@ export class StaysComponent implements OnInit {
 
     const department = this.departments.find(item => item.id === stay.departmentId);
     const nightlyPrice = department?.precioPorNoche || 0;
-    let total = stay.precioTotalReserva || 0;
+    const originalTotal = stay.precioTotalReserva || 0;
+    let total = originalTotal;
     total += this.getCheckoutAdditionalNights(stayId) * nightlyPrice;
     if (this.pendingCheckoutRequest?.recalcularPrecioSalidaAnticipada) {
-      total -= this.getCheckoutEarlyDepartureNights(stayId) * nightlyPrice;
+      const oneNightMinimum = Math.min(originalTotal, nightlyPrice);
+      total = Math.max(oneNightMinimum, total - this.getCheckoutEarlyDepartureNights(stayId) * nightlyPrice);
     }
     return Math.max(0, total);
   }
@@ -942,7 +944,9 @@ export class StaysComponent implements OnInit {
     const stay = this.stays.find(item => item.id === stayId);
     const department = this.departments.find(item => item.id === stay?.departmentId);
     const reduction = this.getCheckoutEarlyDepartureNights(stayId) * (department?.precioPorNoche || 0);
-    return Math.max(0, (stay?.precioTotalReserva || 0) - reduction);
+    const originalTotal = stay?.precioTotalReserva || 0;
+    const oneNightMinimum = Math.min(originalTotal, department?.precioPorNoche || 0);
+    return Math.max(oneNightMinimum, originalTotal - reduction);
   }
 
   getCheckoutRefundLimit(stayId: number | null): number {
@@ -1161,6 +1165,12 @@ export class StaysComponent implements OnInit {
     this.startCheckoutFlow(stayId, request);
   }
 
+  cancelEarlyCheckoutPrice(): void {
+    this.showCheckoutEarlyDepartureModal = false;
+    this.pendingCheckoutStayId = null;
+    this.pendingCheckoutRequest = null;
+  }
+
   private startCheckoutFlow(stayId: number, request: StayFinalizationRequest): void {
     this.pendingCheckoutStayId = stayId;
     this.pendingCheckoutRequest = request;
@@ -1312,6 +1322,10 @@ export class StaysComponent implements OnInit {
       next: () => {
         this.success = '';
         this.checkoutStayId = null;
+        this.pendingCheckoutStayId = null;
+        this.pendingCheckoutRequest = null;
+        this.showCheckoutEarlyDepartureModal = false;
+        this.showCheckoutRefundModal = false;
         this.showCheckoutSuccessModal = true;
         this.checkoutForm.reset({
           fechaHoraCheckOutReal: getCurrentLocalDateTimeString(),

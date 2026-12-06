@@ -439,6 +439,66 @@ describe('StaysComponent pricing', () => {
     expect(component.showJustificationModal).toBeTrue();
   });
 
+  it('lets the owner return to the checkout form from the early-departure decision', () => {
+    const stayService = TestBed.inject(StayService);
+    const finalizeStay = spyOn(stayService, 'finalizeStay').and.returnValue(of({} as StayResponse));
+    const checkOutDateTime = '2025-01-12T10:00';
+    component.stays = [{
+      id: 44,
+      departmentId: 9,
+      fechaCheckOutPlaneada: '2025-01-13',
+      precioTotalReserva: 36_000,
+      montoPagadoReserva: 36_000,
+      status: 'IN_PROGRESS'
+    } as StayResponse];
+    component.checkoutForm.patchValue({
+      fechaHoraCheckOutReal: checkOutDateTime,
+      estadoDepartamento: 'GOOD',
+      classificationScore: 5,
+      classificationReviewComment: 'Estadía agradable.'
+    });
+
+    component.onCheckout(44);
+    fixture.detectChanges();
+    const dialog = fixture.nativeElement.querySelector('[aria-labelledby="checkout-early-departure-title"]') as HTMLElement;
+    const returnButton = dialog.querySelector('button') as HTMLButtonElement;
+    expect(dialog).not.toBeNull();
+    expect(returnButton.textContent).toContain('Volver al formulario');
+
+    returnButton.click();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('[aria-labelledby="checkout-early-departure-title"]')).toBeNull();
+    expect(component.checkoutForm.get('fechaHoraCheckOutReal')?.value).toBe(checkOutDateTime);
+    expect(component.pendingCheckoutStayId).toBeNull();
+    expect(finalizeStay).not.toHaveBeenCalled();
+  });
+
+  it('keeps at least the lesser of the original total and one night after early-checkout recalculation', () => {
+    component.stays = [{
+      id: 44,
+      departmentId: 9,
+      fechaCheckOutPlaneada: '2025-01-13',
+      precioTotalReserva: 36_000,
+      montoPagadoReserva: 36_000,
+      status: 'IN_PROGRESS'
+    } as StayResponse];
+    component.checkoutForm.patchValue({
+      fechaHoraCheckOutReal: '2025-01-10T10:00',
+      estadoDepartamento: 'GOOD',
+      classificationScore: 5,
+      classificationReviewComment: 'Estadía agradable.'
+    });
+
+    component.onCheckout(44);
+    expect(component.getCheckoutRecalculatedTotalAmount(44)).toBe(12_000);
+    component.confirmEarlyCheckoutPrice(true);
+    expect(component.getCheckoutTotalAmount(44)).toBe(12_000);
+
+    component.stays[0].precioTotalReserva = 8_000;
+    expect(component.getCheckoutRecalculatedTotalAmount(44)).toBe(8_000);
+  });
+
   it('recalculates early checkout only after confirmation and records a partial refund', () => {
     const stayService = TestBed.inject(StayService);
     const finalizeStay = spyOn(stayService, 'finalizeStay').and.returnValue(of({} as StayResponse));

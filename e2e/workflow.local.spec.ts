@@ -665,6 +665,52 @@ test.describe('Flujos E2E de reservas y estadías', () => {
     await expect(page.getByPlaceholder('Calle y altura, ciudad')).toHaveClass(/border-red-/);
   });
 
+  test('marca el nombre como obligatorio y bloquea la creación si falta', async ({ page }) => {
+    let createRequests = 0;
+    await page.context().grantPermissions(['geolocation']);
+    await page.context().setGeolocation({ latitude: -41.1335, longitude: -71.3103 });
+    await page.route('**/api/v1/complexs', async route => {
+      if (route.request().method() === 'POST') {
+        createRequests++;
+        await route.fulfill({ status: 422, contentType: 'application/json', body: JSON.stringify({ error: 'Nombre obligatorio' }) });
+        return;
+      }
+      await route.continue();
+    });
+    await page.route('https://*.tile.openstreetmap.org/**', route => route.abort());
+    await page.route('https://nominatim.openstreetmap.org/reverse**', route => route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({})
+    }));
+    await page.goto('/#/dashboard/complexes');
+    await page.getByRole('button', { name: 'Ubicar en mapa' }).click();
+    await page.locator('#complex-location-map').click({ position: { x: 120, y: 120 } });
+    await page.getByTestId('confirm-map-location').click();
+    await expect(page.getByTestId('selected-complex-coordinates')).toHaveAttribute('data-latitude', /-?\d/);
+    await page.getByPlaceholder('Calle y altura, ciudad').fill('Calle Mitre 200, Bariloche');
+    await page.getByRole('button', { name: 'Crear complejo' }).click();
+
+    expect(createRequests).toBe(0);
+    await expect(page.getByText('El nombre es obligatorio.')).toBeVisible();
+    await expect(page.getByLabel('Nombre')).toHaveClass(/border-red-/);
+  });
+
+  test('rechaza por API la creación de un complejo sin coordenadas', async ({ request }) => {
+    const response = await request.post('http://localhost:8081/api/v1/complexs', {
+      headers: { Authorization: `Bearer ${ownerToken}` },
+      data: {
+        nombre: `Complejo sin coordenadas ${Date.now()}`,
+        ubicacion: 'Calle Mitre 200, Bariloche',
+        descripcion: '',
+        latitud: null,
+        longitud: null
+      }
+    });
+
+    expect(response.status()).toBe(400);
+  });
+
   test('alinea los campos de complejo en escritorio y bloquea otra ubicación mientras carga la dirección', async ({ page }) => {
     await page.context().grantPermissions(['geolocation']);
     await page.context().setGeolocation({ latitude: -41.1335, longitude: -71.3103 });
@@ -1858,6 +1904,8 @@ test.describe('Flujos E2E de reservas y estadías', () => {
     await expect(countDialog).toContainText('check-in quedaría con 3 personas');
     await countDialog.getByRole('button', { name: 'Cancelar acción' }).click();
     await expect(cards).toHaveCount(2);
+    await expect(cards.nth(0).locator('input[formcontrolname="firstName"]')).toHaveValue('Lucía');
+    await expect(cards.nth(1).locator('input[formcontrolname="firstName"]')).toHaveValue('Pablo');
 
     await page.getByRole('button', { name: /Agregar inquilino/ }).click();
     countDialog = page.getByRole('dialog', { name: 'Diferencia en cantidad de inquilinos' });
@@ -1990,7 +2038,7 @@ test.describe('Flujos E2E de reservas y estadías', () => {
 
   test('requiere justificar la llegada en otra fecha antes de completar el check-in', async ({ page, request: apiRequest }) => {
     const booking = createBooking('FechaDiferente', -1, 3, 2, 0);
-    await createHistoricalReservation(page, apiRequest, booking);
+    const reservationId = await createHistoricalReservation(page, apiRequest, booking);
     const actualDate = addDays(booking.checkInDate, 1);
     await page.goto('/#/dashboard/check-in');
     await page.getByRole('button', { name: 'Desde Reserva' }).click();
@@ -2001,6 +2049,8 @@ test.describe('Flujos E2E de reservas y estadías', () => {
     await expect(cards).toHaveCount(2);
     await cards.nth(1).getByRole('button', { name: 'Eliminar' }).click();
     const countDialog = page.getByRole('dialog', { name: 'Diferencia en cantidad de inquilinos' });
+    await expect(countDialog).toContainText('La reserva propone 2 personas');
+    await expect(countDialog).toContainText('check-in quedaría con 1 persona');
     await countDialog.getByRole('button', { name: 'Proceder de todas formas' }).click();
     await fillTenantCard(page, 0, { firstName: 'Huésped', lastName: 'Diferente' }, 'diferente');
     await page.locator('input[formcontrolname="montoPagadoEnCheckIn"]').fill('0');
@@ -2026,7 +2076,18 @@ test.describe('Flujos E2E de reservas y estadías', () => {
     const request = await requestPromise;
     expect(request.postDataJSON().fechaHoraCheckInReal).toMatch(new RegExp(`^${actualDate}T`));
     expect(request.postDataJSON().comentariosCheckIn).toContain(`[FECHA JUSTIFICADA] Motivo: ${reason}`);
+    expect(request.postDataJSON().tenants).toHaveLength(1);
+    expect(request.postDataJSON()).not.toHaveProperty('cantidadPersonas');
+    expect(request.postDataJSON()).not.toHaveProperty('precioTotal');
     await expect(page.getByRole('dialog', { name: 'Check-in realizado' })).toBeVisible();
+
+    const reservationsResponse = await apiRequest.get('http://localhost:8081/api/v1/reservations', {
+      headers: { Authorization: `Bearer ${ownerToken}` }
+    });
+    expect(reservationsResponse.status()).toBe(200);
+    const savedReservation = (await reservationsResponse.json()).find((item: { id: number }) => item.id === reservationId);
+    expect(savedReservation.cantidadPersonas).toBe(booking.people);
+    expect(savedReservation.precioTotal).toBe(pricePerNight * booking.nights);
   });
 
   test('muestra el motivo de los campos inválidos al intentar hacer check-in', async ({ page }) => {
@@ -2490,11 +2551,25 @@ test.describe('Flujos E2E de reservas y estadías', () => {
     const row = page.getByRole('row').filter({ hasText: tenantName });
     await row.getByRole('button', { name: 'Check-out' }).click();
     const checkoutDateTime = await page.locator('input[formcontrolname="fechaHoraCheckOutReal"]').inputValue();
+    await page.locator('select[formcontrolname="estadoDepartamento"]').selectOption('GOOD');
     await page.locator('select[formcontrolname="classificationScore"]').selectOption({ label: '5 - Excelente' });
     await page.locator('input[formcontrolname="classificationReviewComment"]').fill('La estadía terminó antes de lo reservado.');
+    let checkoutRequestCount = 0;
+    page.on('request', currentRequest => {
+      if (currentRequest.method() === 'PATCH' && currentRequest.url().endsWith(`/stays/${stay.id}/checkout`)) {
+        checkoutRequestCount++;
+      }
+    });
     await page.getByRole('button', { name: 'Confirmar Check-out' }).click();
-    await expect(page.getByRole('dialog', { name: 'Salida antes de lo planeado' })).toBeVisible();
-    await page.getByRole('button', { name: 'Mantener precio original' }).click();
+    const earlyDepartureDialog = page.getByRole('dialog', { name: 'Salida antes de lo planeado' });
+    await expect(earlyDepartureDialog).toBeVisible();
+    await earlyDepartureDialog.getByRole('button', { name: 'Volver al formulario' }).click();
+    await expect(earlyDepartureDialog).toHaveCount(0);
+    await expect(page.locator('input[formcontrolname="fechaHoraCheckOutReal"]')).toHaveValue(checkoutDateTime);
+    expect(checkoutRequestCount).toBe(0);
+    await page.getByRole('button', { name: 'Confirmar Check-out' }).click();
+    await expect(earlyDepartureDialog).toBeVisible();
+    await earlyDepartureDialog.getByRole('button', { name: 'Mantener precio original' }).click();
     const dialog = page.getByRole('dialog', { name: 'Fecha de check-out no coincide' });
     await expect(dialog).toContainText(plannedCheckout);
     await expect(dialog).toContainText(actualCheckout);
@@ -2506,10 +2581,11 @@ test.describe('Flujos E2E de reservas y estadías', () => {
       request.method() === 'PATCH' && request.url().endsWith(`/stays/${stay.id}/checkout`)
     );
     await dialog.getByRole('button', { name: 'Confirmar' }).click();
-    const request = await requestPromise;
-    expect(request.postDataJSON().fechaHoraCheckOutReal).toBe(checkoutDateTime);
-    expect(request.postDataJSON().recalcularPrecioSalidaAnticipada).toBe(false);
-    expect(request.postDataJSON().comentariosCheckOut).toContain(`[FECHA JUSTIFICADA] Motivo: ${reason}`);
+    const checkoutRequest = await requestPromise;
+    expect(checkoutRequestCount).toBe(1);
+    expect(checkoutRequest.postDataJSON().fechaHoraCheckOutReal).toBe(checkoutDateTime);
+    expect(checkoutRequest.postDataJSON().recalcularPrecioSalidaAnticipada).toBe(false);
+    expect(checkoutRequest.postDataJSON().comentariosCheckOut).toContain(`[FECHA JUSTIFICADA] Motivo: ${reason}`);
     const checkoutSuccess = page.getByRole('dialog', { name: 'Check-out finalizado' });
     await expect(checkoutSuccess).toBeVisible();
     await checkoutSuccess.getByRole('button', { name: 'Volver a Estadías' }).click();
@@ -2525,26 +2601,28 @@ test.describe('Flujos E2E de reservas y estadías', () => {
     const tenantName = `${tenant.firstName} ${tenant.lastName}`;
     await setLocalTestDate(page, request, booking.checkInDate);
     const stay = await checkInFromReservation(page, booking, [tenant], 176_000, booking.checkInDate);
-    await setLocalTestDate(page, request, baseDate);
+    await setLocalTestDate(page, request, addDays(booking.checkInDate, 1));
     const plannedCheckout = addDays(booking.checkInDate, booking.nights);
     await page.goto('/#/dashboard/stays');
     const row = page.getByRole('row').filter({ hasText: tenantName });
     await row.getByRole('button', { name: 'Check-out' }).click();
+    await page.locator('select[formcontrolname="estadoDepartamento"]').selectOption('GOOD');
     await page.locator('select[formcontrolname="classificationScore"]').selectOption({ label: '5 - Excelente' });
     await page.locator('input[formcontrolname="classificationReviewComment"]').fill('Salida anticipada acordada.');
     await page.getByRole('button', { name: 'Confirmar Check-out' }).click();
 
     const earlyDialog = page.getByRole('dialog', { name: 'Salida antes de lo planeado' });
     await expect(earlyDialog).toContainText(/total original/i);
+    await expect(earlyDialog.getByRole('button', { name: 'Recalcular a $80.000' })).toBeVisible();
     await earlyDialog.getByRole('button', { name: /Recalcular a/ }).click();
     const dateDialog = page.getByRole('dialog', { name: 'Fecha de check-out no coincide' });
     await expect(dateDialog).toContainText(plannedCheckout);
-    const reason = 'El huésped se retiró una noche antes.';
+    const reason = 'El huésped se retiró dos noches antes.';
     await dateDialog.getByPlaceholder('Escribí el motivo de la diferencia de fecha...').fill(reason);
     await dateDialog.getByRole('button', { name: 'Confirmar' }).click();
 
     const refundDialog = page.getByRole('dialog', { name: 'Registrar devolución contable' });
-    await expect(refundDialog).toContainText('Máximo: $16.000');
+    await expect(refundDialog).toContainText('Máximo: $160.000');
     await refundDialog.locator('input[name="checkoutRefundAmount"]').fill('10000');
     const responsePromise = page.waitForResponse(response =>
       response.request().method() === 'PATCH' && response.url().endsWith(`/stays/${stay.id}/checkout`)
@@ -2553,8 +2631,8 @@ test.describe('Flujos E2E de reservas y estadías', () => {
     const response = await responsePromise;
     expect(response.status()).toBe(200);
     const body = await response.json();
-    expect(body.precioTotalReserva).toBe(160_000);
-    expect(body.montoPagadoReserva).toBe(176_000);
+    expect(body.precioTotalReserva).toBe(80_000);
+    expect(body.montoPagadoReserva).toBe(240_000);
     expect(body.montoSeniaDevueltaReserva).toBe(10_000);
     expect(response.request().postDataJSON().ownerTimeZone)
       .toBe(await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone));
@@ -2987,10 +3065,11 @@ test.describe('Flujos E2E de reservas y estadías', () => {
     expect(retroactiveStayResponse.status()).toBe(201);
 
     await page.goto('/#/dashboard/tenants');
-    await page.getByPlaceholder('Ej: 12345678').fill(documentNumber);
+    await page.getByPlaceholder('Ej: 12345678').fill(documentNumber.slice(1, -1));
     await page.getByRole('button', { name: 'Buscar' }).click();
 
-    await expect(page.getByText(new RegExp(`Huesped Retroactivo`))).toBeVisible();
-    await expect(page.getByRole('cell', { name: documentNumber })).toBeVisible();
+    const tenantRow = page.getByRole('row').filter({ hasText: documentNumber });
+    await expect(tenantRow.getByRole('cell').first()).toContainText(/^Huesped Retroactivo/);
+    await expect(tenantRow.getByRole('cell', { name: documentNumber })).toBeVisible();
   });
 });

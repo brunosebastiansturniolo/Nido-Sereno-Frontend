@@ -16,9 +16,10 @@ function locationRequiredValidator(control: AbstractControl): ValidationErrors |
   const address = control.get('ubicacion')?.value;
   const latitude = control.get('latitud')?.value;
   const longitude = control.get('longitud')?.value;
-  const hasAddress = typeof address === 'string' && address.trim().length > 0;
+  const writtenAddress = typeof address === 'string' ? address.trim() : '';
+  const hasAddress = writtenAddress.length > 0 && writtenAddress !== MAP_LOCATION_LABEL;
   const hasCoordinates = Number.isFinite(latitude) && Number.isFinite(longitude);
-  return hasAddress || hasCoordinates ? null : { locationRequired: true };
+  return hasAddress && hasCoordinates ? null : { locationRequired: true };
 }
 
 @Component({
@@ -60,7 +61,7 @@ export class ComplexesComponent implements OnDestroy, OnInit {
   isResolvingLocation = false;
   isLocating = false;
   draftLocation: { latitud: number; longitud: number } | null = null;
-  locationStatus = 'Escribí una dirección o elegí un punto en el mapa.';
+  locationStatus = 'Escribí una dirección y confirmá un punto en el mapa.';
   mapStatus = '';
   mapTileStatus = '';
 
@@ -94,7 +95,7 @@ export class ComplexesComponent implements OnDestroy, OnInit {
   removeSelectedMapLocation(): void {
     if (this.isResolvingLocation) return;
     this.createForm.patchValue({ latitud: null, longitud: null }, { emitEvent: false });
-    this.locationStatus = 'Punto de mapa quitado. Solo se guardará la dirección escrita.';
+    this.locationStatus = 'Punto de mapa quitado. Para crear el complejo, seleccioná y confirmá un punto.';
   }
 
   openLocationMap(): void {
@@ -205,13 +206,12 @@ export class ComplexesComponent implements OnDestroy, OnInit {
     }
 
     const formValue = this.createForm.getRawValue();
-    const hasCoordinates = formValue.latitud !== null && formValue.longitud !== null;
     const request: ComplexRequest = {
       nombre: formValue.nombre ?? '',
-      ubicacion: formValue.ubicacion?.trim() || (hasCoordinates ? MAP_LOCATION_LABEL : ''),
+      ubicacion: formValue.ubicacion?.trim() ?? '',
       descripcion: formValue.descripcion ?? '',
-      latitud: hasCoordinates ? formValue.latitud : null,
-      longitud: hasCoordinates ? formValue.longitud : null
+      latitud: formValue.latitud,
+      longitud: formValue.longitud
     };
     this.error = '';
     this.success = '';
@@ -229,7 +229,7 @@ export class ComplexesComponent implements OnDestroy, OnInit {
         this.draftMarker?.remove();
         this.draftMarker = undefined;
         this.draftLocation = null;
-        this.locationStatus = 'Escribí una ubicación o elegí un punto en el mapa.';
+        this.locationStatus = 'Escribí una dirección y confirmá un punto en el mapa.';
       },
       error: (err) => {
         if (err.status === 409 && typeof err.error?.suggestedName === 'string') {

@@ -3,7 +3,7 @@
 **Estado:** borrador colaborativo; falta revisión del propietario antes de usarlo como contrato de pruebas.  
 **Versión:** 0.2 — 6 de diciembre de 2026
 
-**Alcance de esta entrega:** identidad, huéspedes, complejos, departamentos y ciclo parcial de reservas; estadías, pagos, paneles, administración y tutorial se agregarán en etapas posteriores.
+**Alcance de esta entrega:** identidad, huéspedes, complejos, departamentos, ciclo parcial de reservas y casos parciales de check-in con diferencia de huéspedes y check-out anticipado; los demás flujos de estadías, pagos, paneles, administración y tutorial se agregarán en etapas posteriores.
 
 Los criterios `AC-*` son propuestas verificables derivadas de reglas acordadas y del comportamiento observado. Los marcados como «Por validar» se mantienen fuera del contrato de pruebas hasta su aprobación. Las capacidades no implementadas se identifican como brechas, no como pruebas faltantes que puedan pasar sin funcionalidad.
 
@@ -147,7 +147,7 @@ Los criterios `AC-*` son propuestas verificables derivadas de reglas acordadas y
 
 **Actor principal:** owner.  
 **Disparador:** abre «Inquilinos» o ejecuta una búsqueda.  
-**Estado:** acceso de solo lectura acordado; detalle de filtros por validar.
+**Estado:** alcance de acceso aprobado; historial retroactivo y aislamiento por owner verificados; filtros de nombre y clasificaciones reales aún pendientes.
 
 **Precondiciones**
 - El owner está autenticado.
@@ -168,18 +168,18 @@ Los criterios `AC-*` son propuestas verificables derivadas de reglas acordadas y
 
 | Criterio | Resultado verificable | Estado / evidencia actual |
 |---|---|---|
-| AC-HUE-001 | La lista incluye huéspedes con estadías en complejos del owner autenticado, incluidas las retroactivas sin reserva, y excluye huéspedes sin vínculo con sus complejos. | Regla acordada; E2E real falla porque el query backend exige una reserva asociada para encontrar al huésped de una estadía retroactiva. |
-| AC-HUE-002 | Un fragmento parcial del documento filtra huéspedes cuyo documento contiene ese fragmento. | Regla acordada; E2E de UI pasa con API simulada. |
+| AC-HUE-001 | La lista incluye huéspedes con estadías en complejos del owner autenticado, incluidas las retroactivas sin reserva, y excluye huéspedes sin vínculo con sus complejos. | `TenantRepositoryTest` 1/1 verifica estadía retroactiva, reserva normal y aislamiento por owner; E2E real de historial retroactivo 1/1 (6-dic). |
+| AC-HUE-002 | Un fragmento parcial del documento filtra huéspedes cuyo documento contiene ese fragmento. | `TenantRepositoryTest` 1/1 verifica la consulta parcial; E2E real de historial 1/1 encuentra un huésped retroactivo usando un fragmento del documento. |
 | AC-HUE-003 | Limpiar filtros elimina los criterios y vuelve a mostrar la lista completa de huéspedes permitidos para el owner. | Regla acordada; E2E de UI pasa con API simulada. |
 | AC-HUE-004 | Ver clasificaciones presenta puntaje, comentario y fecha; si no existen clasificaciones, muestra un mensaje indicando que aún no hay ninguna. | Regla acordada; E2E de UI cubre clasificación y estado vacío con API simulada. |
 | AC-HUE-005 | No se ofrece edición global del perfil; los cambios durante check-in se verifican en el caso futuro de suplantación. | Acordado / diferido. |
-| AC-HUE-006 | Una palabra ingresada busca en nombre o apellido; dos palabras buscan la combinación de nombre y apellido. | Regla acordada; E2E de UI comprueba búsqueda por nombre completo con API simulada. |
+| AC-HUE-006 | Una palabra ingresada busca en nombre o apellido; dos palabras buscan la combinación de nombre y apellido. | `TenantRepositoryTest` 1/1 verifica término único en nombre/apellido y combinación; E2E de UI comprueba el nombre completo con API simulada. |
 
 ## UC-COM-01 — Crear y consultar complejos
 
 **Actor principal:** owner.  
 **Disparador:** crea un complejo o abre la lista de complejos.  
-**Estado:** ubicación obligatoria y descripción opcional acordadas; otros detalles del flujo por validar.
+**Estado:** dirección escrita, punto confirmado y descripción opcional acordados; creación manual y validaciones de ambos datos verificadas en E2E local.
 
 **Precondiciones**
 - El owner está autenticado.
@@ -203,13 +203,13 @@ Los criterios `AC-*` son propuestas verificables derivadas de reglas acordadas y
 
 | Criterio | Resultado verificable | Estado / evidencia actual |
 |---|---|---|
-| AC-COM-001 | Un complejo con nombre, dirección y punto confirmado en el mapa se crea y aparece en la lista del owner, con o sin descripción. | Ubicación obligatoria y descripción opcional acordadas; E2E integrado crea complejos desde interfaz, falta comprobar ambos datos en todos los caminos. |
-| AC-COM-002 | La dirección puede escribirse manualmente aunque no aparezca en sugerencias; las coordenadas del mapa deben confirmarse antes de persistirse y ninguno de los dos datos puede faltar. | Regla acordada; E2E nuevos reproducen que el frontend envía solicitudes incompletas y `ComplexRequestValidationTest` detecta que el backend acepta coordenadas ausentes. |
+| AC-COM-001 | Un complejo con nombre, dirección y punto confirmado en el mapa se crea y aparece en la lista del owner, con o sin descripción. | E2E dirigido de dirección manual más punto confirmado 1/1; `ComplexesComponent.spec.ts` 14/14. |
+| AC-COM-002 | La dirección puede escribirse manualmente aunque no aparezca en sugerencias; las coordenadas del mapa deben confirmarse antes de persistirse y ninguno de los dos datos puede faltar. | `ComplexRequestValidationTest` 2/2 y E2E dirigido 5/5; incluye rechazo API 400 por coordenadas nulas. |
 | AC-COM-003 | No se permite guardar un complejo con el mismo nombre que otro del mismo owner, aunque cambie el uso de mayúsculas o tenga espacios al inicio/final; los espacios internos se conservan y nombres con texto adicional, como «Costa Azul 2», son distintos. La interfaz sugiere un nombre disponible que puede aceptarse o editarse. | Regla y sugerencia acordadas; falta verificar el valor propuesto y que el owner pueda aceptarlo o editarlo. |
 | AC-COM-004 | El listado del owner autenticado contiene solo sus complejos y excluye complejos de otros owners. | Regla acordada; falta un E2E de aislamiento entre owners. |
-| AC-COM-012 | Si falta la dirección o el punto del mapa, el formulario marca el dato faltante en rojo, explica que es obligatorio y no crea el complejo. | Regla y feedback acordados; falta verificar y automatizar ambos escenarios. |
+| AC-COM-012 | Si falta el nombre, la dirección o el punto del mapa, el formulario marca el dato faltante en rojo, explica que es obligatorio y no crea el complejo. | E2E dirigido 3/3 verifica cada bloqueo y feedback rojo; los casos sin dirección/punto comprueban ausencia de POST. Frontend `ComplexesComponent.spec.ts` 14/14. |
 | AC-COM-013 | Dos owners diferentes pueden crear complejos con el mismo nombre; la duplicidad se valida únicamente dentro de los complejos del owner que crea. | Regla acordada; falta verificar y automatizar el escenario. |
-| AC-COM-014 | Si falta el nombre del complejo, el campo se marca en rojo, explica que es obligatorio y no crea el complejo. | Regla y feedback acordados; falta verificar y automatizar el escenario. |
+| AC-COM-014 | Si falta el nombre del complejo, el campo se marca en rojo, explica que es obligatorio y no crea el complejo. | E2E dirigido 1/1 verifica feedback rojo y ausencia de POST. |
 
 ## UC-COM-02 — Editar un complejo
 
@@ -499,7 +499,7 @@ Los criterios `AC-*` son propuestas verificables derivadas de reglas acordadas y
 | AC-RES-014 | Al cambiar el departamento, el owner elige el precio anterior, el nuevo precio o un precio manual dentro del rango permitido; independientemente, define el mínimo de seña de esa reserva dentro del rango inclusivo entre el mínimo anterior y el mínimo calculado sobre el total completo del nuevo departamento. Si el nuevo departamento tiene una sola modalidad, la reserva adopta esa modalidad mientras el owner define el mínimo personalizado. Este valor no altera el departamento y una edición posterior vuelve a usar su configuración vigente. | E2E de los tres precios con mínimo personalizado 3/3; variante de modalidad única durante edición 1/1 verifica tipo y mínimo en respuesta y tipo tras recargar. |
 | AC-RES-022 | Si una reserva confirmada se edita y su neto pagado queda por debajo del nuevo mínimo, vuelve a «Pendiente»; desde allí puede completarse la seña o confirmarse manualmente con la advertencia de `AC-RES-021`. | E2E de cambio a departamento con mínimo superior verifica transición a pendiente y confirmación al pagar el faltante. |
 | AC-RES-025 | En edición, el nombre del reservante permanece de solo lectura y solo el teléfono puede cambiarse; el nuevo teléfono no puede quedar vacío. La UI advierte que el número anterior será reemplazado y exige confirmación; al cancelar esa advertencia restaura el teléfono anterior y conserva los demás cambios. | E2E dirigido de edición de duración pasó 1/1; comprobó aviso, restauración del número, preservación de duración y persistencia del número nuevo. |
-| AC-RES-026 | Al cambiar de departamento, el precio manual debe quedar dentro del intervalo inclusivo entre el total anterior y el nuevo cálculo; los extremos se aceptan y cualquier valor inferior o superior se rechaza con explicación. | Unitarias frontend/backend cubren rango y extremos; E2E de edición valida valor intermedio y las solicitudes de API rechazan valores fuera del rango. |
+| AC-RES-026 | Al cambiar de departamento, el precio manual debe quedar dentro del intervalo inclusivo entre el total anterior y el nuevo cálculo; los extremos se aceptan y cualquier valor inferior o superior se rechaza con explicación. | E2E dirigido 1/1 verifica feedback rojo y ausencia de `PUT` en ambos extremos inválidos; la API rechaza ambos con HTTP 400. |
 | AC-RES-027 | Al iniciar la cancelación, la UI exige confirmación. Si el owner cancela el diálogo, no se cancela ni se modifican pagos o disponibilidad; si confirma, sigue el flujo contable y libera las fechas. | E2E integrado descarta la cancelación conservando pagos/estado y confirma cancelación con devolución; las fechas se pueden reservar de nuevo. |
 | AC-RES-028 | Si una reserva de varias noches no tiene horarios seleccionados, check-in/check-out quedan sin hora; las sugerencias `13:00`/`10:00` no se envían ni guardan automáticamente. | E2E «no persiste los horarios sugeridos» comprueba horas ausentes en request y respuesta; la prueba de sugerencias activadas comprueba `13:00`/`10:00` en formulario. |
 | AC-RES-029 | Si la fecha de check-in de una reserva es anterior al día local del owner, se bloquea toda edición; la UI mantiene «Editar» visible pero deshabilitado y explica el motivo. Durante la gracia indica que la fecha ya pasó; cuando el estado sea «Desatendida», la explicación nombra ese estado. La API rechaza cualquier actualización. | `reservations.spec.ts` (28/28) verifica botón deshabilitado, mensaje durante la gracia y aviso `UNATTENDED`; `ReservationServiceTest` (37/37) verifica el rechazo backend. E2E dirigido «bloquea editar el check-in a una fecha pasada y la API rechaza el cambio»: **1/1 aprobada** (6-dic), con feedback visual y respuesta HTTP 400. |
@@ -529,12 +529,46 @@ Los criterios `AC-*` son propuestas verificables derivadas de reglas acordadas y
 |---|---|---|
 | AC-RES-021 | Una reserva pendiente puede confirmarse manualmente aunque su seña sea cero o inferior al mínimo, mientras no figure como «Desatendida» y no tenga check-in; también puede confirmarse durante el día de gracia. Antes de hacerlo, se informa el faltante y se exige confirmación explícita. La operación cambia el estado, no el importe pagado; «Señar» sigue disponible mientras haya saldo y pagos parciales posteriores no revierten la confirmación. | Implementado; unitarias frontend 28/28 y backend 37/37 (6-dic); E2E manual dirigido 1/1. |
 
+## UC-EST-01 — Finalizar una estadía con salida anticipada
+
+**Actor principal:** owner.
+
+**Disparador:** registra el check-out antes de la fecha planeada.
+
+**Estado:** criterio de recálculo y retorno al formulario acordado; pruebas unitarias focales y E2E dirigidos aprobados.
+
+**Flujo acordado**
+1. El owner ingresa un check-out real anterior al día planeado y solicita continuar.
+2. El sistema ofrece conservar el precio original, recalcularlo o volver al formulario. Si se recalcula, descuenta la tarifa por noche del departamento por cada día anticipado, pero el total no puede quedar por debajo del menor valor entre el total original y una noche.
+3. Si el owner elige «Volver al formulario», el aviso se cierra, los datos del formulario permanecen y no se envía el check-out.
+4. Si el owner elige una de las opciones de precio, el sistema solicita la justificación de la diferencia y continúa con las validaciones contables del check-out.
+
+| Criterio | Resultado verificable | Estado / evidencia actual |
+|---|---|---|
+| AC-EST-001 | Al recalcular una salida anticipada, el precio final es al menos `min(total reservado, precio por noche)`. «Volver al formulario» descarta la solicitud pendiente sin perder los campos ni enviar el check-out. | `stays.spec.ts` 27/27 y `StayServiceWorkflowTest` 18/18; E2E local dirigido 2/2 verifica vuelta sin `PATCH` y recálculo de tres noches a una. |
+
+## UC-EST-02 — Registrar un check-in con cantidad de huéspedes distinta
+
+**Actor principal:** owner.
+
+**Disparador:** durante el check-in de una reserva, la cantidad real de inquilinos no coincide con la cantidad reservada.
+
+**Estado:** regla acordada el 6-dic; comportamiento implementado y verificado por E2E dirigido.
+
+**Flujo acordado**
+1. El sistema precarga tantos formularios de inquilino como personas reservadas.
+2. Si el owner agrega o elimina un formulario, el sistema advierte la cantidad reservada y la cantidad propuesta; cancelar conserva los formularios y datos existentes.
+3. Si el owner procede de todas formas, el sistema registra en la estadía los inquilinos reales ingresados, sin cambiar la cantidad de personas ni el precio total de la reserva.
+
+| Criterio | Resultado verificable | Estado / evidencia actual |
+|---|---|---|
+| AC-EST-002 | Con dos personas reservadas y una real, el check-in presenta la diferencia y pide confirmación; al continuar, la estadía contiene un inquilino y la reserva conserva las dos personas y su precio. Cancelar la advertencia no elimina ni altera los datos existentes. | E2E dirigido `workflow.local.spec.ts` 1/1; comprueba el request y la reserva persistida. |
+
 ## Pendientes antes de crear pruebas de contrato
 
 1. Los criterios de reservas acordados en `REQ-RES-001`–`REQ-RES-032` se pueden convertir en contrato de pruebas; los detalles aún abiertos y las brechas están identificados en los casos de uso.
-2. En el Paso 4, especificar la advertencia y resultado cuando la cantidad real de personas durante el check-in difiera de la cantidad reservada.
-3. Verificar que el backend asigne solo rol Owner en el registro y aplique autorización por owner a cada recurso.
-4. Alinear los estados exactos de reservas/estadías que bloquean movimientos y archivos con los casos de uso de esos dominios.
-5. Registrar como brechas técnicas la edición/archivo de complejos, la validación de departamentos y el movimiento de departamentos con preservación de su complejo histórico; no alterar código funcional fuera de las correcciones expresamente autorizadas.
-6. Mantener el flujo de suplantación de identidad para la etapa de check-in, como indicó el propietario.
-7. Completar la matriz `REQ/UC/AC → componente/API → TC` para los dominios restantes.
+2. Verificar que el backend asigne solo rol Owner en el registro y aplique autorización por owner a cada recurso.
+3. Alinear los estados exactos de reservas/estadías que bloquean movimientos y archivos con los casos de uso de esos dominios.
+4. Registrar como brechas técnicas la edición/archivo de complejos, la validación de departamentos y el movimiento de departamentos con preservación de su complejo histórico; no alterar código funcional fuera de las correcciones expresamente autorizadas.
+5. Mantener el flujo de suplantación de identidad para la etapa de check-in, como indicó el propietario.
+6. Completar la matriz `REQ/UC/AC → componente/API → TC` para los dominios restantes.
