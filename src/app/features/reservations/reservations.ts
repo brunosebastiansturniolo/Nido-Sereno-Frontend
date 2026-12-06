@@ -13,6 +13,7 @@ import { addNightsToDate, calculateNightCount, getCurrentLocalDateString } from 
 type ReservationFilter = 'ARRIVING' | 'IN_STAY' | 'CANCELLED';
 type EditPriceChoice = 'previous' | 'new' | 'manual';
 type EditableReservationStatus = 'PENDING' | 'CONFIRMED';
+type ManualConfirmationSource = 'LIST' | 'EDIT';
 
 interface AvailabilityCandidate {
   reservation: ReservationResponse;
@@ -55,10 +56,26 @@ export class ReservationsComponent implements OnInit {
   showCancelModal = false;
   reservationToCancel: ReservationResponse | null = null;
   cancellingReservation = false;
+  cancelRefundAmount: number | null = null;
+  cancelError = '';
   depositReservation: ReservationResponse | null = null;
   depositAmount: number | null = null;
   depositError = '';
   savingDeposit = false;
+  showManualConfirmationDialog = false;
+  manualConfirmationReservation: ReservationResponse | null = null;
+  manualConfirmationSource: ManualConfirmationSource | null = null;
+  manualConfirmationMissingAmount = 0;
+  manualConfirmationError = '';
+  savingManualConfirmation = false;
+  showPhoneReplacementDialog = false;
+  private approvedPhoneReplacementNumber: string | null = null;
+  showEditRefundDialog = false;
+  editRefundAmount: number | null = null;
+  editRefundMaximum = 0;
+  editRefundError = '';
+  private approvedEditRefundTotal: number | null = null;
+  private approvedEditRefundAmount: number | null = null;
   showAvailabilityModal = false;
   availabilityCandidates: AvailabilityCandidate[] = [];
   availabilityActiveStay: ReservationResponse | null = null;
@@ -67,12 +84,14 @@ export class ReservationsComponent implements OnInit {
   editingReservation: ReservationResponse | null = null;
   showEditPriceModal = false;
   editPriceChoice: EditPriceChoice = 'new';
-  editMinimumChoice: 'previous' | 'new' | null = null;
+  manualEditDepositMinimum: number | null = null;
   editReservationStatus: EditableReservationStatus = 'PENDING';
   manualEditPrice: number | null = null;
   editPriceError = '';
+  editPriceFieldError: 'price' | 'deposit' | null = null;
   private editPriceDecisionConfirmed = false;
   private editStatusManuallySelected = false;
+  private editManualConfirmationApproved = false;
 
   get noDepartments(): boolean {
     return this.departments.length === 0;
@@ -95,8 +114,15 @@ export class ReservationsComponent implements OnInit {
   calculatedNights: number | null = null;
   calculatedTotal: number | null = null;
 
+  get depositMinimumExceedsTotal(): boolean {
+    const total = Number(this.createForm?.get('precioTotal')?.value);
+    return this.calculatedDepositMinimum !== null
+      && Number.isFinite(total)
+      && this.calculatedDepositMinimum > total;
+  }
+
   private validateNewReservationCheckInDate = (control: AbstractControl): ValidationErrors | null => {
-    if (this.editingReservationId !== null || !control.value) return null;
+    if (!control.value) return null;
     return control.value < getCurrentLocalDateString() ? { pastDate: true } : null;
   };
 
@@ -117,7 +143,7 @@ export class ReservationsComponent implements OnInit {
       horaCheckOutPlaneada: ['10:00'],
       cantidadNoches: [null, [Validators.min(1)]],
       departmentId: [null, [Validators.required]],
-      tipoSenia: ['PERCENTAGE' as DepositType, [Validators.required]],
+      tipoSenia: [null as DepositType | null, [Validators.required]],
       precioTotal: [null, [Validators.min(0)]],
       montoSenia: [null, [Validators.min(0)]]
     });
@@ -125,7 +151,11 @@ export class ReservationsComponent implements OnInit {
     // Recalcular cuando cambian las fechas o el departamento
     this.createForm.get('departmentId')?.valueChanges.subscribe(departmentId => {
       const selectedDepartment = this.departments.find(item => item.id === Number(departmentId));
-      this.createForm.get('tipoSenia')?.setValue(this.getDefaultDepositType(selectedDepartment), { emitEvent: false });
+      const depositTypes = this.getConfiguredDepositTypes(selectedDepartment);
+      const depositTypeControl = this.createForm.get('tipoSenia');
+      depositTypeControl?.setValue(this.getDefaultDepositType(selectedDepartment), { emitEvent: false });
+      if (depositTypes.length === 1) depositTypeControl?.disable({ emitEvent: false });
+      else depositTypeControl?.enable({ emitEvent: false });
       this.calculateSmartPricing();
     });
 
@@ -147,6 +177,11 @@ export class ReservationsComponent implements OnInit {
     this.createForm.get('montoSenia')?.valueChanges.subscribe(() => this.updateRecommendedEditStatus());
 
     this.createForm.get('precioTotal')!.valueChanges.subscribe(() => {
+      const currentTotal = Number(this.createForm.get('precioTotal')?.value);
+      if (this.approvedEditRefundTotal !== null && currentTotal !== this.approvedEditRefundTotal) {
+        this.approvedEditRefundTotal = null;
+        this.approvedEditRefundAmount = null;
+      }
       this.calculateDepositMinimum();
     });
 
@@ -188,7 +223,50 @@ export class ReservationsComponent implements OnInit {
   }
 
   canEditReservation(reservation: ReservationResponse): boolean {
-    return !reservation.checkInRealizado && !this.isCancelled(reservation);
+    return !reservation.checkInRealizado
+      && !this.isCancelled(reservation)
+      && !this.isPastPlannedCheckIn(reservation);
+  }
+
+  isPastPlannedCheckIn(reservation: ReservationResponse): boolean {
+    return reservation.fechaCheckIn < getCurrentLocalDateString();
+  }
+
+  getEditBlockedReason(reservation: ReservationResponse): string | null {
+    if (this.isCancelled(reservation) || reservation.checkInRealizado || !this.isPastPlannedCheckIn(reservation)) {
+      return null;
+    }
+    if (reservation.estadoOperativo === 'UNATTENDED') {
+      return 'No se puede editar una reserva desatendida.';
+    }
+    return 'No se puede editar: la fecha de check-in ya pasó.';
+  }
+
+  showEditBlockedReason(reservation: ReservationResponse): boolean {
+    return this.getEditBlockedReason(reservation) !== null;
+  }
+
+  canManuallyConfirm(reservation: ReservationResponse): boolean {
+    return reservation.estado === 'PENDING'
+      && !reservation.checkInRealizado
+      && !reservation.enEstadia
+      && reservation.estadoOperativo !== 'UNATTENDED';
+  }
+
+  canRegisterDeposit(reservation: ReservationResponse): boolean {
+    return (reservation.estado === 'PENDING' || reservation.estado === 'CONFIRMED')
+      && !reservation.checkInRealizado
+      && !reservation.enEstadia
+      && this.getNetAmountReceived(reservation) < reservation.precioTotal;
+  }
+
+  getNetAmountReceived(reservation: ReservationResponse): number {
+    if (typeof reservation.montoSeniaNeta === 'number') return Math.max(0, reservation.montoSeniaNeta);
+    return Math.max(0, (reservation.montoSenia || 0) - (reservation.montoSeniaDevuelta || 0));
+  }
+
+  getRefundableBalance(reservation: ReservationResponse): number {
+    return Math.max(0, (reservation.montoSenia || 0) - (reservation.montoSeniaDevuelta || 0));
   }
 
   private isArriving(reservation: ReservationResponse): boolean {
@@ -215,10 +293,10 @@ export class ReservationsComponent implements OnInit {
   }
 
   /**
-   * Devuelve la fecha mínima de check-in permitida para una reserva nueva.
+   * Devuelve la fecha mínima local de check-in, tanto para crear como para editar.
    */
   getCheckInMinDate(): string | null {
-    return this.editingReservationId === null ? getCurrentLocalDateString() : null;
+    return getCurrentLocalDateString();
   }
 
   getCheckOutMinDate(): string {
@@ -257,8 +335,23 @@ export class ReservationsComponent implements OnInit {
       this.showErrorModal = true;
       return;
     }
-    if (this.createForm.invalid) return;
+    if (this.createForm.invalid) {
+      this.createForm.markAllAsTouched();
+      return;
+    }
+    if (this.depositMinimumExceedsTotal) {
+      this.createForm.get('tipoSenia')?.markAsTouched();
+      return;
+    }
     const formValue = this.createForm.value;
+    const newPhoneNumber = String(formValue.phoneNumber ?? '').trim();
+    const previousPhoneNumber = this.editingReservation?.phoneNumber ?? '';
+    if (this.editingReservationId !== null
+      && newPhoneNumber !== previousPhoneNumber
+      && newPhoneNumber !== this.approvedPhoneReplacementNumber) {
+      this.showPhoneReplacementDialog = true;
+      return;
+    }
     const department = this.departments.find(item => item.id === Number(formValue.departmentId));
     if (department?.pausado && this.editingReservation?.departmentId !== department.id) {
       this.errorMessage = 'El departamento está pausado y no admite nuevas reservas.';
@@ -270,6 +363,14 @@ export class ReservationsComponent implements OnInit {
       && !this.editPriceDecisionConfirmed) {
       this.openEditPriceModal();
       return;
+    }
+    if (this.editingReservation) {
+      const newTotal = Number(formValue.precioTotal);
+      const netReceived = this.getNetAmountReceived(this.editingReservation);
+      if (newTotal < netReceived && this.approvedEditRefundTotal !== newTotal) {
+        this.openEditRefundDialog(newTotal);
+        return;
+      }
     }
     this.submitReservation(this.createReservationRequest());
   }
@@ -290,9 +391,23 @@ export class ReservationsComponent implements OnInit {
       horaCheckOutPlaneada: formValue.incluirHorarios ? formValue.horaCheckOutPlaneada : null,
       departmentId: formValue.departmentId,
       precioTotal: formValue.precioTotal ?? 0,
-      montoSenia: formValue.montoSenia ?? 0,
+      ...(this.editingReservationId === null ? { montoSenia: formValue.montoSenia ?? 0 } : {}),
+      ...(this.editingReservationId !== null
+        && this.editingReservation
+        && this.editingReservation.departmentId !== Number(formValue.departmentId)
+        && this.manualEditDepositMinimum !== null
+        ? { montoSeniaMinimaAcordada: this.manualEditDepositMinimum }
+        : {}),
+      ...(this.editingReservationId !== null
+        && this.approvedEditRefundTotal === Number(formValue.precioTotal)
+        && this.approvedEditRefundAmount !== null
+        ? { montoSeniaDevueltaAdicional: this.approvedEditRefundAmount }
+        : {}),
       tipoSenia: formValue.tipoSenia as DepositType,
-      ...(this.editingReservationId !== null ? { estado: this.editReservationStatus } : {})
+      ...(this.editingReservationId !== null ? { estado: this.editReservationStatus } : {}),
+      ...(this.editingReservationId !== null && this.editManualConfirmationApproved
+        ? { confirmacionManual: true }
+        : {})
     };
   }
 
@@ -324,6 +439,13 @@ export class ReservationsComponent implements OnInit {
         this.editingReservationId = null;
         this.editingReservation = null;
         this.editPriceDecisionConfirmed = false;
+        this.editManualConfirmationApproved = false;
+        this.manualEditDepositMinimum = null;
+        this.approvedPhoneReplacementNumber = null;
+        this.showPhoneReplacementDialog = false;
+        this.approvedEditRefundTotal = null;
+        this.approvedEditRefundAmount = null;
+        this.showEditRefundDialog = false;
         this.showEditPriceModal = false;
         this.selectedDepartmentPrice = null;
         this.selectedDepartmentDepositPercentage = null;
@@ -346,6 +468,12 @@ export class ReservationsComponent implements OnInit {
     if (!this.canEditReservation(reservation)) return;
     this.editingReservationId = reservation.id;
     this.editingReservation = reservation;
+    this.editManualConfirmationApproved = false;
+    this.manualEditDepositMinimum = null;
+    this.approvedPhoneReplacementNumber = null;
+    this.showPhoneReplacementDialog = false;
+    this.approvedEditRefundTotal = null;
+    this.approvedEditRefundAmount = null;
     this.createForm.enable({ emitEvent: false });
     this.createForm.patchValue({
       firstName: reservation.firstName,
@@ -369,10 +497,8 @@ export class ReservationsComponent implements OnInit {
     }, { emitEvent: false });
     this.createForm.get('firstName')?.disable({ emitEvent: false });
     this.createForm.get('lastName')?.disable({ emitEvent: false });
-    this.createForm.get('phoneNumber')?.disable({ emitEvent: false });
     this.createForm.markAsPristine();
     this.editPriceChoice = 'new';
-    this.editMinimumChoice = null;
     this.editStatusManuallySelected = false;
     this.calculateSmartPricing();
     this.updateRecommendedEditStatus();
@@ -404,16 +530,85 @@ export class ReservationsComponent implements OnInit {
     this.calculatedNights = null;
     this.calculatedTotal = null;
     this.editPriceDecisionConfirmed = false;
+    this.editManualConfirmationApproved = false;
+    this.manualEditDepositMinimum = null;
+    this.editPriceError = '';
+    this.editPriceFieldError = null;
+    this.approvedPhoneReplacementNumber = null;
+    this.showPhoneReplacementDialog = false;
+    this.approvedEditRefundTotal = null;
+    this.approvedEditRefundAmount = null;
     this.showEditPriceModal = false;
+  }
+
+  cancelPhoneReplacement(): void {
+    if (!this.editingReservation) return;
+    this.createForm.get('phoneNumber')?.setValue(this.editingReservation.phoneNumber, { emitEvent: false });
+    this.approvedPhoneReplacementNumber = null;
+    this.showPhoneReplacementDialog = false;
+  }
+
+  confirmPhoneReplacement(): void {
+    this.approvedPhoneReplacementNumber = String(this.createForm.get('phoneNumber')?.value ?? '').trim();
+    this.showPhoneReplacementDialog = false;
+    this.onCreate();
+  }
+
+  private openEditRefundDialog(newTotal: number): void {
+    if (!this.editingReservation) return;
+    const netReceived = this.getNetAmountReceived(this.editingReservation);
+    this.editRefundMaximum = Math.max(0, Math.min(
+      netReceived - newTotal,
+      this.getRefundableBalance(this.editingReservation)
+    ));
+    this.editRefundAmount = null;
+    this.editRefundError = '';
+    this.showEditRefundDialog = true;
+  }
+
+  cancelEditRefund(): void {
+    this.showEditRefundDialog = false;
+    this.editRefundAmount = null;
+    this.editRefundError = '';
+    this.approvedEditRefundTotal = null;
+    this.approvedEditRefundAmount = null;
+    if (this.editingReservation
+      && this.editingReservation.departmentId !== Number(this.createForm.get('departmentId')?.value)) {
+      this.editPriceDecisionConfirmed = false;
+      this.manualEditDepositMinimum = null;
+    }
+  }
+
+  confirmEditRefund(): void {
+    const amount = this.editRefundAmount;
+    const newTotal = Number(this.createForm.get('precioTotal')?.value);
+    if (amount === null) {
+      this.editRefundError = 'Ingresá el importe adicional devuelto; ingresá 0 si no hubo devolución.';
+      return;
+    }
+    if (amount < 0 || amount > this.editRefundMaximum
+      || Math.abs(amount * 100 - Math.round(amount * 100)) > 1e-8) {
+      this.editRefundError = 'La devolución no puede superar el excedente y admite hasta dos decimales.';
+      return;
+    }
+    this.approvedEditRefundTotal = newTotal;
+    this.approvedEditRefundAmount = amount;
+    this.showEditRefundDialog = false;
+    this.editRefundAmount = null;
+    this.editRefundError = '';
+    this.onCreate();
   }
 
   openEditPriceModal(): void {
     this.editPriceChoice = 'new';
-    this.editMinimumChoice = null;
     this.manualEditPrice = null;
+    this.manualEditDepositMinimum = null;
     this.editPriceError = '';
+    this.editPriceFieldError = null;
+    this.editPriceFieldError = null;
     this.editPriceDecisionConfirmed = false;
     this.editStatusManuallySelected = false;
+    this.editManualConfirmationApproved = false;
     this.updateRecommendedEditStatus();
     this.showEditPriceModal = true;
   }
@@ -456,37 +651,38 @@ export class ReservationsComponent implements OnInit {
     return this.getDepartmentDepositMinimum(department, total, type);
   }
 
-  getManualPriceNeedsMinimumChoice(): boolean {
-    const manual = Number(this.manualEditPrice);
-    return this.editPriceChoice === 'manual'
-      && this.getEditPriceNewTotal() > this.getEditPriceOldTotal()
-      && manual > this.getEditPriceOldTotal()
-      && manual < this.getEditPriceNewTotal();
+  getEditDepositMinimumRange(): { min: number; max: number } {
+    const previousMinimum = this.getEditPriceMinimumFor('previous');
+    const newMinimum = this.getEditPriceMinimumFor('new');
+    return {
+      min: Math.min(previousMinimum, newMinimum),
+      max: Math.max(previousMinimum, newMinimum)
+    };
   }
 
   getEditPriceSelectedMinimum(): number {
-    if (this.editPriceChoice === 'previous') return this.getEditPriceMinimumFor('previous');
-    if (this.editPriceChoice === 'new') return this.getEditPriceMinimumFor('new');
-    if (this.getManualPriceNeedsMinimumChoice()) {
-      return this.getEditPriceMinimumFor(this.editMinimumChoice || 'new');
-    }
-    return this.getEditPriceMinimumFor(Number(this.manualEditPrice) <= this.getEditPriceOldTotal() ? 'previous' : 'new');
+    return this.manualEditDepositMinimum ?? this.getEditPriceMinimumFor('new');
   }
 
   setEditPriceChoice(choice: EditPriceChoice): void {
     this.editPriceChoice = choice;
-    this.editMinimumChoice = null;
     this.editPriceError = '';
+    this.editPriceFieldError = null;
     this.updateRecommendedEditStatus();
   }
 
   onManualEditPriceChange(value: number | null): void {
     this.manualEditPrice = value;
+    this.editPriceError = '';
+    this.editPriceFieldError = null;
     this.updateRecommendedEditStatus();
   }
 
-  setEditMinimumChoice(choice: 'previous' | 'new'): void {
-    this.editMinimumChoice = choice;
+  onManualEditDepositMinimumChange(value: string): void {
+    const parsedValue = value === '' ? null : Number(value);
+    this.manualEditDepositMinimum = parsedValue !== null && Number.isFinite(parsedValue) ? parsedValue : null;
+    this.editPriceError = '';
+    this.editPriceFieldError = null;
     this.updateRecommendedEditStatus();
   }
 
@@ -496,13 +692,52 @@ export class ReservationsComponent implements OnInit {
   }
 
   confirmEditPriceChoice(): void {
+    this.editPriceError = '';
+    this.editPriceFieldError = null;
     const finalAmount = this.getEditPriceFinalAmount();
     if (!Number.isFinite(finalAmount) || finalAmount <= 0) {
       this.editPriceError = 'Ingresá un precio final mayor a cero.';
+      this.editPriceFieldError = 'price';
       return;
     }
-    if (this.getManualPriceNeedsMinimumChoice() && !this.editMinimumChoice) {
-      this.editPriceError = 'Elegí qué mínimo de seña se aplicará al precio intermedio.';
+    if (Math.abs(finalAmount * 100 - Math.round(finalAmount * 100)) > 1e-8) {
+      this.editPriceError = 'El precio manual admite hasta dos decimales.';
+      this.editPriceFieldError = 'price';
+      return;
+    }
+    const minimumPrice = Math.min(this.getEditPriceOldTotal(), this.getEditPriceNewTotal());
+    const maximumPrice = Math.max(this.getEditPriceOldTotal(), this.getEditPriceNewTotal());
+    if (this.editPriceChoice === 'manual' && (finalAmount < minimumPrice || finalAmount > maximumPrice)) {
+      this.editPriceError = 'El precio manual debe quedar entre el total anterior y el nuevo cálculo.';
+      this.editPriceFieldError = 'price';
+      return;
+    }
+    if (this.manualEditDepositMinimum === null) {
+      this.editPriceError = 'Ingresá el mínimo de seña acordado para esta reserva.';
+      this.editPriceFieldError = 'deposit';
+      return;
+    }
+    const minimumRange = this.getEditDepositMinimumRange();
+    if (this.manualEditDepositMinimum < minimumRange.min || this.manualEditDepositMinimum > minimumRange.max) {
+      this.editPriceError = 'El mínimo de seña debe quedar entre el mínimo anterior y el nuevo mínimo calculado.';
+      this.editPriceFieldError = 'deposit';
+      return;
+    }
+    if (Math.abs(this.manualEditDepositMinimum * 100 - Math.round(this.manualEditDepositMinimum * 100)) > 1e-8) {
+      this.editPriceError = 'El mínimo de seña admite hasta dos decimales.';
+      this.editPriceFieldError = 'deposit';
+      return;
+    }
+    const selectedMinimum = this.getEditPriceSelectedMinimum();
+    if (selectedMinimum > finalAmount) {
+      this.editPriceError = 'La seña mínima no puede superar el precio total de la reserva.';
+      this.editPriceFieldError = 'deposit';
+      return;
+    }
+    const depositShortfall = selectedMinimum - this.getEditPaidAmount();
+    if (this.editReservationStatus === 'CONFIRMED' && depositShortfall > 0
+      && !this.editManualConfirmationApproved) {
+      this.openManualConfirmationForEdit(depositShortfall);
       return;
     }
     this.createForm.get('precioTotal')?.setValue(finalAmount);
@@ -601,7 +836,7 @@ export class ReservationsComponent implements OnInit {
   }
 
   getMarginClass(assessment: AvailabilityAssessment): string {
-    if (assessment.overlaps || assessment.gapMinutes === null || assessment.gapMinutes < 120) {
+    if (assessment.overlaps || assessment.gapMinutes === null || assessment.gapMinutes <= 120) {
       return 'border-red-300 bg-red-50 text-red-800';
     }
     if (assessment.gapMinutes < 240) return 'border-amber-300 bg-amber-50 text-amber-900';
@@ -650,6 +885,14 @@ export class ReservationsComponent implements OnInit {
       this.showErrorModal = true;
       return;
     }
+    const department = this.departments.find(item => item.id === reservation.departmentId);
+    const depositType = reservation.tipoSenia || this.getDefaultDepositType(department);
+    if (!depositType) {
+      this.savingAvailability = false;
+      this.errorMessage = 'No se encontró una modalidad de seña configurada para el departamento de esta reserva.';
+      this.showErrorModal = true;
+      return;
+    }
     const updateRequest: ReservationRequest = {
       firstName: reservation.firstName,
       lastName: reservation.lastName,
@@ -664,10 +907,7 @@ export class ReservationsComponent implements OnInit {
       horaCheckOutPlaneada: candidate.checkOutTime,
       departmentId: reservation.departmentId,
       precioTotal: reservation.precioTotal,
-      montoSenia: reservation.montoSenia || 0,
-      tipoSenia: reservation.tipoSenia || this.getDefaultDepositType(
-        this.departments.find(item => item.id === reservation.departmentId)
-      )
+      tipoSenia: depositType
     };
     this.resService.updateReservation(reservation.id, updateRequest).subscribe({
       next: updated => {
@@ -703,10 +943,7 @@ export class ReservationsComponent implements OnInit {
       const dept = this.departments.find(d => d.id === Number(deptId));
       this.selectedDepartmentPrice = dept?.precioPorNoche ?? null;
       this.selectedDepartmentDepositPercentage = dept?.porcentajeSeniaRequerida ?? null;
-      this.selectedDepartmentFixedDeposit = dept?.montoSeniaRequerida
-        ?? (dept?.baseCalculoSenia === 'NIGHT_PRICE'
-          ? (dept.precioPorNoche * dept.porcentajeSeniaRequerida / 100)
-          : null);
+      this.selectedDepartmentFixedDeposit = dept?.montoSeniaRequerida ?? null;
     } else {
       this.selectedDepartmentPrice = null;
       this.selectedDepartmentDepositPercentage = null;
@@ -736,10 +973,11 @@ export class ReservationsComponent implements OnInit {
   }
 
   private calculateDepositMinimum(): void {
-    const total = Number(this.createForm.get('precioTotal')?.value);
+    const rawTotal = this.createForm.get('precioTotal')?.value;
+    const total = Number(rawTotal);
     const department = this.departments.find(item => item.id === Number(this.createForm.get('departmentId')?.value));
     const depositType = this.createForm.get('tipoSenia')?.value as DepositType;
-    if (!department || !Number.isFinite(total) || total <= 0) {
+    if (!department || !depositType || rawTotal === null || rawTotal === '' || !Number.isFinite(total) || total < 0) {
       this.calculatedDepositMinimum = null;
       return;
     }
@@ -756,22 +994,114 @@ export class ReservationsComponent implements OnInit {
     );
   }
 
-  private getDepartmentDepositMinimum(department: DepartmentResponse, total: number, type: DepositType): number {
+  private getDepartmentDepositMinimum(department: DepartmentResponse, total: number, type: DepositType | null): number {
+    if (type === null) return 0;
     if (type === 'FIXED_AMOUNT') {
-      return department.montoSeniaRequerida
-        ?? (department.baseCalculoSenia === 'NIGHT_PRICE'
-          ? department.precioPorNoche * department.porcentajeSeniaRequerida / 100
-          : 0);
+      return department.montoSeniaRequerida ?? 0;
     }
-    return total * department.porcentajeSeniaRequerida / 100;
+    return this.roundUpToCurrencyCent(total * (department.porcentajeSeniaRequerida ?? 0) / 100);
   }
 
-  private getDefaultDepositType(department?: DepartmentResponse): DepositType {
-    return department?.baseCalculoSenia === 'NIGHT_PRICE' ? 'FIXED_AMOUNT' : 'PERCENTAGE';
+  private roundUpToCurrencyCent(amount: number): number {
+    const scaledAmount = amount * 100;
+    const floatingPointTolerance = Number.EPSILON * Math.max(1, Math.abs(scaledAmount));
+    return Math.ceil(scaledAmount - floatingPointTolerance) / 100;
+  }
+
+  private getConfiguredDepositTypes(department?: DepartmentResponse): DepositType[] {
+    if (!department) return [];
+    const types: DepositType[] = [];
+    if (department.porcentajeSeniaRequerida !== null && department.porcentajeSeniaRequerida !== undefined) {
+      types.push('PERCENTAGE');
+    }
+    if (department.montoSeniaRequerida !== null && department.montoSeniaRequerida !== undefined) {
+      types.push('FIXED_AMOUNT');
+    }
+    return types;
+  }
+
+  isDepositTypeConfigured(type: DepositType): boolean {
+    const departmentId = Number(this.createForm?.get('departmentId')?.value);
+    const department = this.departments.find(item => item.id === departmentId);
+    return this.getConfiguredDepositTypes(department).includes(type);
+  }
+
+  get isDepositTypeSelectorLocked(): boolean {
+    const departmentId = Number(this.createForm?.get('departmentId')?.value);
+    const department = this.departments.find(item => item.id === departmentId);
+    return this.getConfiguredDepositTypes(department).length <= 1;
+  }
+
+  private getDefaultDepositType(department?: DepartmentResponse): DepositType | null {
+    const types = this.getConfiguredDepositTypes(department);
+    if (types.length === 1) return types[0];
+    if (types.length === 2) return department?.baseCalculoSenia === 'NIGHT_PRICE' ? 'FIXED_AMOUNT' : 'PERCENTAGE';
+    return null;
   }
 
   getDepositRemainingToConfirm(reservation: ReservationResponse): number {
-    return Math.max(0, this.getReservationDepositMinimum(reservation) - (reservation.montoSenia || 0));
+    return Math.max(0, this.getReservationDepositMinimum(reservation) - this.getNetAmountReceived(reservation));
+  }
+
+  openManualConfirmationDialog(reservation: ReservationResponse): void {
+    if (!this.canManuallyConfirm(reservation)) return;
+    this.manualConfirmationReservation = reservation;
+    this.manualConfirmationSource = 'LIST';
+    this.manualConfirmationMissingAmount = this.getDepositRemainingToConfirm(reservation);
+    this.manualConfirmationError = '';
+    this.showManualConfirmationDialog = true;
+  }
+
+  private openManualConfirmationForEdit(missingAmount: number): void {
+    this.manualConfirmationReservation = this.editingReservation;
+    this.manualConfirmationSource = 'EDIT';
+    this.manualConfirmationMissingAmount = Math.max(0, missingAmount);
+    this.manualConfirmationError = '';
+    this.showManualConfirmationDialog = true;
+  }
+
+  cancelManualConfirmation(): void {
+    if (this.savingManualConfirmation) return;
+    const source = this.manualConfirmationSource;
+    this.closeManualConfirmationDialog();
+    if (source === 'EDIT') {
+      this.editManualConfirmationApproved = false;
+      this.editReservationStatus = 'PENDING';
+      this.editStatusManuallySelected = true;
+    }
+  }
+
+  confirmManualConfirmation(): void {
+    if (this.manualConfirmationSource === 'EDIT') {
+      this.editManualConfirmationApproved = true;
+      this.closeManualConfirmationDialog();
+      this.confirmEditPriceChoice();
+      return;
+    }
+    const reservation = this.manualConfirmationReservation;
+    if (!reservation || !this.canManuallyConfirm(reservation) || this.savingManualConfirmation) return;
+
+    this.savingManualConfirmation = true;
+    this.manualConfirmationError = '';
+    this.resService.confirmReservationManually(reservation.id).subscribe({
+      next: updatedReservation => {
+        this.savingManualConfirmation = false;
+        this.reservations = this.reservations.map(item => item.id === updatedReservation.id ? updatedReservation : item);
+        this.closeManualConfirmationDialog();
+      },
+      error: err => {
+        this.savingManualConfirmation = false;
+        this.manualConfirmationError = this.extractErrorMessage(err);
+      }
+    });
+  }
+
+  private closeManualConfirmationDialog(): void {
+    this.showManualConfirmationDialog = false;
+    this.manualConfirmationReservation = null;
+    this.manualConfirmationSource = null;
+    this.manualConfirmationMissingAmount = 0;
+    this.manualConfirmationError = '';
   }
 
   getDepositRemainingAfterInput(): number {
@@ -818,7 +1148,7 @@ export class ReservationsComponent implements OnInit {
       return;
     }
 
-    const outstanding = Math.max(0, this.depositReservation.precioTotal - (this.depositReservation.montoSenia || 0));
+    const outstanding = Math.max(0, this.depositReservation.precioTotal - this.getNetAmountReceived(this.depositReservation));
     if (amount > outstanding) {
       this.depositError = 'El pago no puede superar el saldo pendiente de la reserva.';
       return;
@@ -885,6 +1215,8 @@ export class ReservationsComponent implements OnInit {
 
   onCancel(reservation: ReservationResponse): void {
     this.reservationToCancel = reservation;
+    this.cancelRefundAmount = null;
+    this.cancelError = '';
     this.showCancelModal = true;
   }
 
@@ -892,12 +1224,29 @@ export class ReservationsComponent implements OnInit {
     if (this.cancellingReservation) return;
     this.showCancelModal = false;
     this.reservationToCancel = null;
+    this.cancelRefundAmount = null;
+    this.cancelError = '';
   }
 
   confirmCancelReservation(): void {
     if (!this.reservationToCancel || this.cancellingReservation) return;
+    const totalReceived = this.reservationToCancel.montoSenia || 0;
+    const refundableBalance = this.getRefundableBalance(this.reservationToCancel);
+    if (totalReceived > 0 && this.cancelRefundAmount === null) {
+      this.cancelError = 'Indicá cuánto se devolvió en esta cancelación; ingresá 0 si no hubo devolución.';
+      return;
+    }
+    const refundAmount = this.cancelRefundAmount ?? 0;
+    if (refundAmount < 0 || refundAmount > refundableBalance
+      || Math.abs(refundAmount * 100 - Math.round(refundAmount * 100)) > 1e-8) {
+      this.cancelError = 'La devolución debe tener hasta dos decimales y no puede superar el saldo aún no devuelto.';
+      return;
+    }
     this.cancellingReservation = true;
-    this.resService.cancelReservation(this.reservationToCancel.id).subscribe({
+    this.resService.cancelReservation(
+      this.reservationToCancel.id,
+      totalReceived > 0 ? refundAmount : undefined
+    ).subscribe({
       next: () => {
         this.cancellingReservation = false;
         this.closeCancelModal();

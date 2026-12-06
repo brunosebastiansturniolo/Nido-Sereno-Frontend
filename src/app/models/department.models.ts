@@ -4,8 +4,8 @@ export interface DepartmentRequest {
   nombre: string;
   numeroHabitaciones: number;
   precioPorNoche: number;
-  porcentajeSeniaRequerida: number;
-  montoSeniaRequerida: number;
+  porcentajeSeniaRequerida: number | null;
+  montoSeniaRequerida: number | null;
   baseCalculoSenia: DepositCalculationBase;
   tamañoM2: number;
   incluyeCochera: boolean;
@@ -21,8 +21,8 @@ export interface DepartmentResponse {
   nombre: string;
   numeroHabitaciones: number;
   precioPorNoche: number;
-  porcentajeSeniaRequerida: number;
-  montoSeniaRequerida?: number;
+  porcentajeSeniaRequerida: number | null;
+  montoSeniaRequerida: number | null;
   baseCalculoSenia: DepositCalculationBase;
   tamañoM2: number;
   incluyeCochera: boolean;

@@ -37,12 +37,19 @@ export class ReservationService {
     return this.http.put<ReservationResponse>(`${this.baseUrl}/${id}`, request);
   }
 
-  cancelReservation(id: number): Observable<void> {
-    return this.http.delete<void>(`${this.baseUrl}/${id}`);
+  cancelReservation(id: number, montoSeniaDevueltaAdicional?: number): Observable<void> {
+    const body = montoSeniaDevueltaAdicional === undefined
+      ? undefined
+      : { montoSeniaDevueltaAdicional };
+    return this.http.delete<void>(`${this.baseUrl}/${id}`, { body });
   }
 
   registerDeposit(id: number, monto: number): Observable<ReservationResponse> {
     return this.http.post<ReservationResponse>(`${this.baseUrl}/${id}/deposit`, { monto });
+  }
+
+  confirmReservationManually(id: number): Observable<ReservationResponse> {
+    return this.http.post<ReservationResponse>(`${this.baseUrl}/${id}/confirm`, null);
   }
 
   completePayment(id: number): Observable<ReservationResponse> {

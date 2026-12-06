@@ -27,6 +27,7 @@ export default defineConfig({
       slowMo: Number(process.env.PLAYWRIGHT_SLOW_MO ?? 0)
     },
     baseURL: `http://${angularHost}:${angularPort}`,
+    ...(localStack ? { timezoneId: 'America/Montevideo' } : {}),
     trace: 'retain-on-failure',
     video: 'on'
   },

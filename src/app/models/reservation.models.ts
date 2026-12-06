@@ -14,9 +14,12 @@ export interface ReservationRequest {
   phoneNumber: string;
   departmentId: number;
   precioTotal: number;
-  montoSenia: number;
+  montoSenia?: number;
+  montoSeniaDevueltaAdicional?: number;
+  montoSeniaMinimaAcordada?: number;
   tipoSenia: DepositType;
   estado?: 'PENDING' | 'CONFIRMED';
+  confirmacionManual?: boolean;
 }
 
 export interface ReservationResponse {
@@ -36,6 +39,9 @@ export interface ReservationResponse {
   estadoCarga?: string | null;
   precioTotal: number;
   montoSenia: number;
+  montoSeniaDevuelta?: number;
+  montoSeniaNeta?: number;
+  montoSeniaMinimaAcordada?: number | null;
   tipoSenia?: DepositType;
   cantidadNoches: number;
   departmentId: number;

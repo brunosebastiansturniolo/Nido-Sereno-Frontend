@@ -1,8 +1,9 @@
 # Casos de uso — Nido Sereno
 
 **Estado:** borrador colaborativo; falta revisión del propietario antes de usarlo como contrato de pruebas.  
-**Versión:** 0.1 — 4 de diciembre de 2026  
-**Alcance de esta entrega:** identidad, huéspedes, complejos y departamentos. Los dominios restantes se agregarán en las etapas siguientes.
+**Versión:** 0.2 — 6 de diciembre de 2026
+
+**Alcance de esta entrega:** identidad, huéspedes, complejos, departamentos y ciclo parcial de reservas; estadías, pagos, paneles, administración y tutorial se agregarán en etapas posteriores.
 
 Los criterios `AC-*` son propuestas verificables derivadas de reglas acordadas y del comportamiento observado. Los marcados como «Por validar» se mantienen fuera del contrato de pruebas hasta su aprobación. Las capacidades no implementadas se identifican como brechas, no como pruebas faltantes que puedan pasar sin funcionalidad.
 
@@ -287,14 +288,14 @@ Los criterios `AC-*` son propuestas verificables derivadas de reglas acordadas y
 
 **Actor principal:** owner.  
 **Disparador:** guarda un nuevo departamento o edita uno propio.  
-**Estado:** reglas principales de campos acordadas; hay brechas de validación e historial por resolver, y señas quedan para el dominio de reservas.
+**Estado:** reglas principales de campos y límites de seña acordados; hay brechas de validación e historial por resolver.
 
 **Precondiciones**
 - El owner está autenticado y tiene un complejo propio.
 - Para edición, el departamento existe, no está archivado y pertenece al owner.
 
 **Flujo principal**
-1. El owner ingresa o modifica datos del departamento y selecciona un complejo.
+1. El owner ingresa o modifica datos del departamento, sus configuraciones de seña y selecciona un complejo.
 2. El formulario inicia con una habitación. El sistema valida campos requeridos, nombre único por complejo y que el departamento tenga al menos una habitación.
 3. El sistema guarda y actualiza la lista.
 
@@ -304,6 +305,8 @@ Los criterios `AC-*` son propuestas verificables derivadas de reglas acordadas y
 - A3. El departamento tiene reservas activas o una estadía en curso: no se permite moverlo.
 - A4. El departamento conserva solo reservas/estadías históricas: se permite moverlo, pero las operaciones anteriores siguen atribuidas al complejo donde ocurrieron.
 - A5. Datos inválidos: mostrar errores junto a los campos afectados.
+- A6. El monto fijo de seña supera el precio de una noche o el porcentaje supera el 100%: marcar el campo en rojo, explicar el máximo permitido y bloquear el guardado.
+- A7. Ambos campos de modalidad de seña están vacíos: marcar la sección, explicar que debe configurarse al menos una modalidad y bloquear el guardado.
 
 **Postcondiciones**
 - Éxito: departamento asociado a un complejo propio, sin perder su identidad.
@@ -315,13 +318,18 @@ Los criterios `AC-*` son propuestas verificables derivadas de reglas acordadas y
 | AC-DEP-002 | No se permite guardar otro departamento con el mismo nombre dentro del complejo después de recortar espacios al inicio/final; diferencias de mayúsculas/minúsculas se consideran nombres distintos y los espacios internos se conservan. | Regla acordada; la implementación actual es más restrictiva e ignora mayúsculas; tests a revisar. |
 | AC-DEP-003 | Editar carga valores actuales, muestra modo edición, permite cancelar y confirma éxito; sus cambios se reflejan. | Acordado en interacciones previas; E2E y unitarias existentes. |
 | AC-DEP-004 | Solo se permite mover el departamento sin reservas activas ni estadía en curso; las relaciones históricas siguen atribuidas al complejo original. | Regla acordada; la implementación actual bloquea cualquier relación y no preserva la atribución original, por lo que requiere cambios antes de automatizar el criterio. |
-| AC-DEP-011 | El campo inicia con una habitación; cero no es seleccionable. Si se ingresa un valor menor que uno, el campo se marca en rojo, explica el mínimo y no permite crear ni guardar el departamento. | Regla, valor inicial y feedback acordados; backend/frontend actuales solo validan presencia, falta implementar/verificar el mínimo. |
-| AC-DEP-012 | Un precio por noche igual a cero o negativo marca el campo en rojo, explica que debe ser mayor que cero y no permite crear ni guardar el departamento. | Regla y feedback acordados; el frontend aplica límite, el backend no, y falta probar ambos niveles. |
-| AC-DEP-013 | Una superficie igual a cero o negativa marca el campo en rojo, explica que debe ser mayor que cero y no permite crear ni guardar el departamento. | Regla y feedback acordados; UI y backend actuales solo verifican presencia, falta implementar/verificar el mínimo. |
-| AC-DEP-014 | Una cantidad fraccionaria de habitaciones se rechaza; el campo se marca en rojo, explica que solo se aceptan enteros y no permite crear ni guardar. | Regla y feedback acordados; falta verificar y automatizar el escenario. |
-| AC-DEP-015 | Una superficie positiva con decimales, como 42,5 m², se acepta al crear y editar un departamento. | Regla acordada; falta verificar que frontend/backend preserven decimales. |
-| AC-DEP-016 | Un precio con más de dos cifras decimales se marca en rojo, explica la precisión máxima y no permite crear ni guardar el departamento. | Regla y feedback acordados; falta verificar y automatizar el escenario. |
-| AC-DEP-017 | Si falta el nombre del departamento, el campo se marca en rojo, explica que es obligatorio y no permite crear ni guardar. | Regla acordada; feedback transversal acordado; falta verificar y automatizar el escenario. |
+| AC-DEP-011 | El campo inicia con una habitación; cero no es seleccionable. Si se ingresa un valor menor que uno, el campo se marca en rojo, explica el mínimo y no permite crear ni guardar el departamento. | Implementado; unitarias frontend y validación backend dirigidas pasan. |
+| AC-DEP-012 | Un precio por noche igual a cero o negativo marca el campo en rojo, explica que debe ser mayor que cero y no permite crear ni guardar el departamento. | Implementado; validación frontend/backend probada en las suites dirigidas. |
+| AC-DEP-013 | Una superficie igual a cero o negativa marca el campo en rojo, explica que debe ser mayor que cero y no permite crear ni guardar el departamento. | Implementado; validación frontend/backend probada en las suites dirigidas. |
+| AC-DEP-014 | Una cantidad fraccionaria de habitaciones se rechaza; el campo se marca en rojo, explica que solo se aceptan enteros y no permite crear ni guardar. | Implementado; pruebas unitarias frontend y backend pasan. |
+| AC-DEP-015 | Una superficie positiva con decimales, como 42,5 m², se acepta al crear y editar un departamento. | Validado en pruebas frontend/backend dirigidas. |
+| AC-DEP-016 | Un precio con más de dos cifras decimales se marca en rojo, explica la precisión máxima y no permite crear ni guardar el departamento. | Implementado; pruebas frontend/backend dirigidas pasan. |
+| AC-DEP-017 | Si falta el nombre del departamento, el campo se marca en rojo, explica que es obligatorio y no permite crear ni guardar. | Regla y feedback transversal aprobados; pruebas unitarias de campos requeridos pasan. |
+| AC-DEP-018 | El monto fijo de seña no puede superar el precio de una noche; valor superior se marca en rojo, explica el máximo y bloquea crear/guardar en frontend y backend. | Unitarias frontend/backend dirigidas pasan: tope igual permitido y el primer valor superior rechazado. |
+| AC-DEP-019 | El porcentaje de seña no puede superar 100%; valor superior se marca en rojo, explica el máximo y bloquea crear/guardar en frontend y backend. | Unitarias de componente y DTO verifican 100% permitido y 100,01% rechazado. |
+| AC-DEP-020 | El porcentaje de seña acepta hasta dos decimales entre 0% y 100%, inclusive; más de dos decimales o más de 100% se marca en rojo, explica la regla y bloquea crear/guardar. | Pruebas frontend/backend dirigidas de dos decimales y rechazo de más precisión pasan. |
+| AC-DEP-021 | El monto fijo de seña acepta hasta dos decimales y no puede superar el precio de una noche; más de dos decimales o un importe superior se marca en rojo, explica la regla y bloquea guardar. | Pruebas frontend/backend dirigidas de centavos y tope pasan. |
+| AC-DEP-022 | Al crear un departamento ambos campos de seña están vacíos; un cero explícito activa la modalidad y es válido. Guardar sin configurar ninguna marca el error, explica que se requiere una modalidad y es rechazado en backend. | Unitarias frontend/backend aprobadas; E2E dirigido de feedback con campos vacíos y cero explícito 1/1. SQL manual para columna nullable generado; no ejecutado en Neon. |
 
 ## UC-DEP-02 — Pausar y reactivar un departamento
 
@@ -389,7 +397,7 @@ Los criterios `AC-*` son propuestas verificables derivadas de reglas acordadas y
 
 **Actor principal:** owner.  
 **Disparador:** envía el formulario de una reserva nueva.  
-**Estado:** regla de fecha de check-in acordada; otros límites y reglas del ciclo de reserva quedan por especificar.
+**Estado:** `REQ-RES-001` implementado y verificado; `REQ-RES-002`–`REQ-RES-032` acordados parcialmente; la cobertura está trazada y las brechas/pruebas pendientes se describen por criterio.
 
 **Precondiciones**
 - El owner está autenticado y selecciona un departamento propio disponible.
@@ -397,25 +405,136 @@ Los criterios `AC-*` son propuestas verificables derivadas de reglas acordadas y
 
 **Flujo principal**
 1. El owner ingresa los datos requeridos y elige una fecha de check-in de hoy o posterior.
-2. Completa la salida y demás datos de la reserva según las reglas pendientes de este dominio.
-3. Envía el formulario y el sistema crea la reserva si las validaciones están satisfechas.
+2. Completa la salida; si el check-in y check-out son el mismo día, indica horas y el check-out debe ser posterior al check-in. Esa reserva tiene precio de una noche completa.
+3. Si el departamento tiene porcentaje y monto fijo configurados, el owner elige una modalidad. Si tiene solo una, el sistema la selecciona automáticamente y no permite cambiarla.
+4. Envía el formulario y el sistema crea la reserva si las validaciones están satisfechas.
 
 **Alternativas y errores**
 - A1. Check-in anterior a la fecha local del dispositivo: marcar el campo de fecha en rojo, explicar que no se crean reservas con fechas pasadas y bloquear el envío; la llegada pasada se registra mediante el flujo de estadía retroactiva.
+- A2. El departamento ya tiene una reserva pendiente de seña que se solapa con las fechas solicitadas: rechazar la nueva reserva y explicar el conflicto; la reserva pendiente también ocupa disponibilidad.
+- A3. El horario del check-in solicitado se superpone con una ocupación existente: rechazar la reserva e informar que el departamento sigue ocupado. Si el check-in coincide exactamente con el horario de check-out anterior, no hay superposición y se calcula un margen de cero.
+- A4. Check-in y check-out son el mismo día: aceptar solo si la hora de salida es posterior a la hora de llegada; calcular el total como una noche completa. Si las horas son iguales o la salida es anterior, marcar el error y explicar el motivo.
+- A5. La seña mínima de la modalidad elegida supera el precio total de la reserva: marcar el campo/modalidad en rojo, explicar el límite e impedir crear o guardar la edición; la API también rechaza el valor.
 
 **Postcondiciones**
 - Éxito: la reserva queda creada para el departamento seleccionado.
 - Error: no se persiste una reserva con check-in anterior a hoy.
+- Error: no se crea ni edita una reserva si el mínimo de seña elegido supera su precio total.
 
 | Criterio | Resultado verificable | Estado / evidencia actual |
 |---|---|---|
-| AC-RES-001 | Una fecha de check-in anterior al día local del dispositivo se rechaza en frontend y backend; la UI marca la fecha en rojo, explica la regla y no envía la reserva. | Regla acordada; falta especificar cómo el backend recibe la zona del dispositivo antes de automatizar el criterio de servidor. |
+| AC-RES-001 | Una fecha de check-in anterior al día local del dispositivo se rechaza en frontend y backend; la UI marca la fecha en rojo, explica la regla y no envía la reserva. | Acordado, implementado y verificado: `reservations.spec.ts` 28/28 y `ReservationServiceTest` 37/37 (6-dic); E2E `TC-RES-001-E2E` 1/1 en ejecución dirigida previa. El E2E comprueba rechazo visual y HTTP 400 de la API. |
+| AC-RES-002 | Una reserva pendiente de completar la seña mínima bloquea las mismas fechas y departamento; al intentar crear otra reserva solapada, el sistema la rechaza y explica el conflicto. | El E2E `workflow.local.spec.ts` comprueba explícitamente el estado «Pendiente» y el conflicto; su resultado individual no está separado del global 57/74. |
+| AC-RES-003 | Al cancelar una reserva pendiente o confirmada que aún no tiene check-in, el mismo departamento puede reservarse inmediatamente para fechas que se solapan con la reserva cancelada. | El E2E cubre cancelación de una reserva pendiente y liberación; falta el escenario equivalente para una reserva confirmada. |
+| AC-RES-005 | Si se selecciona «Monto fijo», una reserva de varias noches exige como seña mínima exactamente el monto configurado en el departamento, sin multiplicarlo por la cantidad de noches. | Regla acordada; implementación local usa el monto una sola vez, pero falta comprobar explícitamente el cálculo con varias noches. |
+| AC-RES-006 | Si se selecciona «Porcentaje», la seña mínima se calcula como el porcentaje configurado del precio total de todas las noches de la reserva. | Regla acordada; implementación local aplica el porcentaje al total, pero falta comprobar explícitamente el cálculo con varias noches. |
+| AC-RES-007 | Los importes de seña se acumulan entre pagos parciales; mientras el neto sea inferior al mínimo la reserva sigue pendiente, y cuando lo alcanza queda confirmada, salvo que el owner la confirme manualmente antes. | `ReservationServiceTest` 37/37 (6-dic) y E2E dirigido cubren pago parcial tras confirmación manual; queda pendiente E2E de parciales que alcanzan el mínimo automáticamente. |
+| AC-RES-008 | Al registrar un pago nuevo, el sistema rechaza el importe que elevaría el neto recibido (recibido menos devuelto) por encima del total vigente; el formulario explica el saldo máximo. Un excedente posterior a una edición se maneja por `AC-RES-012` sin reducir lo recibido automáticamente. | `ReservationServiceTest` cubre saldo neto; falta E2E del pago nuevo posterior a devolución y feedback del saldo restante. |
+| AC-RES-010 | Sin superposición real, la UI muestra rojo para un margen de cero a dos horas, amarillo para más de dos y menos de cuatro, y verde para cuatro o más; todos esos márgenes permiten continuar. | Unitarias `reservations.spec.ts` 28/28 (6-dic) y E2E dirigido de exactamente dos horas 1/1; suite global histórica 57/74. |
+| AC-RES-011 | Cuando las fechas de salida y llegada coinciden, el sistema solicita solo las horas que falten entre las dos reservas; no habilita confirmar hasta que conoce ambas horas y puede calcular el margen. | Regla acordada; el E2E cubre horarios incompletos, pero falta comprobar los casos donde falta solo una hora o ambas. |
+| AC-RES-015 | Si el check-in solicitado ocurre antes del check-out de una ocupación existente, la UI informa el solapamiento e impide crear la reserva; si coincide exactamente con el check-out, permite continuar con margen cero. | Regla acordada; el spec frontend comprueba solapamiento y bloqueo. |
+| AC-RES-016 | Una reserva el mismo día se acepta si el horario de check-out es posterior al check-in y se rechaza si es igual o anterior, con explicación visible del error. | Implementado; `reservations.spec.ts` 28/28 (6-dic) y E2E local de creación válida/límites 2/2. |
+| AC-RES-017 | Una reserva válida de uso diurno tiene como precio total una noche completa al precio del departamento. | Implementado y verificado por E2E dirigido 1/1: una noche, precio completo y request de creación. |
+| AC-RES-018 | Si el departamento tiene una sola modalidad de seña, la reserva la aplica automáticamente y deshabilita el selector; si tiene ambas, permite elegir entre ellas. | E2E dirigido 1/1 comprobó modalidad única de porcentaje y monto fijo, selector bloqueado y tipo en request/response; falta cambio a modalidad única al editar. |
+| AC-RES-019 | Si el porcentaje calculado produce fracciones menores a un centavo, la seña mínima se redondea hacia arriba a dos decimales; por ejemplo, `$33,3333…` se convierte en `$33,34`. | `reservations.spec.ts` 28/28 y `ReservationDepositTypeTest` 3/3 verifican `$33,34`. |
+| AC-RES-020 | Si el mínimo de seña configurado es cero y la reserva se crea sin pagos, su estado inicial es «Pendiente». | Estado inicial acordado; la confirmación posterior está definida en `UC-RES-04` / `AC-RES-021` y falta automatizar. |
+| AC-RES-023 | Si el mínimo de seña elegido supera el precio total de la reserva, el formulario marca el error, explica el límite y no envía; la API rechaza una solicitud equivalente. | Aprobado en frontend (28/28) y `ReservationServiceTest` (37/37, 6-dic); E2E dirigido 1/1. La suite global histórica no se repitió. |
+| AC-RES-024 | Para fechas distintas, el precio total es precio por noche multiplicado por los días entre check-in y check-out; el día de salida no se cobra (por ejemplo, martes a jueves son dos noches). | Regla acordada; falta verificar el conteo y el cálculo total en pruebas frontend/backend/E2E. |
+
+| Margen entre salida y llegada | Feedback visual | ¿Permite continuar? |
+|---|---|---|
+| Menor o igual a 2 horas | Rojo | Sí |
+| Mayor a 2 y menor a 4 horas | Amarillo | Sí |
+| Mayor o igual a 4 horas | Verde | Sí |
+
+| Situación | Resultado |
+|---|---|
+| El nuevo check-in ocurre antes del check-out anterior | Solapamiento real: bloquear |
+| El nuevo check-in coincide exactamente con el check-out anterior | Sin solapamiento; margen cero, rojo y permite continuar |
+
+**Trazabilidad:** `REQ-RES-001` → `UC-RES-01` / `AC-RES-001` → `ReservationsComponent` (`reservations.ts`, `reservations.html`), `ReservationRequest.ownerTimeZone`, `ReservationController` / `ReservationService` (`POST /api/v1/reservations`) → `TC-RES-001-FE`, `TC-RES-001-BE`, `TC-RES-001-E2E` (detalle en [`matriz-trazabilidad.md`](matriz-trazabilidad.md)).
+
+## UC-RES-02 — Cancelar una reserva
+
+**Actor principal:** owner.
+
+**Disparador:** solicita cancelar una reserva pendiente o confirmada antes del check-in.
+
+**Estado:** cancelación permitida para reservas pendientes o confirmadas antes del check-in; registro contable de devolución acordado. Otros detalles de cancelación siguen pendientes.
+
+**Flujo acordado**
+1. El owner solicita cancelar una reserva pendiente o confirmada que todavía no tiene check-in.
+2. El sistema pide confirmar la cancelación. Si el owner la descarta, no cambia reserva, pagos ni disponibilidad.
+3. Si confirma y la reserva tiene una seña pagada, el sistema pregunta cuánto devolvió adicionalmente al huésped en esta cancelación, considerando las devoluciones ya registradas.
+4. El owner indica un importe adicional entre cero y el saldo todavía no devuelto; el sistema lo acumula como información contable de la reserva.
+5. El sistema cancela la reserva, libera inmediatamente las fechas del departamento y muestra el resumen contable actualizado: total recibido, total devuelto y neto.
+6. La aplicación no procesa ni transfiere dinero; el importe declarado solo registra lo que ocurrió fuera del sistema.
+
+| Criterio | Resultado verificable | Estado / evidencia actual |
+|---|---|---|
+| AC-RES-004 | Al cancelar una reserva con seña pagada, el owner indica cuánto devolvió adicionalmente en esa cancelación; la aplicación lo acumula y presenta por separado total recibido, total devuelto y neto, sin iniciar una transferencia ni devolución automática. | `ReservationServiceTest` cubre acumulación/límites; E2E de cancelación parcial pasó 1/1 y verifica recibido/devuelto/neto. Falta un E2E con varios eventos de devolución. |
+| AC-RES-009 | Cada devolución adicional admite cero o un monto parcial de hasta dos decimales; la suma de todas las devoluciones de la reserva no puede superar lo recibido. Si el nuevo importe excede el saldo aún no devuelto, el sistema explica el límite y no cancela ni guarda el dato inválido. | Unitarias backend y E2E parcial en cancelación/editado aprobados; falta encadenar varios eventos y probar sobrelímite en navegador. |
+
+## UC-RES-03 — Editar una reserva
+
+**Actor principal:** owner.
+
+**Disparador:** solicita editar fechas, departamento, duración o precio de una reserva antes del check-in.
+
+**Estado:** edición y conservación de pagos están implementadas; el tratamiento contable del excedente por cambio de precio está acordado y pendiente de implementación/verificación.
+
+**Flujo acordado para el excedente**
+1. El owner edita fechas, duración, departamento, precio total, cantidades de personas/vehículos o teléfono del reservante antes del check-in. La fecha nueva de check-in debe ser hoy o posterior según la zona local del dispositivo. La reserva guarda al reservante; los huéspedes se registran durante el check-in. El importe ya recibido se muestra de solo lectura.
+2. Si cambia el departamento, el sistema muestra el precio total anterior y el nuevo total calculado; el owner elige uno de esos totales o ingresa un precio manual dentro de su rango permitido.
+3. Si ingresa un precio manual, debe quedar dentro del rango inclusivo entre el total anterior y el nuevo total calculado.
+4. Al cambiar el departamento, el owner define para esa reserva un mínimo propio dentro del rango inclusivo entre el mínimo anterior configurado y el nuevo mínimo calculado, independientemente del precio total elegido y de cuál mínimo sea mayor; no cambia las configuraciones del departamento para futuras reservas. En una edición posterior, se usa como referencia la configuración vigente del departamento, no el mínimo manual anterior.
+5. Si el precio total elegido queda por debajo del neto ya recibido, el sistema calcula el excedente y consulta cuánto devolvió adicionalmente el owner en esta edición.
+6. El owner declara un importe entre cero y el menor valor entre el excedente y el saldo aún no devuelto; la aplicación suma la devolución nueva y conserva separado el total recibido, sin transferir dinero.
+7. El sistema guarda la edición y determina el estado de pago usando el neto recibido menos lo devuelto.
+
+| Criterio | Resultado verificable | Estado / evidencia actual |
+|---|---|---|
+| AC-RES-012 | Si el nuevo precio total queda por debajo del neto recibido, la UI solicita declarar una devolución adicional entre cero y el menor valor entre excedente y saldo aún no devuelto; acumula el retorno y preserva por separado lo recibido, sin procesar dinero. | Unitarias frontend/backend y E2E de edición con devolución parcial aprobados 1/1; falta E2E de devolución sobrelímite y secuencias repetidas. |
+| AC-RES-013 | Después de registrar una devolución, la reserva se confirma o permanece pendiente según si el neto recibido (recibido menos devuelto) alcanza el mínimo correspondiente al nuevo precio. | Backend calcula estados con neto; E2E verifica neto/persistencia en edición, falta caso donde el retorno deje saldo bajo el mínimo y comprueba transición a pendiente. |
+| AC-RES-014 | Al cambiar el departamento, el owner elige el precio anterior, el nuevo precio o un precio manual dentro del rango permitido; independientemente, define el mínimo de seña de esa reserva dentro del rango inclusivo entre el mínimo anterior y el mínimo calculado sobre el total completo del nuevo departamento. Si el nuevo departamento tiene una sola modalidad, la reserva adopta esa modalidad mientras el owner define el mínimo personalizado. Este valor no altera el departamento y una edición posterior vuelve a usar su configuración vigente. | E2E de los tres precios con mínimo personalizado pasó 3/3; selector único está probado en creación, falta cambio a modalidad única al editar y persistencia tras recargar. |
+| AC-RES-022 | Si una reserva confirmada se edita y su neto pagado queda por debajo del nuevo mínimo, vuelve a «Pendiente»; desde allí puede completarse la seña o confirmarse manualmente con la advertencia de `AC-RES-021`. | Regla acordada; el E2E actual cubre cambio de departamento, estado pendiente y pago adicional, pero no está trazado explícitamente. |
+| AC-RES-025 | En edición, el nombre del reservante permanece de solo lectura y solo el teléfono puede cambiarse; el nuevo teléfono no puede quedar vacío. La UI advierte que el número anterior será reemplazado y exige confirmación; al cancelar esa advertencia restaura el teléfono anterior y conserva los demás cambios. | E2E dirigido de edición de duración pasó 1/1; comprobó aviso, restauración del número, preservación de duración y persistencia del número nuevo. |
+| AC-RES-026 | Al cambiar de departamento, el precio manual debe quedar dentro del intervalo inclusivo entre el total anterior y el nuevo cálculo; los extremos se aceptan y cualquier valor inferior o superior se rechaza con explicación. | Unitarias frontend/backend de límites implementadas; falta E2E de valores fuera del intervalo y feedback. |
+| AC-RES-027 | Al iniciar la cancelación, la UI exige confirmación. Si el owner cancela el diálogo, no se cancela ni se modifican pagos o disponibilidad; si confirma, sigue el flujo contable y libera las fechas. | Regla acordada; el E2E actual muestra un diálogo, pero falta verificar explícitamente la salida de cancelar. |
+| AC-RES-028 | Si una reserva de varias noches no tiene horarios seleccionados, check-in/check-out quedan sin hora; las sugerencias `13:00`/`10:00` no se envían ni guardan automáticamente. | Regla acordada; hay E2E de horarios, falta comprobar explícitamente que la sugerencia no se persiste. |
+| AC-RES-029 | Si la fecha de check-in de una reserva es anterior al día local del owner, se bloquea toda edición; la UI mantiene «Editar» visible pero deshabilitado y explica el motivo. Durante la gracia indica que la fecha ya pasó; cuando el estado sea «Desatendida», la explicación nombra ese estado. La API rechaza cualquier actualización. | `reservations.spec.ts` (28/28) verifica botón deshabilitado, mensaje durante la gracia y aviso `UNATTENDED`; `ReservationServiceTest` (37/37) verifica el rechazo backend. E2E dirigido «bloquea editar el check-in a una fecha pasada y la API rechaza el cambio»: **1/1 aprobada** (6-dic), con feedback visual y respuesta HTTP 400. |
+| AC-RES-030 | Al editar una reserva antes del check-in, el owner puede cambiar la cantidad de personas; el nuevo valor queda guardado en la reserva. | E2E de edición de duración verifica nuevo número de personas y persistencia en respuesta; dirigido 1/1. |
+| AC-RES-031 | Al editar una reserva antes del check-in, el owner puede cambiar la cantidad de vehículos; el nuevo valor queda guardado en la reserva. | E2E de edición de duración verifica nuevo número de vehículos y persistencia en respuesta; dirigido 1/1. |
+| AC-RES-032 | Al editar una reserva, el monto de seña ya recibido se muestra de solo lectura; el formulario no lo envía para modificar y el backend conserva el valor persistido. Pagos posteriores se anotan por «Señar». | Unitarias frontend 28/28 y `ReservationServiceTest` 37/37 (6-dic); E2E de edición 1/1 verifica campo read-only y persistencia del pago. |
+
+## UC-RES-04 — Confirmar manualmente una reserva pendiente
+
+**Actor principal:** owner.
+
+**Disparador:** decide confirmar una reserva que sigue pendiente.
+
+**Estado:** confirmación manual implementada y verificada con pruebas unitarias y E2E dirigidos; queda pendiente repetir la suite global.
+
+**Precondiciones**
+- La reserva está pendiente, no tiene check-in registrado y todavía no figura como «Desatendida»; puede estar dentro del día de gracia.
+
+**Flujo acordado**
+1. El owner solicita confirmar una reserva pendiente.
+2. Si el neto pagado no alcanza el mínimo, el sistema muestra cuánto falta e informa que la confirmación se realizará sin completar la seña.
+3. El owner confirma explícitamente la excepción.
+4. El sistema cambia el estado de la reserva a «Confirmada» sin crear un pago ni transferir dinero.
+5. Si después se registra un pago parcial, «Señar» sigue disponible mientras haya saldo; se actualiza el importe contable y la reserva se mantiene confirmada, aunque el total siga por debajo del mínimo.
+
+| Criterio | Resultado verificable | Estado / evidencia actual |
+|---|---|---|
+| AC-RES-021 | Una reserva pendiente puede confirmarse manualmente aunque su seña sea cero o inferior al mínimo, mientras no figure como «Desatendida» y no tenga check-in; también puede confirmarse durante el día de gracia. Antes de hacerlo, se informa el faltante y se exige confirmación explícita. La operación cambia el estado, no el importe pagado; «Señar» sigue disponible mientras haya saldo y pagos parciales posteriores no revierten la confirmación. | Implementado; unitarias frontend 28/28 y backend 37/37 (6-dic); E2E manual dirigido 1/1. |
 
 ## Pendientes antes de crear pruebas de contrato
 
-1. Revisar y aprobar el borrador completo de identidad, huéspedes, complejos y departamentos; las decisiones ya conversadas aún no se consideran contrato hasta esa revisión.
-2. Verificar que el backend asigne solo rol Owner en el registro y aplique autorización por owner a cada recurso.
-3. Alinear los estados exactos de reservas/estadías que bloquean movimientos y archivos con los casos de uso de esos dominios.
-4. Registrar como brechas técnicas la edición/archivo de complejos, la validación de departamentos y el movimiento de departamentos con preservación de su complejo histórico; no alterar código funcional sin autorización.
-5. Mantener el flujo de suplantación de identidad para la etapa de check-in, como indicó el propietario.
-6. Completar la matriz `REQ/UC/AC → componente/API → TC` después de acordar los dominios restantes.
+1. Los criterios de reservas acordados en `REQ-RES-001`–`REQ-RES-032` se pueden convertir en contrato de pruebas; los detalles aún abiertos y las brechas están identificados en los casos de uso.
+2. En el Paso 4, especificar la advertencia y resultado cuando la cantidad real de personas durante el check-in difiera de la cantidad reservada.
+3. Verificar que el backend asigne solo rol Owner en el registro y aplique autorización por owner a cada recurso.
+4. Alinear los estados exactos de reservas/estadías que bloquean movimientos y archivos con los casos de uso de esos dominios.
+5. Registrar como brechas técnicas la edición/archivo de complejos, la validación de departamentos y el movimiento de departamentos con preservación de su complejo histórico; no alterar código funcional fuera de las correcciones expresamente autorizadas.
+6. Mantener el flujo de suplantación de identidad para la etapa de check-in, como indicó el propietario.
+7. Completar la matriz `REQ/UC/AC → componente/API → TC` para los dominios restantes.

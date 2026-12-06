@@ -49,35 +49,47 @@
       </div>
       <div>
         <label class="block text-sm font-medium text-gray-700 mb-1">Habitaciones</label>
-        <input formControlName="numeroHabitaciones" type="number" class="w-full px-3 lg:px-4 py-2.5 lg:py-2 border rounded-lg placeholder:text-gray-400 placeholder:italic text-base lg:text-sm" placeholder="Ej: 2" />
+        <input formControlName="numeroHabitaciones" type="number" min="1" step="1" [class.border-red-500]="createForm.get('numeroHabitaciones')?.touched && createForm.get('numeroHabitaciones')?.invalid" [attr.aria-invalid]="createForm.get('numeroHabitaciones')?.touched && createForm.get('numeroHabitaciones')?.invalid" class="w-full px-3 lg:px-4 py-2.5 lg:py-2 border rounded-lg placeholder:text-gray-400 placeholder:italic text-base lg:text-sm" placeholder="Ej: 2" />
         <p *ngIf="createForm.get('numeroHabitaciones')?.touched && createForm.get('numeroHabitaciones')?.errors?.['required']" class="text-red-500 text-xs mt-1">El número de habitaciones es obligatorio.</p>
+        <p *ngIf="createForm.get('numeroHabitaciones')?.touched && createForm.get('numeroHabitaciones')?.errors?.['min']" class="text-red-500 text-xs mt-1">Al menos una habitación.</p>
+        <p *ngIf="createForm.get('numeroHabitaciones')?.touched && createForm.get('numeroHabitaciones')?.errors?.['wholeNumber']" class="text-red-500 text-xs mt-1">La cantidad de habitaciones debe ser un número entero.</p>
       </div>
       <div>
         <label class="block text-sm font-medium text-gray-700 mb-1">Precio/noche ($)</label>
-        <input formControlName="precioPorNoche" type="number" min="0.01" step="0.01" class="w-full px-3 lg:px-4 py-2.5 lg:py-2 border rounded-lg placeholder:text-gray-400 placeholder:italic text-base lg:text-sm" placeholder="Ej: 15000" />
+        <input formControlName="precioPorNoche" type="number" min="0.01" step="0.01" [class.border-red-500]="createForm.get('precioPorNoche')?.touched && createForm.get('precioPorNoche')?.invalid" [attr.aria-invalid]="createForm.get('precioPorNoche')?.touched && createForm.get('precioPorNoche')?.invalid" class="w-full px-3 lg:px-4 py-2.5 lg:py-2 border rounded-lg placeholder:text-gray-400 placeholder:italic text-base lg:text-sm" placeholder="Ej: 15000" />
         <p *ngIf="createForm.get('precioPorNoche')?.touched && createForm.get('precioPorNoche')?.errors?.['required']" class="text-red-500 text-xs mt-1">El precio por noche es obligatorio.</p>
         <p *ngIf="createForm.get('precioPorNoche')?.touched && createForm.get('precioPorNoche')?.errors?.['min']" class="text-red-500 text-xs mt-1">El precio por noche debe ser mayor a $0.</p>
+        <p *ngIf="createForm.get('precioPorNoche')?.touched && createForm.get('precioPorNoche')?.errors?.['maxTwoDecimals']" class="text-red-500 text-xs mt-1">El precio por noche admite hasta dos decimales.</p>
       </div>
       <div>
         <label class="block text-sm font-medium text-gray-700 mb-1">Seña mínima por porcentaje del total (%)</label>
-        <input formControlName="porcentajeSeniaRequerida" (focus)="onNumericFieldFocus('porcentajeSeniaRequerida')" (blur)="onNumericFieldBlur('porcentajeSeniaRequerida')" type="number" min="0" max="100" step="0.01" class="w-full px-3 lg:px-4 py-2.5 lg:py-2 border rounded-lg placeholder:text-gray-400 placeholder:italic text-base lg:text-sm" placeholder="Ej: 20" />
+        <input formControlName="porcentajeSeniaRequerida" type="number" min="0" max="100" step="0.01"
+          [class.border-red-500]="(createForm.get('porcentajeSeniaRequerida')?.touched && createForm.get('porcentajeSeniaRequerida')?.invalid) || (createForm.errors?.['atLeastOneDepositType'] && createForm.get('porcentajeSeniaRequerida')?.touched)"
+          [attr.aria-invalid]="(createForm.get('porcentajeSeniaRequerida')?.touched && createForm.get('porcentajeSeniaRequerida')?.invalid) || (createForm.errors?.['atLeastOneDepositType'] && createForm.get('porcentajeSeniaRequerida')?.touched)"
+          class="w-full px-3 lg:px-4 py-2.5 lg:py-2 border rounded-lg placeholder:text-gray-400 placeholder:italic text-base lg:text-sm" placeholder="Dejalo vacío si no configurás este tipo" />
         <p class="text-xs text-gray-400 mt-1">Se calcula sobre el precio total de la reserva.</p>
-        <p *ngIf="createForm.get('porcentajeSeniaRequerida')?.touched && createForm.get('porcentajeSeniaRequerida')?.errors?.['required']" class="text-red-500 text-xs mt-1">Ingresá el porcentaje mínimo.</p>
         <p *ngIf="createForm.get('porcentajeSeniaRequerida')?.touched && (createForm.get('porcentajeSeniaRequerida')?.errors?.['min'] || createForm.get('porcentajeSeniaRequerida')?.errors?.['max'])" class="text-red-500 text-xs mt-1">Ingresá un porcentaje entre 0 y 100.</p>
+        <p *ngIf="createForm.get('porcentajeSeniaRequerida')?.touched && createForm.get('porcentajeSeniaRequerida')?.errors?.['maxTwoDecimals']" class="text-red-500 text-xs mt-1">El porcentaje solo admite hasta dos decimales.</p>
       </div>
       <div>
         <label class="block text-sm font-medium text-gray-700 mb-1">Monto fijo en pesos ARS ($)</label>
-        <input formControlName="montoSeniaRequerida" (focus)="onNumericFieldFocus('montoSeniaRequerida')" (blur)="onNumericFieldBlur('montoSeniaRequerida')" type="number" min="0" step="0.01" [max]="createForm.get('precioPorNoche')?.value ?? null" class="w-full px-3 lg:px-4 py-2.5 lg:py-2 border rounded-lg placeholder:text-gray-400 placeholder:italic text-base lg:text-sm" placeholder="Ej: 15000" />
+        <input formControlName="montoSeniaRequerida" type="number" min="0" step="0.01" [max]="createForm.get('precioPorNoche')?.value ?? null"
+          [class.border-red-500]="(createForm.get('montoSeniaRequerida')?.touched && createForm.get('montoSeniaRequerida')?.invalid) || (createForm.errors?.['fixedDepositExceedsPrice'] && (createForm.get('montoSeniaRequerida')?.touched || createForm.get('precioPorNoche')?.touched)) || (createForm.errors?.['atLeastOneDepositType'] && createForm.get('montoSeniaRequerida')?.touched)"
+          [attr.aria-invalid]="(createForm.get('montoSeniaRequerida')?.touched && createForm.get('montoSeniaRequerida')?.invalid) || (createForm.errors?.['fixedDepositExceedsPrice'] && (createForm.get('montoSeniaRequerida')?.touched || createForm.get('precioPorNoche')?.touched)) || (createForm.errors?.['atLeastOneDepositType'] && createForm.get('montoSeniaRequerida')?.touched)"
+          class="w-full px-3 lg:px-4 py-2.5 lg:py-2 border rounded-lg placeholder:text-gray-400 placeholder:italic text-base lg:text-sm" placeholder="Dejalo vacío si no configurás este tipo" />
         <p class="text-xs text-gray-400 mt-1">Ingresá un importe igual o menor al precio de una noche.</p>
         <p *ngIf="getFixedDepositPercentage() !== null" class="text-xs text-blue-600 mt-1">Equivale al {{ getFixedDepositPercentage() | number:'1.0-2' }}% del precio de una noche.</p>
         <p *ngIf="createForm.get('montoSeniaRequerida')?.touched && createForm.get('montoSeniaRequerida')?.errors?.['required']" class="text-red-500 text-xs mt-1">Ingresá el monto fijo mínimo.</p>
         <p *ngIf="createForm.get('montoSeniaRequerida')?.touched && createForm.get('montoSeniaRequerida')?.errors?.['min']" class="text-red-500 text-xs mt-1">El importe no puede ser negativo.</p>
+        <p *ngIf="createForm.get('montoSeniaRequerida')?.touched && createForm.get('montoSeniaRequerida')?.errors?.['maxTwoDecimals']" class="text-red-500 text-xs mt-1">El monto fijo solo admite hasta dos decimales.</p>
+        <p *ngIf="createForm.errors?.['atLeastOneDepositType'] && (createForm.get('porcentajeSeniaRequerida')?.touched || createForm.get('montoSeniaRequerida')?.touched)" class="text-red-500 text-xs mt-1">Configurá al menos una modalidad de seña; si el valor es cero, ingresá 0 explícitamente.</p>
         <p *ngIf="createForm.errors?.['fixedDepositExceedsPrice'] && (createForm.get('montoSeniaRequerida')?.touched || createForm.get('precioPorNoche')?.touched)" class="text-red-500 text-xs mt-1">El importe de la seña no puede superar el precio de una noche (${{ createForm.get('precioPorNoche')?.value }}).</p>
       </div>
       <div>
         <label class="block text-sm font-medium text-gray-700 mb-1">Tamaño (m²)</label>
-        <input formControlName="tamañoM2" type="number" class="w-full px-3 lg:px-4 py-2.5 lg:py-2 border rounded-lg placeholder:text-gray-400 placeholder:italic text-base lg:text-sm" placeholder="Ej: 65" />
+        <input formControlName="tamañoM2" type="number" min="0.01" step="any" [class.border-red-500]="createForm.get('tamañoM2')?.touched && createForm.get('tamañoM2')?.invalid" [attr.aria-invalid]="createForm.get('tamañoM2')?.touched && createForm.get('tamañoM2')?.invalid" class="w-full px-3 lg:px-4 py-2.5 lg:py-2 border rounded-lg placeholder:text-gray-400 placeholder:italic text-base lg:text-sm" placeholder="Ej: 65" />
         <p *ngIf="createForm.get('tamañoM2')?.touched && createForm.get('tamañoM2')?.errors?.['required']" class="text-red-500 text-xs mt-1">El tamaño en m² es obligatorio.</p>
+        <p *ngIf="createForm.get('tamañoM2')?.touched && createForm.get('tamañoM2')?.errors?.['min']" class="text-red-500 text-xs mt-1">La superficie debe ser mayor que cero.</p>
       </div>
       <div>
         <label class="block text-sm font-medium text-gray-700 mb-1">Complejo</label>
@@ -138,7 +150,8 @@
               <span class="px-2 py-1 bg-purple-50 rounded text-purple-600"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-building"></use></svg> {{ d.complexNombre || 'Sin complejo asignado' }}</span>
               <span class="px-2 py-1 bg-gray-100 rounded text-gray-600"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-bed"></use></svg> {{ d.numeroHabitaciones }} hab</span>
               <span class="px-2 py-1 bg-emerald-50 rounded text-emerald-600">$ {{ d.precioPorNoche }}/noche</span>
-              <span class="px-2 py-1 bg-blue-50 rounded text-blue-600">Seña mínima: {{ d.porcentajeSeniaRequerida }}% del total · ${{ d.montoSeniaRequerida || 0 }} fijo</span>
+              <span *ngIf="d.porcentajeSeniaRequerida !== null && d.porcentajeSeniaRequerida !== undefined" class="px-2 py-1 bg-blue-50 rounded text-blue-600">Seña: {{ d.porcentajeSeniaRequerida }}% del total</span>
+              <span *ngIf="d.montoSeniaRequerida !== null && d.montoSeniaRequerida !== undefined" class="px-2 py-1 bg-blue-50 rounded text-blue-600">Seña fija: ${{ d.montoSeniaRequerida }}</span>
               <span [class]="d.tieneCocina ? 'px-2 py-1 bg-amber-50 rounded text-amber-600' : 'px-2 py-1 bg-gray-100 rounded text-gray-600'">
                 <svg *ngIf="d.tieneCocina" class="mr-1 inline-block size-[1em] align-[-0.125em]" aria-hidden="true"><use href="nido-sereno-icons.svg#icon-cooking-pot"></use></svg>
                 {{ d.tieneCocina ? 'Cocina' : 'Sin cocina' }}

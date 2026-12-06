@@ -246,8 +246,97 @@ describe('DepartmentsComponent filters and pause confirmation', () => {
     expect(fixture.componentInstance.getFixedDepositPercentage()).toBe(50);
     expect(fixture.nativeElement.textContent).toContain('Equivale al 50% del precio de una noche.');
 
+    fixture.componentInstance.createForm.get('montoSeniaRequerida')?.setValue(80_000);
+    expect(fixture.componentInstance.createForm.errors?.['fixedDepositExceedsPrice']).toBeUndefined();
     fixture.componentInstance.createForm.get('montoSeniaRequerida')?.setValue(80_001);
     expect(fixture.componentInstance.createForm.errors?.['fixedDepositExceedsPrice']).toBeTrue();
+  });
+
+  it('starts both deposit settings empty and requires at least one configured mode', () => {
+    const fixture = TestBed.createComponent(DepartmentsComponent);
+    fixture.detectChanges();
+    const form = fixture.componentInstance.createForm;
+    const percentage = form.get('porcentajeSeniaRequerida')!;
+    const fixedAmount = form.get('montoSeniaRequerida')!;
+
+    expect(percentage.value).toBeNull();
+    expect(fixedAmount.value).toBeNull();
+    percentage.markAsTouched();
+    fixedAmount.markAsTouched();
+    fixture.detectChanges();
+    expect(form.errors?.['atLeastOneDepositType']).toBeTrue();
+    expect(fixture.nativeElement.textContent).toContain('Configurá al menos una modalidad de seña;');
+
+    percentage.setValue(0);
+    expect(form.errors?.['atLeastOneDepositType']).toBeUndefined();
+    expect(fixedAmount.value).toBeNull();
+  });
+
+  it('marks a deposit percentage with more than two decimals invalid', () => {
+    const fixture = TestBed.createComponent(DepartmentsComponent);
+    fixture.detectChanges();
+    const percentage = fixture.componentInstance.createForm.get('porcentajeSeniaRequerida')!;
+    percentage.setValue(12.345);
+    percentage.markAsTouched();
+    fixture.detectChanges();
+
+    expect(percentage.hasError('maxTwoDecimals')).toBeTrue();
+    expect((fixture.nativeElement.querySelector('input[formcontrolname="porcentajeSeniaRequerida"]') as HTMLInputElement)
+      .classList.contains('border-red-500')).toBeTrue();
+    expect(fixture.nativeElement.textContent).toContain('El porcentaje solo admite hasta dos decimales.');
+
+    percentage.setValue(100);
+    fixture.detectChanges();
+    expect(percentage.valid).toBeTrue();
+  });
+
+  it('allows exactly one hundred percent and explains a higher deposit percentage', () => {
+    const fixture = TestBed.createComponent(DepartmentsComponent);
+    fixture.detectChanges();
+    const percentage = fixture.componentInstance.createForm.get('porcentajeSeniaRequerida')!;
+    percentage.setValue(100);
+    expect(percentage.valid).toBeTrue();
+
+    percentage.setValue(100.01);
+    percentage.markAsTouched();
+    fixture.detectChanges();
+
+    expect(percentage.hasError('max')).toBeTrue();
+    expect((fixture.nativeElement.querySelector('input[formcontrolname="porcentajeSeniaRequerida"]') as HTMLInputElement)
+      .classList.contains('border-red-500')).toBeTrue();
+    expect(fixture.nativeElement.textContent).toContain('Ingresá un porcentaje entre 0 y 100.');
+  });
+
+  it('marks and explains a fixed deposit amount above the nightly price', () => {
+    const fixture = TestBed.createComponent(DepartmentsComponent);
+    fixture.detectChanges();
+    fixture.componentInstance.createForm.patchValue({
+      precioPorNoche: 80_000,
+      montoSeniaRequerida: 80_001
+    } as any);
+    const amount = fixture.componentInstance.createForm.get('montoSeniaRequerida')!;
+    amount.markAsTouched();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.createForm.errors?.['fixedDepositExceedsPrice']).toBeTrue();
+    expect((fixture.nativeElement.querySelector('input[formcontrolname="montoSeniaRequerida"]') as HTMLInputElement)
+      .classList.contains('border-red-500')).toBeTrue();
+    expect(fixture.nativeElement.textContent).toContain('Ingresá un importe igual o menor al precio de una noche.');
+  });
+
+  it('marks a fixed deposit amount with more than two decimals invalid', () => {
+    const fixture = TestBed.createComponent(DepartmentsComponent);
+    fixture.detectChanges();
+    fixture.componentInstance.createForm.patchValue({ precioPorNoche: 80_000 } as any);
+    const fixedAmount = fixture.componentInstance.createForm.get('montoSeniaRequerida')!;
+    fixedAmount.setValue(12_345.678);
+    fixedAmount.markAsTouched();
+    fixture.detectChanges();
+
+    expect(fixedAmount.hasError('maxTwoDecimals')).toBeTrue();
+    expect((fixture.nativeElement.querySelector('input[formcontrolname="montoSeniaRequerida"]') as HTMLInputElement)
+      .classList.contains('border-red-500')).toBeTrue();
+    expect(fixture.nativeElement.textContent).toContain('El monto fijo solo admite hasta dos decimales.');
   });
 
   it('renders a strong visible style for the active department filter tag', () => {

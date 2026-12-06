@@ -73,14 +73,36 @@ export class DepartmentsComponent implements OnInit {
     return this.allDepartmentsSelected;
   }
 
+  private validateTwoDecimalPlaces = (control: AbstractControl): ValidationErrors | null => {
+    if (control.value === null || control.value === undefined || control.value === '') return null;
+    const value = Number(control.value);
+    if (!Number.isFinite(value)) return null;
+    const scaledValue = value * 100;
+    const tolerance = Number.EPSILON * Math.max(1, Math.abs(scaledValue));
+    return Math.abs(scaledValue - Math.round(scaledValue)) > tolerance ? { maxTwoDecimals: true } : null;
+  };
+
+  private validateWholeNumber = (control: AbstractControl): ValidationErrors | null => {
+    if (control.value === null || control.value === undefined || control.value === '') return null;
+    return Number.isInteger(Number(control.value)) ? null : { wholeNumber: true };
+  };
+
+  private validateAtLeastOneDepositType = (group: AbstractControl): ValidationErrors | null => {
+    const percentage = group.get('porcentajeSeniaRequerida')?.value;
+    const fixedAmount = group.get('montoSeniaRequerida')?.value;
+    const hasPercentage = percentage !== null && percentage !== undefined && percentage !== '';
+    const hasFixedAmount = fixedAmount !== null && fixedAmount !== undefined && fixedAmount !== '';
+    return hasPercentage || hasFixedAmount ? null : { atLeastOneDepositType: true };
+  };
+
   createForm = this.fb.group({
     nombre: ['', Validators.required],
-    numeroHabitaciones: [null, Validators.required],
-    precioPorNoche: [null, [Validators.required, Validators.min(0.01)]],
-    porcentajeSeniaRequerida: [0, [Validators.required, Validators.min(0), Validators.max(100)]],
-    montoSeniaRequerida: [0, [Validators.required, Validators.min(0)]],
+    numeroHabitaciones: [1, [Validators.required, Validators.min(1), this.validateWholeNumber]],
+    precioPorNoche: [null, [Validators.required, Validators.min(0.01), this.validateTwoDecimalPlaces]],
+    porcentajeSeniaRequerida: [null as number | null, [Validators.min(0), Validators.max(100), this.validateTwoDecimalPlaces]],
+    montoSeniaRequerida: [null as number | null, [Validators.min(0), this.validateTwoDecimalPlaces]],
     baseCalculoSenia: ['RESERVATION_TOTAL', Validators.required],
-    tamañoM2: [null, Validators.required],
+    tamañoM2: [null, [Validators.required, Validators.min(0.01)]],
     incluyeCochera: [false],
     incluyeDesayuno: [false],
     tieneCocina: [false],
@@ -88,6 +110,7 @@ export class DepartmentsComponent implements OnInit {
     tienePileta: [false],
     complexId: [null, Validators.required]
   }, { validators: [
+    this.validateAtLeastOneDepositType,
     this.validateNightDepositAmount,
     (group: AbstractControl) => this.validateUniqueDepartmentName(group)
   ] });
@@ -98,6 +121,9 @@ export class DepartmentsComponent implements OnInit {
     this.loadReservations();
     this.loadActiveStays();
     this.createForm.get('montoSeniaRequerida')?.valueChanges.subscribe(() => {
+      this.createForm.updateValueAndValidity({ emitEvent: false });
+    });
+    this.createForm.get('porcentajeSeniaRequerida')?.valueChanges.subscribe(() => {
       this.createForm.updateValueAndValidity({ emitEvent: false });
     });
     this.createForm.get('precioPorNoche')?.valueChanges.subscribe(() => {
@@ -240,8 +266,8 @@ export class DepartmentsComponent implements OnInit {
       nombre: formVal.nombre || '',
       numeroHabitaciones: formVal.numeroHabitaciones || 0,
       precioPorNoche: formVal.precioPorNoche || 0,
-      porcentajeSeniaRequerida: formVal.porcentajeSeniaRequerida ?? 0,
-      montoSeniaRequerida: formVal.montoSeniaRequerida ?? 0,
+      porcentajeSeniaRequerida: formVal.porcentajeSeniaRequerida ?? null,
+      montoSeniaRequerida: formVal.montoSeniaRequerida ?? null,
       baseCalculoSenia: (formVal.baseCalculoSenia || 'RESERVATION_TOTAL') as DepositCalculationBase,
       tamañoM2: formVal.tamañoM2 || 0,
       incluyeCochera: formVal.incluyeCochera || false,
@@ -287,10 +313,7 @@ export class DepartmentsComponent implements OnInit {
       precioPorNoche: department.precioPorNoche,
       porcentajeSeniaRequerida: department.porcentajeSeniaRequerida,
       baseCalculoSenia: department.baseCalculoSenia,
-      montoSeniaRequerida: department.montoSeniaRequerida
-        ?? (department.baseCalculoSenia === 'NIGHT_PRICE'
-          ? department.precioPorNoche * department.porcentajeSeniaRequerida / 100
-          : 0),
+      montoSeniaRequerida: department.montoSeniaRequerida,
       tamañoM2: department.tamañoM2,
       incluyeCochera: department.incluyeCochera,
       incluyeDesayuno: department.incluyeDesayuno,
@@ -304,24 +327,14 @@ export class DepartmentsComponent implements OnInit {
       .querySelector<HTMLInputElement>('#department-name')?.focus({ preventScroll: true });
   }
 
-  onNumericFieldFocus(controlName: 'porcentajeSeniaRequerida' | 'montoSeniaRequerida'): void {
-    const control = this.createForm.get(controlName);
-    if (control?.value === 0) control.setValue(null);
-  }
-
-  onNumericFieldBlur(controlName: 'porcentajeSeniaRequerida' | 'montoSeniaRequerida'): void {
-    const control = this.createForm.get(controlName);
-    if (control?.value === null) control.setValue(0);
-  }
-
   cancelEdit(): void {
     this.editingDepartmentId = null;
     this.createForm.reset({
       nombre: '',
       numeroHabitaciones: null,
       precioPorNoche: null,
-      porcentajeSeniaRequerida: 0,
-      montoSeniaRequerida: 0,
+      porcentajeSeniaRequerida: null,
+      montoSeniaRequerida: null,
       baseCalculoSenia: 'RESERVATION_TOTAL',
       tamañoM2: null,
       incluyeCochera: false,
@@ -375,7 +388,9 @@ export class DepartmentsComponent implements OnInit {
   }
 
   getFixedDepositPercentage(): number | null {
-    const amount = Number(this.createForm.get('montoSeniaRequerida')?.value);
+    const rawAmount = this.createForm.get('montoSeniaRequerida')?.value;
+    if (rawAmount === null || rawAmount === undefined) return null;
+    const amount = Number(rawAmount);
     const nightlyPrice = Number(this.createForm.get('precioPorNoche')?.value);
     if (!Number.isFinite(amount) || !Number.isFinite(nightlyPrice) || nightlyPrice <= 0) return null;
     return amount / nightlyPrice * 100;
@@ -395,13 +410,13 @@ export class DepartmentsComponent implements OnInit {
   }
 
   private validateUniqueDepartmentName(group: AbstractControl): ValidationErrors | null {
-    const nombre = String(group.get('nombre')?.value ?? '').trim().toLocaleLowerCase();
+    const nombre = String(group.get('nombre')?.value ?? '').trim();
     const complexId = Number(group.get('complexId')?.value);
     if (!nombre || !complexId) return null;
 
     const duplicate = this.departments.some(department => department.id !== this.editingDepartmentId
       && department.complexId === complexId
-      && department.nombre.trim().toLocaleLowerCase() === nombre);
+      && department.nombre.trim() === nombre);
 
     return duplicate ? { duplicateDepartmentName: true } : null;
   }

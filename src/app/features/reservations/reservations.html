@@ -16,11 +16,13 @@
     <div role="dialog" aria-modal="true" aria-labelledby="deposit-dialog-title" class="bg-white rounded-xl shadow-2xl max-w-lg w-full p-5">
       <h2 id="deposit-dialog-title" class="text-lg font-bold text-gray-800 mb-3">Registrar seña</h2>
       <p class="text-sm text-gray-600 mb-2">Seña mínima para confirmar: ${{ formatAmount(getReservationDepositMinimum(depositReservation)) }}.</p>
-      <p class="text-sm text-gray-600 mb-2">Pagado hasta ahora: ${{ formatAmount(depositReservation.montoSenia || 0) }}.</p>
+      <p class="text-sm text-gray-600 mb-1">Recibido: ${{ formatAmount(depositReservation.montoSenia || 0) }}.</p>
+      <p class="text-sm text-gray-600 mb-1">Devuelto: ${{ formatAmount(depositReservation.montoSeniaDevuelta || 0) }}.</p>
+      <p class="text-sm text-gray-600 mb-2">Neto recibido: ${{ formatAmount(getNetAmountReceived(depositReservation)) }}.</p>
       <p class="text-sm text-amber-700 mb-4">Falta para confirmar: ${{ formatAmount(getDepositRemainingAfterInput()) }}.</p>
       <label class="block text-sm font-medium text-gray-700 mb-1" for="depositAmount">¿Cuánto se señó? ($)</label>
       <input id="depositAmount" name="depositAmount" [(ngModel)]="depositAmount" type="number" min="0.01" step="0.01"
-        [max]="depositReservation.precioTotal - (depositReservation.montoSenia || 0)"
+        [max]="depositReservation.precioTotal - getNetAmountReceived(depositReservation)"
         class="w-full px-3 py-2 border rounded-lg mb-2" />
       <p *ngIf="depositError" class="text-red-600 text-sm mb-3">{{ depositError }}</p>
       <div class="flex gap-2 mt-4">
@@ -37,14 +39,22 @@
       <h2 id="cancel-reservation-title" class="text-lg font-bold text-gray-800">Cancelar reserva</h2>
       <p class="mt-3 text-sm text-gray-700">¿Querés cancelar la reserva de {{ reservationToCancel.firstName }} {{ reservationToCancel.lastName }}?</p>
       <ng-container *ngIf="(reservationToCancel.montoSenia || 0) > 0; else noReservationDeposit">
-        <p class="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">La reserva tiene {{ formatAmount(reservationToCancel.montoSenia || 0) }} abonados. No se realizará una devolución; el importe se conserva como antecedente de la reserva cancelada.</p>
+        <div class="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+          <p>Este dato es solo contable; Nido Sereno no transfiere dinero.</p>
+          <p class="mt-1">Recibido: ${{ formatAmount(reservationToCancel.montoSenia || 0) }} · Devuelto: ${{ formatAmount(reservationToCancel.montoSeniaDevuelta || 0) }} · Neto: ${{ formatAmount(getNetAmountReceived(reservationToCancel)) }}</p>
+        </div>
+        <label for="cancelRefundAmount" class="mt-3 block text-sm font-medium text-gray-700">¿Cuánto devolviste adicionalmente en esta cancelación? ($)</label>
+        <input id="cancelRefundAmount" name="cancelRefundAmount" [(ngModel)]="cancelRefundAmount" type="number" min="0" step="0.01"
+          [max]="getRefundableBalance(reservationToCancel)" class="mt-1 w-full rounded-lg border px-3 py-2" />
+        <p class="mt-1 text-xs text-gray-500">Ingresá 0 si no hubo devolución. El total devuelto no puede superar lo recibido.</p>
+        <p *ngIf="cancelError" role="alert" class="mt-2 text-sm text-red-700">{{ cancelError }}</p>
       </ng-container>
       <ng-template #noReservationDeposit>
         <p class="mt-3 text-sm text-gray-600">Esta reserva no tiene señas registradas.</p>
       </ng-template>
       <div class="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
         <button type="button" (click)="closeCancelModal()" [disabled]="cancellingReservation" class="rounded-lg bg-gray-200 px-4 py-2 font-semibold text-gray-700">Volver sin cancelar</button>
-        <button type="button" (click)="confirmCancelReservation()" [disabled]="cancellingReservation" class="rounded-lg bg-red-600 px-4 py-2 font-semibold text-white">{{ cancellingReservation ? 'Cancelando…' : 'Confirmar cancelación' }}</button>
+        <button type="button" (click)="confirmCancelReservation()" [disabled]="cancellingReservation || ((reservationToCancel.montoSenia || 0) > 0 && cancelRefundAmount === null)" class="rounded-lg bg-red-600 px-4 py-2 font-semibold text-white">{{ cancellingReservation ? 'Cancelando…' : 'Confirmar cancelación' }}</button>
       </div>
     </section>
   </div>
@@ -128,7 +138,7 @@
       </div>
       <div>
         <label class="block text-sm font-medium text-gray-700 mb-1">Teléfono</label>
-        <input formControlName="phoneNumber" class="w-full px-3 lg:px-4 py-2.5 lg:py-2 border rounded-lg placeholder:text-gray-400 placeholder:italic text-base lg:text-sm" placeholder="Ej: 1155551234" />
+        <input formControlName="phoneNumber" [class.border-red-500]="createForm.get('phoneNumber')?.touched && createForm.get('phoneNumber')?.invalid" [attr.aria-invalid]="createForm.get('phoneNumber')?.touched && createForm.get('phoneNumber')?.invalid" class="w-full px-3 lg:px-4 py-2.5 lg:py-2 border rounded-lg placeholder:text-gray-400 placeholder:italic text-base lg:text-sm" placeholder="Ej: 1155551234" />
         <p *ngIf="createForm.get('phoneNumber')?.touched && createForm.get('phoneNumber')?.errors?.['required']" class="text-red-500 text-xs mt-1">El número de teléfono es obligatorio.</p>
       </div>
       <div>
@@ -172,10 +182,14 @@
       </div>
       <div>
         <label class="block text-sm font-medium text-gray-700 mb-1">Tipo de seña mínima</label>
-        <select formControlName="tipoSenia" class="w-full px-3 lg:px-4 py-2.5 lg:py-2 border rounded-lg text-base lg:text-sm">
-          <option value="PERCENTAGE">Porcentaje del total ({{ selectedDepartmentDepositPercentage ?? 0 }}%)</option>
-          <option value="FIXED_AMOUNT">Monto fijo en pesos ARS (${{ selectedDepartmentFixedDeposit ?? 0 }})</option>
+        <select formControlName="tipoSenia" [class.border-red-500]="depositMinimumExceedsTotal"
+          [attr.aria-invalid]="depositMinimumExceedsTotal"
+          [attr.aria-describedby]="depositMinimumExceedsTotal ? 'depositMinimumError' : null"
+          class="w-full px-3 lg:px-4 py-2.5 lg:py-2 border rounded-lg text-base lg:text-sm">
+          <option *ngIf="isDepositTypeConfigured('PERCENTAGE')" value="PERCENTAGE">Porcentaje del total ({{ selectedDepartmentDepositPercentage }}%)</option>
+          <option *ngIf="isDepositTypeConfigured('FIXED_AMOUNT')" value="FIXED_AMOUNT">Monto fijo en pesos ARS (${{ selectedDepartmentFixedDeposit }})</option>
         </select>
+        <p *ngIf="depositMinimumExceedsTotal" id="depositMinimumError" class="mt-1 text-xs text-red-600">La seña mínima no puede superar el precio total de la reserva.</p>
       </div>
       <div>
         <label class="block text-sm font-medium text-gray-700 mb-1">Precio total ($)</label>
@@ -185,7 +199,9 @@
       </div>
       <div>
         <label class="block text-sm font-medium text-gray-700 mb-1">Seña ($)</label>
-        <input formControlName="montoSenia" type="number" min="0" class="w-full px-3 lg:px-4 py-2.5 lg:py-2 border rounded-lg placeholder:text-gray-400 placeholder:italic text-base lg:text-sm" placeholder="Ej: 15000" />
+        <input formControlName="montoSenia" type="number" min="0" [readonly]="editingReservationId !== null"
+          [class.bg-gray-50]="editingReservationId !== null" class="w-full px-3 lg:px-4 py-2.5 lg:py-2 border rounded-lg placeholder:text-gray-400 placeholder:italic text-base lg:text-sm" placeholder="Ej: 15000" />
+        <p *ngIf="editingReservationId !== null" class="text-xs text-gray-500 mt-1">Los pagos registrados no se modifican desde la edición; usá «Señar» para anotar un nuevo pago.</p>
         <p *ngIf="selectedDepartmentDepositPercentage !== null" class="text-xs text-gray-400 mt-1">Mínimo según el tipo elegido: {{ calculatedDepositMinimum === null ? 'calculando…' : '$' + formatAmount(calculatedDepositMinimum) }}. Dejalo en 0 para crearla pendiente.</p>
         <p *ngIf="createForm.get('montoSenia')?.value" class="text-xs text-blue-600 mt-1">Resto a pagar: ${{ (createForm.get('precioTotal')?.value || 0) - (createForm.get('montoSenia')?.value || 0) }}</p>
         <p *ngIf="createForm.get('montoSenia')?.touched && createForm.get('montoSenia')?.errors?.['min']" class="text-red-500 text-xs mt-1">La señal no puede ser negativa.</p>
@@ -209,7 +225,7 @@
         <p *ngIf="success" class="text-emerald-500 text-sm bg-emerald-50 p-2 rounded mb-2"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-check"></use></svg> {{ success }}</p>
         <div class="flex gap-2">
           <button type="button" (click)="onAutoFill()" class="flex-1 bg-amber-400 hover:bg-amber-500 text-amber-900 font-semibold py-2.5 lg:py-2 rounded-lg transition text-base lg:text-sm"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-dice"></use></svg> Rellenar con ejemplo</button>
-          <button type="submit" [disabled]="savingReservation || (createForm.invalid && !getScheduleValidationError())" class="flex-1 bg-emerald-500 hover:bg-emerald-600 disabled:bg-gray-400 text-white font-semibold py-2.5 lg:py-2 rounded-lg transition text-base lg:text-sm">
+          <button type="submit" [disabled]="savingReservation || (createForm.invalid && !getScheduleValidationError()) || depositMinimumExceedsTotal" class="flex-1 bg-emerald-500 hover:bg-emerald-600 disabled:bg-gray-400 text-white font-semibold py-2.5 lg:py-2 rounded-lg transition text-base lg:text-sm">
             {{ savingReservation ? 'Guardando reserva…' : editingReservationId === null ? 'Crear reserva' : 'Guardar cambios' }}
           </button>
           <button *ngIf="editingReservationId !== null" type="button" (click)="cancelEditReservation()" [disabled]="savingReservation" class="flex-1 bg-gray-200 hover:bg-gray-300 disabled:opacity-50 text-gray-700 font-semibold py-2.5 lg:py-2 rounded-lg text-base lg:text-sm">Cancelar edición</button>
@@ -266,16 +282,20 @@
           <span class="px-2 py-1 bg-purple-50 rounded text-purple-600">Departamento: {{ r.departmentName || 'No disponible' }}</span>
           <span class="px-2 py-1 bg-gray-100 rounded"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-calendar"></use></svg> {{ formatReservationDateTime(r.fechaCheckIn, r.horaCheckInPlaneada) }} → {{ formatReservationDateTime(r.fechaCheckOut, r.horaCheckOutPlaneada) }}</span>
           <span class="px-2 py-1 bg-emerald-50 rounded text-emerald-600">Total: $ {{ r.precioTotal }}</span>
-          <span class="px-2 py-1 bg-blue-50 rounded text-blue-600">Pagado: $ {{ r.montoSenia || 0 }}</span>
+          <span class="px-2 py-1 bg-blue-50 rounded text-blue-700">Recibido: $ {{ formatAmount(r.montoSenia || 0) }} · Devuelto: $ {{ formatAmount(r.montoSeniaDevuelta || 0) }} · Neto: $ {{ formatAmount(getNetAmountReceived(r)) }}</span>
         </div>
         <div class="mt-2 flex justify-end">
           <div class="flex gap-3">
             <button *ngIf="canEditReservation(r)" (click)="editReservation(r)" class="text-blue-700 hover:underline text-xs font-medium">Editar</button>
-            <button *ngIf="r.estado === 'PENDING' && !r.checkInRealizado" (click)="openDepositModal(r)"
+            <button *ngIf="showEditBlockedReason(r)" type="button" disabled class="cursor-not-allowed text-gray-400 text-xs font-medium">Editar</button>
+            <button *ngIf="canManuallyConfirm(r)" type="button" [attr.data-testid]="'manual-confirm-reservation-' + r.id"
+              (click)="openManualConfirmationDialog(r)" class="text-indigo-700 hover:underline text-xs font-medium">Confirmar</button>
+            <button *ngIf="canRegisterDeposit(r)" type="button" [attr.data-testid]="'register-deposit-' + r.id" (click)="openDepositModal(r)"
               class="text-emerald-700 hover:underline text-xs font-medium">Señar</button>
             <button *ngIf="r.estado !== 'CANCELLED' && r.estado !== 'CANCELED' && r.estado !== 'CHECKED_IN' && r.estado !== 'COMPLETED' && !r.checkInRealizado"
               (click)="onCancel(r)" class="text-red-600 hover:underline text-xs font-medium">Cancelar</button>
           </div>
+          <p *ngIf="getEditBlockedReason(r)" class="mt-1 text-right text-xs text-red-600">{{ getEditBlockedReason(r) }}</p>
         </div>
       </div>
     </div>
@@ -304,15 +324,23 @@
               <span *ngIf="r.estadoOperativo === 'UNATTENDED'" class="mt-1 inline-block rounded bg-amber-100 px-2 py-1 text-xs font-semibold text-amber-800">Desatendida · {{ r.estadoCarga === 'LOADED' ? 'Cargada' : 'No cargada' }}</span>
             </td>
             <td class="py-2 px-3 text-sm">$ {{ r.precioTotal }}</td>
-            <td class="py-2 px-3 text-sm">$ {{ r.montoSenia || 0 }}</td>
+            <td class="py-2 px-3 text-xs">
+              <div>Recibido: $ {{ formatAmount(r.montoSenia || 0) }}</div>
+              <div>Devuelto: $ {{ formatAmount(r.montoSeniaDevuelta || 0) }}</div>
+              <div>Neto: $ {{ formatAmount(getNetAmountReceived(r)) }}</div>
+            </td>
             <td class="py-2 px-3">
               <div class="flex gap-3">
                 <button *ngIf="canEditReservation(r)" (click)="editReservation(r)" class="text-blue-700 hover:underline text-sm">Editar</button>
-                <button *ngIf="r.estado === 'PENDING' && !r.checkInRealizado" (click)="openDepositModal(r)"
+                <button *ngIf="showEditBlockedReason(r)" type="button" disabled class="cursor-not-allowed text-gray-400 text-sm">Editar</button>
+                <button *ngIf="canManuallyConfirm(r)" type="button" [attr.data-testid]="'manual-confirm-reservation-' + r.id"
+                  (click)="openManualConfirmationDialog(r)" class="text-indigo-700 hover:underline text-sm">Confirmar</button>
+                <button *ngIf="canRegisterDeposit(r)" type="button" [attr.data-testid]="'register-deposit-' + r.id" (click)="openDepositModal(r)"
                   class="text-emerald-700 hover:underline text-sm">Señar</button>
                 <button *ngIf="r.estado !== 'CANCELLED' && r.estado !== 'CANCELED' && r.estado !== 'CHECKED_IN' && r.estado !== 'COMPLETED' && !r.checkInRealizado"
                   (click)="onCancel(r)" class="text-red-600 hover:underline text-sm">Cancelar</button>
               </div>
+              <p *ngIf="getEditBlockedReason(r)" class="mt-1 text-xs text-red-600">{{ getEditBlockedReason(r) }}</p>
             </td>
           </tr>
         </tbody>
@@ -343,14 +371,16 @@
         <label class="flex items-center gap-2 text-sm"><input type="radio" name="editPriceChoice" [checked]="editPriceChoice === 'previous'" (change)="setEditPriceChoice('previous')" /> Mantener el total anterior ({{ formatAmount(getEditPriceOldTotal()) }})</label>
         <label class="flex items-center gap-2 text-sm"><input type="radio" name="editPriceChoice" [checked]="editPriceChoice === 'new'" (change)="setEditPriceChoice('new')" /> Aceptar el nuevo cálculo ({{ formatAmount(getEditPriceNewTotal()) }})</label>
         <label class="flex items-center gap-2 text-sm"><input type="radio" name="editPriceChoice" [checked]="editPriceChoice === 'manual'" (change)="setEditPriceChoice('manual')" /> Ingresar otro importe acordado</label>
-        <input *ngIf="editPriceChoice === 'manual'" aria-label="Precio manual de la edición" type="number" min="1" [value]="manualEditPrice ?? ''" (input)="onManualEditPriceChange(+$any($event.target).value || null)" class="w-full rounded-lg border px-3 py-2" />
+        <input *ngIf="editPriceChoice === 'manual'" aria-label="Precio manual de la edición" type="number" min="1" step="0.01" [value]="manualEditPrice ?? ''" (input)="onManualEditPriceChange(+$any($event.target).value || null)" [class.border-red-500]="editPriceFieldError === 'price'" [attr.aria-invalid]="editPriceFieldError === 'price'" class="w-full rounded-lg border px-3 py-2" />
       </fieldset>
-      <div *ngIf="getManualPriceNeedsMinimumChoice()" class="mt-4 rounded-lg border border-amber-300 bg-amber-50 p-3">
-        <p class="text-sm font-semibold text-amber-900">El importe está entre ambos totales. ¿Qué mínimo de seña acordaron?</p>
-        <div class="mt-2 flex flex-wrap gap-2">
-          <button type="button" (click)="setEditMinimumChoice('previous')" [attr.aria-pressed]="editMinimumChoice === 'previous'" class="rounded border px-3 py-2 text-sm">Anterior: {{ formatAmount(getEditPriceMinimumFor('previous')) }}</button>
-          <button type="button" (click)="setEditMinimumChoice('new')" [attr.aria-pressed]="editMinimumChoice === 'new'" class="rounded border px-3 py-2 text-sm">Nuevo: {{ formatAmount(getEditPriceMinimumFor('new')) }}</button>
-        </div>
+      <div class="mt-4 rounded-lg border border-blue-200 bg-blue-50 p-3" data-testid="custom-deposit-minimum-panel">
+        <p class="text-sm font-semibold text-blue-900">Definí el mínimo de seña de esta reserva dentro del rango acordado.</p>
+        <p class="mt-1 text-xs text-blue-800">Desde ${{ formatAmount(getEditDepositMinimumRange().min) }} hasta ${{ formatAmount(getEditDepositMinimumRange().max) }}, incluidos ambos límites. Esto no cambia la configuración del departamento.</p>
+        <label for="custom-deposit-minimum" class="mt-3 block text-sm font-medium text-gray-700">Mínimo de seña acordado ($)</label>
+        <input id="custom-deposit-minimum" data-testid="custom-deposit-minimum" aria-label="Mínimo de seña acordado" type="number" min="{{ getEditDepositMinimumRange().min }}" max="{{ getEditDepositMinimumRange().max }}" step="0.01"
+          [value]="manualEditDepositMinimum ?? ''" (input)="onManualEditDepositMinimumChange($any($event.target).value)"
+          [class.border-red-500]="editPriceFieldError === 'deposit'" [attr.aria-invalid]="editPriceFieldError === 'deposit'"
+          class="mt-1 w-full rounded-lg border px-3 py-2" />
       </div>
       <div class="mt-4 rounded-lg bg-gray-50 p-3">
         <p class="text-sm">Pagado: {{ formatAmount(getEditPaidAmount()) }} · Mínimo aplicable: {{ formatAmount(getEditPriceSelectedMinimum()) }}</p>
@@ -365,6 +395,62 @@
       <div class="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
         <button type="button" (click)="showEditPriceModal = false" class="rounded-lg bg-gray-200 px-4 py-2 font-semibold text-gray-700">Volver al formulario</button>
         <button type="button" (click)="confirmEditPriceChoice()" class="rounded-lg bg-emerald-600 px-4 py-2 font-semibold text-white">Confirmar precio y guardar</button>
+      </div>
+    </section>
+  </div>
+
+  <div *ngIf="showManualConfirmationDialog" class="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-4">
+    <section role="dialog" aria-modal="true" aria-labelledby="manual-confirmation-title" data-testid="manual-confirmation-dialog" class="w-full max-w-md rounded-xl bg-white p-5 shadow-xl">
+      <h2 id="manual-confirmation-title" class="text-lg font-bold text-gray-800">Confirmar reserva</h2>
+      <p *ngIf="manualConfirmationMissingAmount > 0" class="mt-3 text-sm text-gray-700">
+        Faltan $ {{ formatAmount(manualConfirmationMissingAmount) }} para alcanzar la seña mínima. Si confirmás, la reserva quedará confirmada sin completar la seña ni registrar un pago.
+      </p>
+      <p *ngIf="manualConfirmationMissingAmount === 0" class="mt-3 text-sm text-gray-700">
+        La reserva quedará confirmada sin registrar un pago.
+      </p>
+      <p *ngIf="manualConfirmationError" role="alert" class="mt-3 text-sm text-red-700">{{ manualConfirmationError }}</p>
+      <div class="mt-5 flex justify-end gap-2">
+        <button type="button" data-testid="cancel-manual-confirmation" (click)="cancelManualConfirmation()" [disabled]="savingManualConfirmation" class="rounded-lg bg-gray-200 px-4 py-2 font-semibold text-gray-700 disabled:opacity-50">Volver</button>
+        <button type="button" data-testid="confirm-manual-confirmation" (click)="confirmManualConfirmation()" [disabled]="savingManualConfirmation" class="rounded-lg bg-emerald-600 px-4 py-2 font-semibold text-white disabled:opacity-50">
+          {{ savingManualConfirmation ? 'Confirmando…' : 'Confirmar igual' }}
+        </button>
+      </div>
+    </section>
+  </div>
+
+  <div *ngIf="showEditRefundDialog && editingReservation" class="fixed inset-0 z-[80] flex items-center justify-center bg-black/60 p-4">
+    <section role="dialog" aria-modal="true" aria-labelledby="edit-refund-title" data-testid="edit-refund-dialog" class="w-full max-w-lg rounded-xl bg-white p-5 shadow-2xl">
+      <h2 id="edit-refund-title" class="text-lg font-bold text-gray-800">Registrar devolución por cambio de precio</h2>
+      <p class="mt-3 text-sm text-gray-700">El nuevo precio total es menor que el neto recibido. Indicá cuánto devolviste adicionalmente; este dato es contable y no mueve dinero.</p>
+      <div class="mt-3 rounded-lg bg-gray-50 p-3 text-sm text-gray-600">
+        <p>Recibido: ${{ formatAmount(editingReservation.montoSenia || 0) }}</p>
+        <p>Devuelto hasta ahora: ${{ formatAmount(editingReservation.montoSeniaDevuelta || 0) }}</p>
+        <p>Neto recibido: ${{ formatAmount(getNetAmountReceived(editingReservation)) }}</p>
+        <p>Nuevo total: ${{ formatAmount(createForm.get('precioTotal')?.value || 0) }}</p>
+        <p>Máximo que podés declarar en esta edición: ${{ formatAmount(editRefundMaximum) }}</p>
+      </div>
+      <label for="editRefundAmount" class="mt-3 block text-sm font-medium text-gray-700">Devolución adicional ($)</label>
+      <input id="editRefundAmount" data-testid="edit-refund-amount" [(ngModel)]="editRefundAmount" type="number" min="0" step="0.01" [max]="editRefundMaximum" class="mt-1 w-full rounded-lg border px-3 py-2" />
+      <p class="mt-1 text-xs text-gray-500">Ingresá 0 si no hubo devolución.</p>
+      <p *ngIf="editRefundError" role="alert" class="mt-2 text-sm text-red-700">{{ editRefundError }}</p>
+      <div class="mt-5 flex justify-end gap-2">
+        <button type="button" data-testid="cancel-edit-refund" (click)="cancelEditRefund()" class="rounded-lg bg-gray-200 px-4 py-2 font-semibold text-gray-700">Volver a editar</button>
+        <button type="button" data-testid="confirm-edit-refund" (click)="confirmEditRefund()" [disabled]="editRefundAmount === null" class="rounded-lg bg-emerald-600 px-4 py-2 font-semibold text-white disabled:opacity-50">Confirmar importe y continuar</button>
+      </div>
+    </section>
+  </div>
+
+  <div *ngIf="showPhoneReplacementDialog && editingReservation" class="fixed inset-0 z-[90] flex items-center justify-center bg-black/60 p-4">
+    <section role="dialog" aria-modal="true" aria-labelledby="phone-replacement-title" data-testid="phone-replacement-dialog" class="w-full max-w-md rounded-xl bg-white p-5 shadow-2xl">
+      <h2 id="phone-replacement-title" class="text-lg font-bold text-gray-800">Confirmar cambio de teléfono</h2>
+      <p class="mt-3 text-sm text-gray-700">Al confirmar, el número anterior se reemplazará y ya no quedará guardado en la reserva.</p>
+      <dl class="mt-3 space-y-1 text-sm text-gray-600">
+        <div><dt class="inline font-semibold">Anterior: </dt><dd class="inline">{{ editingReservation.phoneNumber }}</dd></div>
+        <div><dt class="inline font-semibold">Nuevo: </dt><dd class="inline">{{ createForm.get('phoneNumber')?.value }}</dd></div>
+      </dl>
+      <div class="mt-5 flex justify-end gap-2">
+        <button type="button" data-testid="cancel-phone-replacement" (click)="cancelPhoneReplacement()" class="rounded-lg bg-gray-200 px-4 py-2 font-semibold text-gray-700">Volver a editar</button>
+        <button type="button" data-testid="confirm-phone-replacement" (click)="confirmPhoneReplacement()" class="rounded-lg bg-emerald-600 px-4 py-2 font-semibold text-white">Confirmar reemplazo</button>
       </div>
     </section>
   </div>

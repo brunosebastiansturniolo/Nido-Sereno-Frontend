@@ -20,12 +20,25 @@ describe('ReservationsComponent', () => {
   let component: ReservationsComponent;
 
   beforeEach(() => {
+    const reservationServiceMock = {
+      getMyReservations: () => of([]),
+      createReservation: jasmine.createSpy('createReservation').and.returnValue(of({} as ReservationResponse)),
+      updateReservation: jasmine.createSpy('updateReservation').and.returnValue(of({} as ReservationResponse)),
+      confirmReservationManually: jasmine.createSpy('confirmReservationManually').and.returnValue(of({
+        id: 10,
+        departmentId: 5,
+        estado: 'CONFIRMED',
+        precioTotal: 1_000,
+        montoSenia: 200,
+        tipoSenia: 'PERCENTAGE'
+      } as ReservationResponse))
+    };
     TestBed.configureTestingModule({
       imports: [ReservationsComponent],
       providers: [
         provideRouter([]),
         FormBuilder,
-        { provide: ReservationService, useValue: { getMyReservations: () => of([]) } },
+        { provide: ReservationService, useValue: reservationServiceMock },
         { provide: DepartmentService, useValue: { getMyDepartments: () => of([]) } },
         { provide: AutoFillService, useValue: {} }
       ]
@@ -90,6 +103,455 @@ describe('ReservationsComponent', () => {
     expect(component.calculatedDepositMinimum).toBe(64_000);
   });
 
+  it('rounds a percentage deposit minimum up to the next cent', () => {
+    component.departments = [{
+      id: 7,
+      precioPorNoche: 100.01,
+      porcentajeSeniaRequerida: 33.33,
+      montoSeniaRequerida: null,
+      baseCalculoSenia: 'RESERVATION_TOTAL'
+    } as DepartmentResponse];
+    component.createForm.patchValue({
+      departmentId: 7,
+      tipoSenia: 'PERCENTAGE',
+      fechaCheckIn: addNightsToDate(getCurrentLocalDateString(), 1),
+      fechaCheckOut: addNightsToDate(getCurrentLocalDateString(), 2)
+    });
+
+    component.calculateSmartPricing();
+
+    expect(component.calculatedDepositMinimum).toBe(33.34);
+  });
+
+  it('selects and locks the only deposit mode configured for a department', () => {
+    const fixture = TestBed.createComponent(ReservationsComponent);
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+    component.departments = [{
+      id: 5,
+      precioPorNoche: 1_000,
+      porcentajeSeniaRequerida: 0,
+      montoSeniaRequerida: null,
+      baseCalculoSenia: 'RESERVATION_TOTAL'
+    } as unknown as DepartmentResponse];
+    component.createForm.get('departmentId')?.setValue(5);
+    fixture.detectChanges();
+
+    let selector = fixture.nativeElement.querySelector('select[formcontrolname="tipoSenia"]') as HTMLSelectElement;
+    expect(selector.disabled).toBeTrue();
+    expect(Array.from(selector.options).map(option => option.value)).toEqual(['PERCENTAGE']);
+    expect(component.createForm.get('tipoSenia')?.value).toBe('PERCENTAGE');
+
+    component.departments = [{
+      id: 6,
+      precioPorNoche: 1_000,
+      porcentajeSeniaRequerida: null,
+      montoSeniaRequerida: 0,
+      baseCalculoSenia: 'RESERVATION_TOTAL'
+    } as unknown as DepartmentResponse];
+    component.createForm.get('departmentId')?.setValue(6);
+    fixture.detectChanges();
+
+    selector = fixture.nativeElement.querySelector('select[formcontrolname="tipoSenia"]') as HTMLSelectElement;
+    expect(selector.disabled).toBeTrue();
+    expect(Array.from(selector.options).map(option => option.value)).toEqual(['FIXED_AMOUNT']);
+    expect(component.createForm.get('tipoSenia')?.value).toBe('FIXED_AMOUNT');
+  });
+
+  it('marks and blocks creation when the selected deposit minimum exceeds the reservation total', () => {
+    const fixture = TestBed.createComponent(ReservationsComponent);
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+    const today = getCurrentLocalDateString();
+    component.departments = [{
+      id: 5,
+      precioPorNoche: 800,
+      porcentajeSeniaRequerida: 20,
+      montoSeniaRequerida: 600,
+      baseCalculoSenia: 'RESERVATION_TOTAL'
+    } as DepartmentResponse];
+    component.createForm.patchValue({
+      firstName: 'Ana',
+      lastName: 'Pérez',
+      documentNumber: '12345678',
+      phoneNumber: '099123456',
+      cantidadPersonas: 1,
+      cantidadVehiculos: 0,
+      fechaCheckIn: addNightsToDate(today, 1),
+      fechaCheckOut: addNightsToDate(today, 2),
+      departmentId: 5,
+      tipoSenia: 'FIXED_AMOUNT',
+      montoSenia: 0
+    }, { emitEvent: false });
+    const total = component.createForm.get('precioTotal')!;
+    total.markAsDirty();
+    total.setValue(550);
+    component.createForm.get('tipoSenia')?.setValue('FIXED_AMOUNT');
+    fixture.detectChanges();
+
+    component.onCreate();
+    fixture.detectChanges();
+
+    const typeSelector = fixture.nativeElement.querySelector('[formcontrolname="tipoSenia"]') as HTMLSelectElement;
+    expect(typeSelector.classList.contains('border-red-500')).toBeTrue();
+    expect(fixture.nativeElement.textContent).toContain('La seña mínima no puede superar el precio total de la reserva.');
+    const service = TestBed.inject(ReservationService) as unknown as { createReservation: jasmine.Spy };
+    expect(service.createReservation).not.toHaveBeenCalled();
+  });
+
+  it('blocks an edit when the selected minimum exceeds a manual reservation price', () => {
+    const fixture = TestBed.createComponent(ReservationsComponent);
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+    const today = getCurrentLocalDateString();
+    component.departments = [
+      {
+        id: 5,
+        precioPorNoche: 800,
+        porcentajeSeniaRequerida: 20,
+        montoSeniaRequerida: 600,
+        baseCalculoSenia: 'RESERVATION_TOTAL'
+      } as DepartmentResponse,
+      {
+        id: 6,
+        precioPorNoche: 400,
+        porcentajeSeniaRequerida: 20,
+        montoSeniaRequerida: 300,
+        baseCalculoSenia: 'RESERVATION_TOTAL'
+      } as DepartmentResponse
+    ];
+    component.editingReservationId = 10;
+    component.editingReservation = {
+      id: 10,
+      firstName: 'Ana',
+      lastName: 'Pérez',
+      documentNumber: '12345678',
+      phoneNumber: '099123456',
+      cantidadPersonas: 1,
+      cantidadVehiculos: 0,
+      fechaCheckIn: addNightsToDate(today, 1),
+      fechaCheckOut: addNightsToDate(today, 2),
+      departmentId: 5,
+      estado: 'PENDING',
+      precioTotal: 800,
+      montoSenia: 0,
+      tipoSenia: 'FIXED_AMOUNT',
+      checkInRealizado: false
+    } as ReservationResponse;
+    component.createForm.patchValue({
+      firstName: 'Ana',
+      lastName: 'Pérez',
+      documentNumber: '12345678',
+      phoneNumber: '099123456',
+      cantidadPersonas: 1,
+      cantidadVehiculos: 0,
+      fechaCheckIn: addNightsToDate(today, 1),
+      fechaCheckOut: addNightsToDate(today, 2),
+      departmentId: 6,
+      tipoSenia: 'FIXED_AMOUNT',
+      precioTotal: 500,
+      montoSenia: 0
+    }, { emitEvent: false });
+    component.createForm.get('precioTotal')?.markAsDirty();
+    component.calculatedTotal = 400;
+    component.editPriceChoice = 'manual';
+    component.manualEditPrice = 500;
+    component.manualEditDepositMinimum = 600;
+    component.editReservationStatus = 'PENDING';
+    component.showEditPriceModal = true;
+
+    component.confirmEditPriceChoice();
+    fixture.detectChanges();
+
+    expect(component.editPriceError).toContain('no puede superar el precio total');
+    expect(component.showEditPriceModal).toBeTrue();
+    expect((fixture.nativeElement.querySelector('[data-testid="custom-deposit-minimum"]') as HTMLInputElement)
+      .classList.contains('border-red-500')).toBeTrue();
+    expect((fixture.nativeElement.querySelector('input[aria-label="Precio manual de la edición"]') as HTMLInputElement | null)
+      ?.classList.contains('border-red-500')).not.toBeTrue();
+    const service = TestBed.inject(ReservationService) as unknown as { updateReservation: jasmine.Spy };
+    expect(service.updateReservation).not.toHaveBeenCalled();
+  });
+
+  it('requires an additional refund amount before saving an edit below the net received balance', () => {
+    const fixture = TestBed.createComponent(ReservationsComponent);
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+    component.departments = [{
+      id: 5,
+      precioPorNoche: 80_000,
+      porcentajeSeniaRequerida: null,
+      montoSeniaRequerida: 50_000,
+      baseCalculoSenia: 'RESERVATION_TOTAL'
+    } as DepartmentResponse];
+    const checkIn = addNightsToDate(getCurrentLocalDateString(), 1);
+    component.editingReservationId = 29;
+    component.editingReservation = {
+      id: 29,
+      firstName: 'Ana',
+      lastName: 'Pérez',
+      documentNumber: '12345678',
+      phoneNumber: '099123456',
+      cantidadPersonas: 1,
+      cantidadVehiculos: 0,
+      fechaCheckIn: checkIn,
+      fechaCheckOut: addNightsToDate(checkIn, 2),
+      departmentId: 5,
+      estado: 'CONFIRMED',
+      precioTotal: 80_000,
+      montoSenia: 80_000,
+      montoSeniaDevuelta: 10_000,
+      montoSeniaNeta: 70_000,
+      tipoSenia: 'FIXED_AMOUNT',
+      checkInRealizado: false
+    } as ReservationResponse;
+    component.editReservationStatus = 'CONFIRMED';
+    component.createForm.patchValue({
+      firstName: 'Ana',
+      lastName: 'Pérez',
+      documentNumber: '12345678',
+      phoneNumber: '099123456',
+      cantidadPersonas: 1,
+      cantidadVehiculos: 0,
+      fechaCheckIn: checkIn,
+      fechaCheckOut: addNightsToDate(checkIn, 2),
+      departmentId: 5,
+      tipoSenia: 'FIXED_AMOUNT',
+      precioTotal: 60_000,
+      montoSenia: 80_000
+    });
+    component.createForm.get('precioTotal')?.markAsDirty();
+    component.calculatedTotal = 80_000;
+
+    component.onCreate();
+    expect(component.showEditRefundDialog).toBeTrue();
+    expect(component.editRefundMaximum).toBe(10_000);
+    const service = TestBed.inject(ReservationService) as unknown as { updateReservation: jasmine.Spy };
+    expect(service.updateReservation).not.toHaveBeenCalled();
+
+    component.editRefundAmount = 7_500;
+    component.confirmEditRefund();
+    expect(service.updateReservation).toHaveBeenCalled();
+    expect(service.updateReservation.calls.mostRecent().args[1].montoSeniaDevueltaAdicional).toBe(7_500);
+  });
+
+  it('rejects a manual department-change price outside the old/new totals', () => {
+    const fixture = TestBed.createComponent(ReservationsComponent);
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+    const today = getCurrentLocalDateString();
+    component.departments = [
+      {
+        id: 5,
+        precioPorNoche: 800,
+        porcentajeSeniaRequerida: null,
+        montoSeniaRequerida: 600,
+        baseCalculoSenia: 'NIGHT_PRICE'
+      } as DepartmentResponse,
+      {
+        id: 6,
+        precioPorNoche: 400,
+        porcentajeSeniaRequerida: null,
+        montoSeniaRequerida: 300,
+        baseCalculoSenia: 'NIGHT_PRICE'
+      } as DepartmentResponse
+    ];
+    component.editingReservationId = 18;
+    component.editingReservation = {
+      id: 18,
+      firstName: 'Ana',
+      lastName: 'Pérez',
+      fechaCheckIn: addNightsToDate(today, 1),
+      fechaCheckOut: addNightsToDate(today, 2),
+      departmentId: 5,
+      estado: 'PENDING',
+      precioTotal: 800,
+      montoSenia: 0,
+      tipoSenia: 'FIXED_AMOUNT',
+      checkInRealizado: false
+    } as ReservationResponse;
+    component.createForm.patchValue({
+      departmentId: 6,
+      fechaCheckIn: addNightsToDate(today, 1),
+      fechaCheckOut: addNightsToDate(today, 2),
+      tipoSenia: 'FIXED_AMOUNT',
+      precioTotal: 200,
+      montoSenia: 0
+    }, { emitEvent: false });
+    component.calculatedTotal = 400;
+    component.editPriceChoice = 'manual';
+    component.manualEditPrice = 200;
+    component.manualEditDepositMinimum = 300;
+    component.editReservationStatus = 'PENDING';
+    component.showEditPriceModal = true;
+
+    component.confirmEditPriceChoice();
+    fixture.detectChanges();
+
+    expect(component.editPriceError).toContain('entre el total anterior y el nuevo cálculo');
+    expect(component.showEditPriceModal).toBeTrue();
+    expect((fixture.nativeElement.querySelector('input[aria-label="Precio manual de la edición"]') as HTMLInputElement)
+      .classList.contains('border-red-500')).toBeTrue();
+    expect((fixture.nativeElement.querySelector('[data-testid="custom-deposit-minimum"]') as HTMLInputElement)
+      .classList.contains('border-red-500')).toBeFalse();
+    const service = TestBed.inject(ReservationService) as unknown as { updateReservation: jasmine.Spy };
+    expect(service.updateReservation).not.toHaveBeenCalled();
+  });
+
+  it('asks for a custom deposit minimum when changing department even with the new price selected', () => {
+    const fixture = TestBed.createComponent(ReservationsComponent);
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+    component.departments = [
+      {
+        id: 5,
+        precioPorNoche: 120_000,
+        porcentajeSeniaRequerida: 0,
+        montoSeniaRequerida: 30_000,
+        baseCalculoSenia: 'NIGHT_PRICE'
+      } as DepartmentResponse,
+      {
+        id: 6,
+        precioPorNoche: 150_000,
+        porcentajeSeniaRequerida: 0,
+        montoSeniaRequerida: 60_000,
+        baseCalculoSenia: 'NIGHT_PRICE'
+      } as DepartmentResponse
+    ];
+    component.editingReservationId = 12;
+    component.editingReservation = {
+      id: 12,
+      firstName: 'Ana',
+      lastName: 'Pérez',
+      documentNumber: '12345678',
+      phoneNumber: '099123456',
+      cantidadPersonas: 1,
+      cantidadVehiculos: 0,
+      fechaCheckIn: addNightsToDate(getCurrentLocalDateString(), 10),
+      fechaCheckOut: addNightsToDate(getCurrentLocalDateString(), 12),
+      departmentId: 5,
+      estado: 'PENDING',
+      precioTotal: 240_000,
+      montoSenia: 0,
+      tipoSenia: 'FIXED_AMOUNT',
+      checkInRealizado: false
+    } as ReservationResponse;
+    component.createForm.patchValue({
+      departmentId: 6,
+      fechaCheckIn: addNightsToDate(getCurrentLocalDateString(), 10),
+      fechaCheckOut: addNightsToDate(getCurrentLocalDateString(), 12),
+      tipoSenia: 'FIXED_AMOUNT',
+      precioTotal: 300_000
+    }, { emitEvent: false });
+    component.calculatedTotal = 300_000;
+    component.editPriceChoice = 'new';
+    component.openEditPriceModal();
+    fixture.detectChanges();
+
+    const customMinimum = fixture.nativeElement.querySelector(
+      '[data-testid="custom-deposit-minimum"]'
+    ) as HTMLInputElement | null;
+    expect(customMinimum).not.toBeNull();
+    expect(customMinimum?.min).toBe('30000');
+    expect(customMinimum?.max).toBe('60000');
+  });
+
+  it('keeps the already received deposit read-only and omits it from an edit request', () => {
+    const fixture = TestBed.createComponent(ReservationsComponent);
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+    component.departments = [{
+      id: 5,
+      precioPorNoche: 1_000,
+      porcentajeSeniaRequerida: 20,
+      montoSeniaRequerida: 200,
+      baseCalculoSenia: 'RESERVATION_TOTAL'
+    } as DepartmentResponse];
+    const reservation = {
+      id: 12,
+      firstName: 'Ana',
+      lastName: 'Pérez',
+      documentNumber: '12345678',
+      phoneNumber: '099123456',
+      cantidadPersonas: 1,
+      cantidadVehiculos: 0,
+      fechaCheckIn: addNightsToDate(getCurrentLocalDateString(), 1),
+      fechaCheckOut: addNightsToDate(getCurrentLocalDateString(), 2),
+      departmentId: 5,
+      estado: 'CONFIRMED',
+      precioTotal: 1_000,
+      montoSenia: 400,
+      tipoSenia: 'PERCENTAGE',
+      checkInRealizado: false
+    } as ReservationResponse;
+
+    component.editReservation(reservation);
+    fixture.detectChanges();
+    expect((fixture.nativeElement.querySelector('input[formcontrolname="montoSenia"]') as HTMLInputElement).readOnly).toBeTrue();
+    component.onCreate();
+
+    const service = TestBed.inject(ReservationService) as unknown as { updateReservation: jasmine.Spy };
+    expect(service.updateReservation).toHaveBeenCalled();
+    expect(service.updateReservation.calls.mostRecent().args[1].montoSenia).toBeUndefined();
+  });
+
+  it('allows editing the reservation phone while keeping the reservant name read-only', () => {
+    const fixture = TestBed.createComponent(ReservationsComponent);
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+    component.departments = [{
+      id: 5,
+      precioPorNoche: 1_000,
+      porcentajeSeniaRequerida: 20,
+      montoSeniaRequerida: null,
+      baseCalculoSenia: 'RESERVATION_TOTAL'
+    } as DepartmentResponse];
+    const reservation = {
+      id: 13,
+      firstName: 'Ana',
+      lastName: 'Pérez',
+      documentNumber: '12345678',
+      phoneNumber: '099123456',
+      cantidadPersonas: 1,
+      cantidadVehiculos: 0,
+      fechaCheckIn: addNightsToDate(getCurrentLocalDateString(), 1),
+      fechaCheckOut: addNightsToDate(getCurrentLocalDateString(), 2),
+      departmentId: 5,
+      estado: 'PENDING',
+      precioTotal: 1_000,
+      montoSenia: 0,
+      tipoSenia: 'PERCENTAGE',
+      checkInRealizado: false
+    } as ReservationResponse;
+
+    component.editReservation(reservation);
+    fixture.detectChanges();
+
+    expect(component.createForm.get('firstName')?.disabled).toBeTrue();
+    expect(component.createForm.get('phoneNumber')?.enabled).toBeTrue();
+    component.createForm.get('phoneNumber')?.setValue('099555555');
+    component.createForm.get('cantidadPersonas')?.setValue(2);
+    component.onCreate();
+    fixture.detectChanges();
+
+    const phoneWarning = fixture.nativeElement.querySelector('[data-testid="phone-replacement-dialog"]');
+    expect(phoneWarning).toBeTruthy();
+    if (!phoneWarning) return;
+    (phoneWarning.querySelector('[data-testid="cancel-phone-replacement"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(component.createForm.get('phoneNumber')?.value).toBe('099123456');
+    expect(component.createForm.get('cantidadPersonas')?.value).toBe(2);
+
+    component.createForm.get('phoneNumber')?.setValue('099555555');
+    component.onCreate();
+    fixture.detectChanges();
+    (fixture.nativeElement.querySelector('[data-testid="confirm-phone-replacement"]') as HTMLButtonElement).click();
+    const service = TestBed.inject(ReservationService) as unknown as { updateReservation: jasmine.Spy };
+    const updateRequest = service.updateReservation.calls.mostRecent().args[1];
+    expect(updateRequest.phoneNumber).toBe('099555555');
+    expect(updateRequest.cantidadPersonas).toBe(2);
+  });
+
   it('shows the associated department in mobile and desktop reservation lists', () => {
     const fixture = TestBed.createComponent(ReservationsComponent);
     fixture.detectChanges();
@@ -118,6 +580,176 @@ describe('ReservationsComponent', () => {
       .some((header: any) => header.textContent.trim() === 'Departamento')).toBeTrue();
     expect(Array.from(fixture.nativeElement.querySelectorAll('td'))
       .some((cell: any) => cell.textContent.trim() === 'D2')).toBeTrue();
+  });
+
+  it('offers manual confirmation for an eligible pending reservation and explains the missing deposit', () => {
+    const fixture = TestBed.createComponent(ReservationsComponent);
+    fixture.detectChanges();
+    const today = getCurrentLocalDateString();
+    fixture.componentInstance.departments = [{
+      id: 5,
+      precioPorNoche: 1_000,
+      porcentajeSeniaRequerida: 50,
+      montoSeniaRequerida: 0,
+      baseCalculoSenia: 'RESERVATION_TOTAL'
+    } as DepartmentResponse];
+    fixture.componentInstance.reservations = [{
+      id: 10,
+      firstName: 'Ana',
+      lastName: 'Pérez',
+      fechaCheckIn: addNightsToDate(today, 1),
+      fechaCheckOut: addNightsToDate(today, 2),
+      departmentId: 5,
+      estado: 'PENDING',
+      estadoOperativo: 'ACTIVE',
+      precioTotal: 1_000,
+      montoSenia: 200,
+      tipoSenia: 'PERCENTAGE',
+      checkInRealizado: false
+    } as ReservationResponse];
+    fixture.detectChanges();
+
+    const confirmButton = fixture.nativeElement.querySelector(
+      '[data-testid="manual-confirm-reservation-10"]'
+    ) as HTMLButtonElement | null;
+    expect(confirmButton).toBeTruthy();
+    if (!confirmButton) return;
+
+    confirmButton.click();
+    fixture.detectChanges();
+
+    const dialog = fixture.nativeElement.querySelector('[data-testid="manual-confirmation-dialog"]');
+    expect(dialog).toBeTruthy();
+    expect(dialog?.textContent).toContain('300');
+
+    const service = TestBed.inject(ReservationService) as unknown as {
+      confirmReservationManually: jasmine.Spy;
+    };
+    const cancelButton = fixture.nativeElement.querySelector('[data-testid="cancel-manual-confirmation"]') as HTMLButtonElement;
+    cancelButton.click();
+    fixture.detectChanges();
+    expect(service.confirmReservationManually).not.toHaveBeenCalled();
+    expect(fixture.componentInstance.reservations[0].estado).toBe('PENDING');
+
+    (fixture.nativeElement.querySelector('[data-testid="manual-confirm-reservation-10"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    (fixture.nativeElement.querySelector('[data-testid="confirm-manual-confirmation"]') as HTMLButtonElement).click();
+    expect(service.confirmReservationManually).toHaveBeenCalledWith(10);
+    expect(fixture.componentInstance.reservations[0].estado).toBe('CONFIRMED');
+    expect(fixture.nativeElement.querySelector('[data-testid="register-deposit-10"]')).toBeTruthy();
+  });
+
+  it('does not offer manual confirmation for an unattended reservation', () => {
+    const fixture = TestBed.createComponent(ReservationsComponent);
+    fixture.detectChanges();
+    fixture.componentInstance.reservations = [{
+      id: 11,
+      firstName: 'Luis',
+      lastName: 'Díaz',
+      fechaCheckIn: '2025-01-10',
+      fechaCheckOut: '2025-01-11',
+      departmentId: 5,
+      estado: 'PENDING',
+      estadoOperativo: 'UNATTENDED',
+      precioTotal: 1_000,
+      montoSenia: 0,
+      checkInRealizado: false
+    } as ReservationResponse];
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector(
+      '[data-testid="manual-confirm-reservation-11"]'
+    )).toBeNull();
+  });
+
+  it('blocks editing any reservation whose planned check-in date is before the owner local date', () => {
+    const fixture = TestBed.createComponent(ReservationsComponent);
+    fixture.detectChanges();
+    const today = getCurrentLocalDateString();
+    const pastReservation = {
+      id: 19,
+      firstName: 'Luis',
+      lastName: 'Díaz',
+      fechaCheckIn: offsetDate(today, -1),
+      fechaCheckOut: today,
+      departmentId: 5,
+      estado: 'PENDING',
+      estadoOperativo: 'ACTIVE',
+      precioTotal: 1_000,
+      montoSenia: 0,
+      checkInRealizado: false
+    } as ReservationResponse;
+
+    expect(fixture.componentInstance.canEditReservation(pastReservation)).toBeFalse();
+    fixture.componentInstance.reservations = [pastReservation];
+    fixture.detectChanges();
+
+    const editButtons = Array.from(
+      fixture.nativeElement.querySelectorAll('button') as NodeListOf<HTMLButtonElement>
+    ).filter(button => button.textContent?.trim() === 'Editar');
+    expect(editButtons.length).toBeGreaterThan(0);
+    editButtons.forEach(button => expect(button.disabled).toBeTrue());
+    expect(fixture.nativeElement.textContent).toContain('No se puede editar: la fecha de check-in ya pasó.');
+    expect(pastReservation.estado).toBe('PENDING');
+
+    pastReservation.estadoOperativo = 'UNATTENDED';
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('No se puede editar una reserva desatendida.');
+  });
+
+  it('requires the same missing-deposit warning when confirming from the edit dialog', () => {
+    const fixture = TestBed.createComponent(ReservationsComponent);
+    fixture.detectChanges();
+    const today = getCurrentLocalDateString();
+    fixture.componentInstance.departments = [{
+      id: 5,
+      precioPorNoche: 1_000,
+      porcentajeSeniaRequerida: 50,
+      montoSeniaRequerida: 0,
+      baseCalculoSenia: 'RESERVATION_TOTAL'
+    } as DepartmentResponse];
+    fixture.componentInstance.editingReservationId = 10;
+    fixture.componentInstance.editingReservation = {
+      id: 10,
+      firstName: 'Ana',
+      lastName: 'Pérez',
+      fechaCheckIn: addNightsToDate(today, 1),
+      fechaCheckOut: addNightsToDate(today, 2),
+      departmentId: 5,
+      estado: 'PENDING',
+      precioTotal: 1_000,
+      montoSenia: 200,
+      tipoSenia: 'PERCENTAGE',
+      checkInRealizado: false
+    } as ReservationResponse;
+    fixture.componentInstance.createForm.patchValue({
+      firstName: 'Ana',
+      lastName: 'Pérez',
+      documentNumber: '12345678',
+      phoneNumber: '099123456',
+      cantidadPersonas: 1,
+      cantidadVehiculos: 0,
+      fechaCheckIn: addNightsToDate(today, 1),
+      fechaCheckOut: addNightsToDate(today, 2),
+      departmentId: 5,
+      tipoSenia: 'PERCENTAGE',
+      precioTotal: 1_000,
+      montoSenia: 200
+    });
+    fixture.componentInstance.calculatedTotal = 1_000;
+    fixture.componentInstance.editPriceChoice = 'new';
+    fixture.componentInstance.manualEditDepositMinimum = 500;
+    fixture.componentInstance.editReservationStatus = 'CONFIRMED';
+    fixture.componentInstance.showEditPriceModal = true;
+    fixture.detectChanges();
+
+    fixture.componentInstance.confirmEditPriceChoice();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('[data-testid="manual-confirmation-dialog"]')).toBeTruthy();
+    expect(fixture.nativeElement.textContent).toContain('300');
+    const service = TestBed.inject(ReservationService) as unknown as { updateReservation: jasmine.Spy };
+    expect(service.updateReservation).not.toHaveBeenCalled();
   });
 
   it('includes the complex name in the department selector', () => {
@@ -310,6 +942,11 @@ describe('ReservationsComponent', () => {
     component.createForm.get('horaCheckInPlaneada')?.setValue('14:00');
     expect(component.availabilityAssessments[0].gapMinutes).toBe(240);
     expect(component.getMarginClass(component.availabilityAssessments[0])).toContain('emerald');
+
+    component.createForm.get('horaCheckInPlaneada')?.setValue('12:00');
+    expect(component.availabilityAssessments[0].gapMinutes).toBe(120);
+    expect(component.getMarginClass(component.availabilityAssessments[0])).toContain('red');
+    expect(component.availabilityIsBlocked).toBeFalse();
 
     component.createForm.get('horaCheckInPlaneada')?.setValue('13:00');
     expect(component.availabilityAssessments[0].gapMinutes).toBe(180);

@@ -14,8 +14,8 @@ Rearmar de forma colaborativa la especificación funcional y la cobertura automa
 - Marcar explícitamente las capacidades inexistentes, reglas aún no acordadas, pruebas fallidas y escenarios no automatizados.
 
 ### Límites
-- No modificar código funcional de Angular o Java ni cambiar el comportamiento del producto, salvo las correcciones funcionales expresamente autorizadas por el propietario para cumplir requisitos acordados.
-- Para este pedido se autoriza únicamente implementar y probar `REQ-RES-001`: rechazar reservas con check-in anterior al día local del dispositivo del owner, tanto en frontend como en backend. Cualquier otro cambio funcional requiere autorización aparte.
+- No cambiar el comportamiento del producto sin revisar el hallazgo con el propietario y recibir su aprobación explícita para la corrección propuesta.
+- Se autoriza analizar y corregir brechas funcionales en cualquier dominio cuando contradigan requisitos acordados, pero antes de cada cambio se debe presentar el comportamiento observado, el criterio aplicable y la corrección propuesta para revisarlos juntos. `REQ-RES-001` ya fue aprobado e implementado; esta autorización no permite resolver por suposición reglas todavía abiertas.
 - No modificar configuraciones de producción, conectar o escribir en Neon, ni desplegar.
 - Se permiten cambios en documentación, pruebas automatizadas y configuración exclusiva de testing/cobertura. Un defecto hallado se registra y se añade una prueba de regresión cuando sea viable, pero no se corrige sin autorización aparte.
 
@@ -64,7 +64,7 @@ Crear, editar, cancelar, disponibilidad, horarios y modalidades de seña quedan 
 - Definir límites de fechas/horarios, solapamientos, reservas pendientes/confirmadas/canceladas, edición permitida, importes, mínimos y conservación de pagos mediante casos y tablas de decisión.
 - Trazar cada criterio a los componentes `reservations`, servicios/controladores/repositorios backend y pruebas unitarias, de servicio e E2E.
 - Reemplazar o ampliar pruebas que solo comprueben el camino feliz, cuidando que las fechas y datos sean deterministas.
-- Para `REQ-RES-001`, validar la fecha mínima con el calendario local del dispositivo y transmitir al backend la zona necesaria para aplicar la misma regla; implementar solo esta corrección autorizada y dejar toda otra brecha como hallazgo pendiente.
+- Para `REQ-RES-001`, validar la fecha mínima con el calendario local del dispositivo y transmitir al backend la zona necesaria para aplicar la misma regla. Si aparecen otros defectos del ciclo de reservas, contrastar evidencia y requisito con el propietario antes de cambiar el comportamiento; alinear los tests/fixtures con las precondiciones aprobadas.
 
 ###   Step 4: Especificar y probar check-in, estadías y check-out
 El ciclo de llegada y salida, incluidos estados desatendidos y cargas retroactivas, queda documentado como transiciones verificables y cubierto por pruebas trazables.
