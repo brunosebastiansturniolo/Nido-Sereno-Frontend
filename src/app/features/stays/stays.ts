@@ -48,6 +48,7 @@ export class StaysComponent implements OnInit {
   showErrorModal = false;
   errorMessage = '';
   checkInDateBusinessError = '';
+  checkoutDateBusinessError = '';
   showCheckInSuccessModal = false;
   showCheckoutSuccessModal = false;
   showRetroactiveCheckInModal = false;
@@ -74,6 +75,10 @@ export class StaysComponent implements OnInit {
   }
 
   getCheckInMaximumDateTime(): string {
+    return getCurrentLocalDateTimeString();
+  }
+
+  getCheckOutMaximumDateTime(): string {
     return getCurrentLocalDateTimeString();
   }
 
@@ -932,6 +937,14 @@ export class StaysComponent implements OnInit {
     return Math.round((plannedDate - actualDate) / 86_400_000);
   }
 
+  getCheckoutRecalculatedTotalAmount(stayId: number | null): number {
+    if (stayId === null) return 0;
+    const stay = this.stays.find(item => item.id === stayId);
+    const department = this.departments.find(item => item.id === stay?.departmentId);
+    const reduction = this.getCheckoutEarlyDepartureNights(stayId) * (department?.precioPorNoche || 0);
+    return Math.max(0, (stay?.precioTotalReserva || 0) - reduction);
+  }
+
   getCheckoutRefundLimit(stayId: number | null): number {
     if (stayId === null) return 0;
     const stay = this.stays.find(item => item.id === stayId);
@@ -1106,11 +1119,16 @@ export class StaysComponent implements OnInit {
   }
 
   onCheckout(stayId: number): void {
-    if (this.checkoutForm.invalid) return;
+    if (this.checkoutForm.invalid) {
+      this.checkoutForm.markAllAsTouched();
+      return;
+    }
     const formValue = this.checkoutForm.value;
     const request: StayFinalizationRequest = {
       fechaHoraCheckOutReal: formValue.fechaHoraCheckOutReal,
       comentariosCheckOut: formValue.comentariosCheckOut,
+      ownerTimeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      recalcularPrecioSalidaAnticipada: false,
       estadoDepartamento: formValue.estadoDepartamento,
       classificationScore: formValue.classificationScore && formValue.classificationReviewComment?.trim()
         ? formValue.classificationScore
@@ -1120,12 +1138,39 @@ export class StaysComponent implements OnInit {
         : undefined
     };
 
-    if (this.getCheckoutOutstandingAmount(stayId) > 0) {
+    const stay = this.stays.find(item => item.id === stayId);
+    const plannedDate = stay?.fechaCheckOutPlaneada;
+    const actualDate = request.fechaHoraCheckOutReal.slice(0, 10);
+    if (plannedDate && actualDate < plannedDate) {
       this.pendingCheckoutStayId = stayId;
       this.pendingCheckoutRequest = request;
-      this.checkoutPaymentAmount = 0;
-      this.checkoutDebtComment = '';
-      this.checkoutPaymentError = '';
+      this.showCheckoutEarlyDepartureModal = true;
+      return;
+    }
+
+    this.startCheckoutFlow(stayId, request);
+  }
+
+  confirmEarlyCheckoutPrice(recalculate: boolean): void {
+    const stayId = this.pendingCheckoutStayId;
+    const request = this.pendingCheckoutRequest;
+    if (stayId === null || !request) return;
+
+    request.recalcularPrecioSalidaAnticipada = recalculate;
+    this.showCheckoutEarlyDepartureModal = false;
+    this.startCheckoutFlow(stayId, request);
+  }
+
+  private startCheckoutFlow(stayId: number, request: StayFinalizationRequest): void {
+    this.pendingCheckoutStayId = stayId;
+    this.pendingCheckoutRequest = request;
+    this.checkoutPaymentAmount = 0;
+    this.checkoutDebtComment = '';
+    this.checkoutPaymentError = '';
+    this.checkoutRefundAmount = 0;
+    this.checkoutRefundError = '';
+
+    if (this.getCheckoutOutstandingAmount(stayId) > 0) {
       this.showCheckoutPaymentReminder = true;
       return;
     }
@@ -1133,39 +1178,65 @@ export class StaysComponent implements OnInit {
     this.continueCheckout(stayId, request);
   }
 
+  confirmCheckoutRefund(): void {
+    const stayId = this.pendingCheckoutStayId;
+    const request = this.pendingCheckoutRequest;
+    if (stayId === null || !request) return;
+
+    const amount = Number(this.checkoutRefundAmount);
+    const limit = this.getCheckoutRefundLimit(stayId);
+    if (!Number.isFinite(amount) || amount < 0 || amount > limit + 0.01) {
+      this.checkoutRefundError = `La devolución no puede superar el excedente de $${this.formatCheckoutAmount(limit)}.`;
+      return;
+    }
+
+    request.montoSeniaDevueltaAdicional = amount;
+    this.showCheckoutRefundModal = false;
+    this.checkoutRefundError = '';
+    this.continueCheckout(stayId, request, true);
+  }
+
+  cancelCheckoutRefund(): void {
+    this.showCheckoutRefundModal = false;
+    this.pendingCheckoutStayId = null;
+    this.pendingCheckoutRequest = null;
+    this.checkoutRefundAmount = 0;
+    this.checkoutRefundError = '';
+  }
+
   private continueCheckout(stayId: number, request: StayFinalizationRequest, skipClassificationReminder = false): void {
+    this.pendingCheckoutStayId = stayId;
+    this.pendingCheckoutRequest = request;
     if (!skipClassificationReminder && (!request.classificationScore || !request.classificationReviewComment?.trim())) {
-      this.pendingCheckoutStayId = stayId;
-      this.pendingCheckoutRequest = request;
       this.showCheckoutClassificationReminder = true;
       return;
     }
 
-    // Check if check-out date matches the planned check-out date.
-    // Usamos la fecha del simulador (dateCtrl.getDateStr()) como referencia,
-    // igual que el tutorial, para que la validación funcione correctamente.
     const stay = this.stays.find(s => s.id === stayId);
-    if (stay && stay.fechaCheckOutPlaneada) {
-      const simDate = getCurrentLocalDateString();
-      if (simDate !== stay.fechaCheckOutPlaneada) {
-        // Show justification modal instead of blocking
-        const direction = simDate < stay.fechaCheckOutPlaneada ? 'antes' : 'después';
-        this.justificationContext = 'checkout';
-        this.justificationMessage =
-          `La estadía tiene fecha de check-out planeada: <strong>${stay.fechaCheckOutPlaneada}</strong>. ` +
-          `El huésped se va <strong>${direction}</strong> del día planeado (fecha actual: <strong>${simDate}</strong>).`;
-        this.justificationComment = '';
-        this.justificationError = '';
-
-        // Prepare the pending request
-        this.pendingCheckoutStayId = stayId;
-        this.pendingCheckoutRequest = request;
-        this.showJustificationModal = true;
-        return;
-      }
+    const actualDate = request.fechaHoraCheckOutReal.slice(0, 10);
+    if (stay?.fechaCheckOutPlaneada
+      && actualDate !== stay.fechaCheckOutPlaneada
+      && !request.comentariosCheckOut?.includes('[FECHA JUSTIFICADA] Motivo:')) {
+      const direction = actualDate < stay.fechaCheckOutPlaneada ? 'antes' : 'después';
+      this.justificationContext = 'checkout';
+      this.justificationMessage =
+        `La estadía tiene fecha de check-out planeada: <strong>${stay.fechaCheckOutPlaneada}</strong>. ` +
+        `El huésped se va <strong>${direction}</strong> del día planeado (fecha real: <strong>${actualDate}</strong>).`;
+      this.justificationComment = '';
+      this.justificationError = '';
+      this.showJustificationModal = true;
+      return;
     }
 
-    // Date matches — proceed normally
+    if (request.recalcularPrecioSalidaAnticipada
+      && this.getCheckoutRefundLimit(stayId) > 0
+      && request.montoSeniaDevueltaAdicional === undefined) {
+      this.checkoutRefundAmount = 0;
+      this.checkoutRefundError = '';
+      this.showCheckoutRefundModal = true;
+      return;
+    }
+
     this.executeCheckout(stayId, request);
   }
 
