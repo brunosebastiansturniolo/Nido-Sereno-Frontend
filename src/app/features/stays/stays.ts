@@ -312,7 +312,7 @@ export class StaysComponent implements OnInit {
     this.calculateRetroactivePricing();
 
     this.checkoutForm = this.fb.group({
-      fechaHoraCheckOutReal: [getCurrentLocalDateTimeString(), [Validators.required, control => {
+      fechaHoraCheckOutReal: [getCurrentLocalDateTimeString(), [Validators.required, (control: AbstractControl) => {
         const value = control.value;
         return value && value > getCurrentLocalDateTimeString() ? { futureCheckOut: true } : null;
       }]],
