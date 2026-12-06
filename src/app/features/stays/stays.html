@@ -171,6 +171,26 @@
     </section>
   </div>
 
+  <div *ngIf="showStayPaymentModal" class="fixed inset-0 z-[90] flex items-center justify-center bg-black/60 p-4">
+    <section role="dialog" aria-modal="true" aria-labelledby="stay-payment-dialog-title" class="w-full max-w-lg rounded-xl bg-white p-5 shadow-2xl">
+      <h2 id="stay-payment-dialog-title" class="mb-3 text-lg font-bold text-gray-800">Registrar pago durante la estadía</h2>
+      <p class="mb-2 text-sm text-gray-600">Recibido hasta ahora: <strong>$ {{ formatCheckoutAmount(stayPaymentReceivedBefore) }}</strong>.</p>
+      <p class="mb-4 text-sm text-gray-600">Saldo pendiente: <strong>$ {{ formatCheckoutAmount(getStayPaymentOutstandingAmount(stayPaymentStayId)) }}</strong>.</p>
+      <label class="mb-1 block text-sm font-medium text-gray-700" for="stayPaymentAmount">Pago recibido ahora ($)</label>
+      <input id="stayPaymentAmount" name="stayPaymentAmount" [(ngModel)]="stayPaymentAmount" type="number" min="0.01" step="0.01"
+        [max]="getStayPaymentOutstandingAmount(stayPaymentStayId)" class="mb-3 w-full rounded-lg border px-3 py-2" />
+      <p class="mb-3 text-sm font-semibold" [class.text-red-700]="getStayPaymentRemainingAfterInput() > 0.01"
+        [class.text-emerald-700]="getStayPaymentRemainingAfterInput() <= 0.01">
+        Saldo después del pago: $ {{ formatCheckoutAmount(getStayPaymentRemainingAfterInput()) }}
+      </p>
+      <p *ngIf="stayPaymentError" role="alert" class="mb-3 text-sm text-red-700">{{ stayPaymentError }}</p>
+      <div class="flex flex-col-reverse gap-2 sm:flex-row">
+        <button type="button" (click)="cancelStayPayment()" [disabled]="isSubmittingStayPayment" class="flex-1 rounded-lg bg-gray-200 px-4 py-2 font-semibold text-gray-700 disabled:opacity-50">Cancelar</button>
+        <button type="button" (click)="confirmStayPayment()" [disabled]="isSubmittingStayPayment" class="flex-1 rounded-lg bg-emerald-600 px-4 py-2 font-semibold text-white disabled:opacity-50">Confirmar pago</button>
+      </div>
+    </section>
+  </div>
+
   <!-- Modal de justificación de fecha -->
   <div *ngIf="showJustificationModal" class="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
     <div role="dialog" aria-modal="true" aria-labelledby="date-justification-dialog-title" class="bg-white rounded-xl shadow-2xl max-w-lg w-full p-4 lg:p-6 max-h-[90vh] overflow-y-auto">
@@ -952,7 +972,12 @@
             <svg class="mr-1 inline-block h-3 w-3" aria-hidden="true"><use href="nido-sereno-icons.svg#icon-star"></use></svg>({{ s.classificationScore }}/5)
           </span>
         </div>
+        <div *ngIf="s.reservationId && s.precioTotalReserva !== null && s.precioTotalReserva !== undefined" class="mt-2 flex flex-wrap gap-3 text-xs text-gray-700">
+          <span>Pagado: $ {{ formatCheckoutAmount(getStayPaymentReceivedAmount(s)) }}</span>
+          <span>Saldo: $ {{ formatCheckoutAmount(getStayPaymentOutstandingAmount(s.id)) }}</span>
+        </div>
         <div class="mt-2 flex justify-end">
+          <button *ngIf="canRegisterStayPayment(s)" type="button" (click)="openStayPaymentModal(s)" class="mr-3 text-emerald-700 hover:underline text-xs font-medium">Registrar pago</button>
           <button *ngIf="(s.status === 'IN_PROGRESS' || s.status === 'ACTIVE') && s.fechaHoraCheckInReal"
             (click)="checkoutStayId = s.id" class="text-blue-600 hover:underline text-xs font-medium">Check-out</button>
         </div>
@@ -968,6 +993,7 @@
           <th class="py-2 px-3 text-sm text-gray-500">Check-out</th>
           <th class="py-2 px-3 text-sm text-gray-500">Estado</th>
           <th class="py-2 px-3 text-sm text-gray-500">Inquilinos</th>
+          <th class="py-2 px-3 text-sm text-gray-500">Pago y saldo</th>
           <th class="py-2 px-3 text-sm text-gray-500">Clasificación</th>
           <th class="py-2 px-3 text-sm text-gray-500">Acciones</th>
         </tr></thead>
@@ -992,6 +1018,13 @@
               <span *ngIf="(!s.tenants || !s.tenants.length) && s.reservanteFirstName">{{ s.reservanteFirstName }} {{ s.reservanteLastName }}</span>
               <span *ngIf="(!s.tenants || !s.tenants.length) && !s.reservanteFirstName">—</span>
             </td>
+            <td class="py-2 px-3 text-xs">
+              <span *ngIf="s.reservationId && s.precioTotalReserva !== null && s.precioTotalReserva !== undefined">
+                Pagado: $ {{ formatCheckoutAmount(getStayPaymentReceivedAmount(s)) }}<br />
+                Saldo: $ {{ formatCheckoutAmount(getStayPaymentOutstandingAmount(s.id)) }}
+              </span>
+              <span *ngIf="!s.reservationId || s.precioTotalReserva === null || s.precioTotalReserva === undefined" class="text-gray-400">—</span>
+            </td>
             <td class="py-2 px-3">
               <span *ngIf="s.classificationScore" class="text-sm">
                 <svg class="mr-1 inline-block h-3 w-3" aria-hidden="true"><use href="nido-sereno-icons.svg#icon-star"></use></svg>({{ s.classificationScore }}/5)
@@ -999,6 +1032,7 @@
               <span *ngIf="!s.classificationScore" class="text-gray-400 text-sm">—</span>
             </td>
             <td class="py-2 px-3">
+              <button *ngIf="canRegisterStayPayment(s)" type="button" (click)="openStayPaymentModal(s)" class="mr-3 text-emerald-700 hover:underline text-sm">Registrar pago</button>
               <button *ngIf="(s.status === 'IN_PROGRESS' || s.status === 'ACTIVE') && s.fechaHoraCheckInReal"
                 (click)="checkoutStayId = s.id" class="text-blue-600 hover:underline text-sm">Check-out</button>
             </td>

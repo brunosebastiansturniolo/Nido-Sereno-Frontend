@@ -1979,6 +1979,77 @@ test.describe('Flujos E2E de reservas y estadías', () => {
     await expect(page.getByText('Dejó el departamento en buen estado.')).toBeVisible();
   });
 
+  test('registra pagos adicionales durante la estadía y la mantiene en curso', async ({ page, request }) => {
+    const booking = createBooking('PagoDuranteEstadia', 0, 3, 1, minimumDeposit);
+    await createReservation(page, booking);
+    const tenant = { firstName: 'Huésped', lastName: `PagoEnCurso${Date.now()}` };
+    const tenantName = `${tenant.firstName} ${tenant.lastName}`;
+    const stay = await checkInFromReservation(page, booking, [tenant], 100_000);
+    const excessivePaymentResponse = await request.post(`http://localhost:8081/api/v1/stays/${stay.id}/payments`, {
+      headers: { Authorization: `Bearer ${ownerToken}` },
+      data: { monto: 80_000 }
+    });
+    expect(excessivePaymentResponse.status()).toBe(400);
+
+    await page.goto('/#/dashboard/stays');
+    const stayRow = page.getByRole('row').filter({ hasText: tenantName });
+    await expect(stayRow).toContainText('En curso');
+    let paymentRequestCount = 0;
+    page.on('request', currentRequest => {
+      if (currentRequest.method() === 'POST' && currentRequest.url().endsWith(`/stays/${stay.id}/payments`)) {
+        paymentRequestCount++;
+      }
+    });
+
+    await stayRow.getByRole('button', { name: 'Registrar pago' }).click();
+    let dialog = page.getByRole('dialog', { name: 'Registrar pago durante la estadía' });
+    await expect(dialog).toContainText('Recibido hasta ahora: $ 164.000');
+    await expect(dialog).toContainText('Saldo pendiente: $ 76.000');
+    await dialog.getByRole('button', { name: 'Cancelar' }).click();
+    await expect(dialog).toBeHidden();
+    expect(paymentRequestCount).toBe(0);
+    await expect(stayRow).toContainText('En curso');
+
+    await stayRow.getByRole('button', { name: 'Registrar pago' }).click();
+    dialog = page.getByRole('dialog', { name: 'Registrar pago durante la estadía' });
+    await dialog.getByLabel('Pago recibido ahora ($)').fill('80000');
+    await dialog.getByRole('button', { name: 'Confirmar pago' }).click();
+    await expect(dialog.getByRole('alert')).toContainText('El pago no puede superar el saldo pendiente.');
+    expect(paymentRequestCount).toBe(0);
+
+    await dialog.getByLabel('Pago recibido ahora ($)').fill('50000');
+    const firstPaymentResponsePromise = page.waitForResponse(response =>
+      response.request().method() === 'POST' && response.url().endsWith(`/stays/${stay.id}/payments`)
+    );
+    await dialog.getByRole('button', { name: 'Confirmar pago' }).click();
+    const firstPaymentResponse = await firstPaymentResponsePromise;
+    expect(firstPaymentResponse.status()).toBe(200);
+    const firstUpdatedStay = await firstPaymentResponse.json();
+    expect(firstUpdatedStay.montoPagadoReserva).toBe(214_000);
+    expect(firstUpdatedStay.status).toBe('IN_PROGRESS');
+    await expect(stayRow).toContainText('En curso');
+    await expect(stayRow).toContainText('Pagado: $ 214.000');
+    await expect(dialog).toBeHidden();
+
+    await stayRow.getByRole('button', { name: 'Registrar pago' }).click();
+    dialog = page.getByRole('dialog', { name: 'Registrar pago durante la estadía' });
+    await expect(dialog).toContainText('Saldo pendiente: $ 26.000');
+    await dialog.getByLabel('Pago recibido ahora ($)').fill('26000');
+    const finalPaymentResponsePromise = page.waitForResponse(response =>
+      response.request().method() === 'POST' && response.url().endsWith(`/stays/${stay.id}/payments`)
+    );
+    await dialog.getByRole('button', { name: 'Confirmar pago' }).click();
+    const finalPaymentResponse = await finalPaymentResponsePromise;
+    expect(finalPaymentResponse.status()).toBe(200);
+    const finalUpdatedStay = await finalPaymentResponse.json();
+    expect(finalUpdatedStay.montoPagadoReserva).toBe(240_000);
+    expect(finalUpdatedStay.status).toBe('IN_PROGRESS');
+    expect(paymentRequestCount).toBe(2);
+    await expect(stayRow).toContainText('En curso');
+    await expect(stayRow).toContainText('Pagado: $ 240.000');
+    await expect(stayRow.getByRole('button', { name: 'Registrar pago' })).toHaveCount(0);
+  });
+
   for (const scenario of [
     { label: 'Cuarenta', payment: 40_000, remaining: 36_000, offset: 0 },
     { label: 'Veinte', payment: 20_000, remaining: 56_000, offset: 0 },

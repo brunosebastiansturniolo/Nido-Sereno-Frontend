@@ -29,7 +29,8 @@ describe('StaysComponent pricing', () => {
             getMyStays: () => of([]),
             checkInFromReservation: () => of({}),
             retroactiveCheckInFromReservation: () => of({}),
-            finalizeStay: () => of({})
+            finalizeStay: () => of({}),
+            registerPayment: () => of({})
           }
         },
         { provide: ReservationService, useValue: { getMyReservations: () => of([]) } },
@@ -72,6 +73,55 @@ describe('StaysComponent pricing', () => {
     expect(component.calculatedNights).toBe(2);
     expect(component.calculatedTotal).toBe(24000);
     expect(component.expressForm.get('precioTotal')?.value).toBe(24000);
+  });
+
+  it('only offers additional payments for an in-progress reserved stay with an outstanding balance', () => {
+    const stay = {
+      id: 44,
+      status: 'IN_PROGRESS',
+      reservationId: 8,
+      precioTotalReserva: 100_000,
+      montoPagadoReserva: 60_000,
+      montoSeniaDevueltaReserva: 10_000
+    } as StayResponse;
+    component.stays = [stay];
+
+    expect(component.getStayPaymentOutstandingAmount(stay.id)).toBe(50_000);
+    expect(component.canRegisterStayPayment(stay)).toBeTrue();
+    expect(component.canRegisterStayPayment({ ...stay, status: 'COMPLETED' })).toBeFalse();
+    expect(component.canRegisterStayPayment({ ...stay, reservationId: undefined })).toBeFalse();
+    expect(component.canRegisterStayPayment({ ...stay, precioTotalReserva: null })).toBeFalse();
+    expect(component.canRegisterStayPayment({ ...stay, montoPagadoReserva: 110_000 })).toBeFalse();
+  });
+
+  it('rejects excess payments locally and updates the stay after an accepted payment', () => {
+    const stay = {
+      id: 44,
+      status: 'IN_PROGRESS',
+      reservationId: 8,
+      precioTotalReserva: 100_000,
+      montoPagadoReserva: 60_000,
+      montoSeniaDevueltaReserva: 10_000
+    } as StayResponse;
+    const updatedStay = { ...stay, montoPagadoReserva: 110_000 };
+    component.stays = [stay];
+    const stayService = TestBed.inject(StayService);
+    const registerPayment = spyOn(stayService, 'registerPayment').and.returnValue(of(updatedStay));
+
+    component.openStayPaymentModal(stay);
+    component.stayPaymentAmount = 50_000.01;
+    component.confirmStayPayment();
+
+    expect(registerPayment).not.toHaveBeenCalled();
+    expect(component.stayPaymentError).toBe('El pago no puede superar el saldo pendiente.');
+
+    component.stayPaymentAmount = 50_000;
+    component.confirmStayPayment();
+
+    expect(registerPayment).toHaveBeenCalledOnceWith(stay.id, { monto: 50_000 });
+    expect(component.stays[0].montoPagadoReserva).toBe(110_000);
+    expect(component.stays[0].status).toBe('IN_PROGRESS');
+    expect(component.showStayPaymentModal).toBeFalse();
   });
 
   it('uses the route view to identify the check-in screen', () => {

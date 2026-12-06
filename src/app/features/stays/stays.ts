@@ -169,6 +169,89 @@ export class StaysComponent implements OnInit {
       || 'No disponible';
   }
 
+  getStayPaymentReceivedAmount(stay: StayResponse): number {
+    return stay.montoPagadoReserva || 0;
+  }
+
+  getStayPaymentNetAmount(stay: StayResponse): number {
+    return Math.max(0, this.getStayPaymentReceivedAmount(stay) - (stay.montoSeniaDevueltaReserva || 0));
+  }
+
+  getStayPaymentOutstandingAmount(stayId: number | null): number {
+    if (stayId === null) return 0;
+    const stay = this.stays.find(item => item.id === stayId);
+    if (!stay || stay.precioTotalReserva === null || stay.precioTotalReserva === undefined) return 0;
+    return Math.max(0, stay.precioTotalReserva - this.getStayPaymentNetAmount(stay));
+  }
+
+  getStayPaymentRemainingAfterInput(): number {
+    if (this.stayPaymentStayId === null) return 0;
+    const amount = Number(this.stayPaymentAmount || 0);
+    return Math.max(0, this.getStayPaymentOutstandingAmount(this.stayPaymentStayId) - amount);
+  }
+
+  canRegisterStayPayment(stay: StayResponse): boolean {
+    const outstanding = stay.precioTotalReserva === null || stay.precioTotalReserva === undefined
+      ? 0
+      : Math.max(0, stay.precioTotalReserva - this.getStayPaymentNetAmount(stay));
+    return stay.status === 'IN_PROGRESS'
+      && !stay.fechaHoraCheckOutReal
+      && stay.reservationId != null
+      && stay.precioTotalReserva !== null
+      && stay.precioTotalReserva !== undefined
+      && stay.precioTotalReserva > 0
+      && outstanding > 0;
+  }
+
+  openStayPaymentModal(stay: StayResponse): void {
+    if (!this.canRegisterStayPayment(stay)) return;
+    this.stayPaymentStayId = stay.id;
+    this.stayPaymentReceivedBefore = this.getStayPaymentReceivedAmount(stay);
+    this.stayPaymentAmount = 0;
+    this.stayPaymentError = '';
+    this.isSubmittingStayPayment = false;
+    this.showStayPaymentModal = true;
+  }
+
+  cancelStayPayment(): void {
+    this.showStayPaymentModal = false;
+    this.stayPaymentStayId = null;
+    this.stayPaymentReceivedBefore = 0;
+    this.stayPaymentAmount = 0;
+    this.stayPaymentError = '';
+    this.isSubmittingStayPayment = false;
+  }
+
+  confirmStayPayment(): void {
+    if (this.stayPaymentStayId === null || this.isSubmittingStayPayment) return;
+    const amount = Number(this.stayPaymentAmount);
+    const amountInCents = Math.round(amount * 100);
+    if (!Number.isFinite(amount) || amount <= 0 || Math.abs(amountInCents - amount * 100) > 0.001) {
+      this.stayPaymentError = 'Ingresá un importe mayor que cero con hasta dos decimales.';
+      return;
+    }
+
+    const outstandingInCents = Math.round(this.getStayPaymentOutstandingAmount(this.stayPaymentStayId) * 100);
+    if (amountInCents > outstandingInCents) {
+      this.stayPaymentError = 'El pago no puede superar el saldo pendiente.';
+      return;
+    }
+
+    this.stayPaymentError = '';
+    this.isSubmittingStayPayment = true;
+    this.stayService.registerPayment(this.stayPaymentStayId, { monto: amountInCents / 100 }).subscribe({
+      next: updatedStay => {
+        this.stays = this.stays.map(stay => stay.id === updatedStay.id ? updatedStay : stay);
+        this.success = `Pago registrado. Recibido hasta ahora: $ ${this.formatCheckoutAmount(updatedStay.montoPagadoReserva || 0)}.`;
+        this.cancelStayPayment();
+      },
+      error: err => {
+        this.stayPaymentError = err?.error?.message || 'No se pudo registrar el pago. Intentá nuevamente.';
+        this.isSubmittingStayPayment = false;
+      }
+    });
+  }
+
   // Modal de justificación de fecha
   showJustificationModal = false;
   justificationContext = ''; // 'checkIn' | 'checkout'
@@ -189,6 +272,12 @@ export class StaysComponent implements OnInit {
   checkoutPaymentAmount: number | null = 0;
   checkoutDebtComment = '';
   checkoutPaymentError = '';
+  showStayPaymentModal = false;
+  stayPaymentStayId: number | null = null;
+  stayPaymentReceivedBefore = 0;
+  stayPaymentAmount: number | null = 0;
+  stayPaymentError = '';
+  isSubmittingStayPayment = false;
 
   // Mapa de inquilinos encontrados por DNI, claveado por índice de tenant
   // Ej: { 0: TenantSearchResponse, 2: TenantSearchResponse }

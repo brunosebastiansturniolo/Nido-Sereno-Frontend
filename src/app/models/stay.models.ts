@@ -9,6 +9,10 @@ export interface CheckInRequest {
   tenants: TenantRequest[];
 }
 
+export interface StayPaymentRequest {
+  monto: number;
+}
+
 export interface RetroactiveCheckInRequest extends CheckInRequest {}
 
 export interface StayRequest {
