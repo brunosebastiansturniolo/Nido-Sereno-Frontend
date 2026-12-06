@@ -1315,14 +1315,20 @@ export class StaysComponent implements OnInit {
         this.showCheckoutSuccessModal = true;
         this.checkoutForm.reset({
           fechaHoraCheckOutReal: getCurrentLocalDateTimeString(),
-          estadoDepartamento: 'GOOD'
+          estadoDepartamento: ''
         });
         this.loadStays();
         this.loadReservations();
       },
       error: (err) => {
-        this.errorMessage = this.extractErrorMessage(err);
-        this.showErrorModal = true;
+        const message = this.extractErrorMessage(err);
+        if (/check-out.*futuro/i.test(message)) {
+          this.checkoutDateBusinessError = message;
+          this.checkoutForm.get('fechaHoraCheckOutReal')?.setErrors({ futureCheckOut: true });
+        } else {
+          this.errorMessage = message;
+          this.showErrorModal = true;
+        }
         console.error(err);
       }
     });
@@ -1356,7 +1362,11 @@ export class StaysComponent implements OnInit {
       this.pendingCheckoutRequest.comentariosCheckOut = existingComment && existingComment.trim()
         ? existingComment + ' ' + justificationNote
         : justificationNote;
-      this.executeCheckout(this.pendingCheckoutStayId, this.pendingCheckoutRequest);
+      const stayId = this.pendingCheckoutStayId;
+      const request = this.pendingCheckoutRequest;
+      this.closeJustificationModal();
+      this.continueCheckout(stayId, request, true);
+      return;
     }
     this.closeJustificationModal();
   }

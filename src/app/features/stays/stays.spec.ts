@@ -343,6 +343,32 @@ describe('StaysComponent pricing', () => {
     expect(dateInput.classList).not.toContain('border-red-500');
   });
 
+  it('uses the entered checkout date when requesting a justification', () => {
+    const actualDate = getCurrentLocalDateString();
+    const plannedDate = addNightsToDate(actualDate, 1);
+    component.checkoutStayId = 44;
+    component.stays = [{
+      id: 44,
+      departmentId: 9,
+      fechaCheckOutPlaneada: plannedDate,
+      precioTotalReserva: 36_000,
+      montoPagadoReserva: 36_000,
+      status: 'IN_PROGRESS'
+    } as StayResponse];
+    component.checkoutForm.patchValue({
+      fechaHoraCheckOutReal: `${actualDate}T10:00`,
+      estadoDepartamento: 'GOOD',
+      classificationScore: 5,
+      classificationReviewComment: 'Estadía agradable.'
+    });
+
+    component.onCheckout(44);
+    component.confirmEarlyCheckoutPrice(false);
+
+    expect(component.showJustificationModal).toBeTrue();
+    expect(component.justificationMessage).toContain(`fecha real: <strong>${actualDate}</strong>`);
+  });
+
   it('shows the department column for stays and the checkout success dialog returns to the list', () => {
     component.isCheckInView = false;
     component.departments = [{ id: 9, nombre: 'Departamento B1' } as DepartmentResponse];
@@ -355,6 +381,7 @@ describe('StaysComponent pricing', () => {
     component.checkoutStayId = 44;
     component.executeCheckout(44, {
       fechaHoraCheckOutReal: '2025-01-13T10:00',
+      ownerTimeZone: 'America/Montevideo',
       estadoDepartamento: 'GOOD'
     });
     component.stays = [{
@@ -376,6 +403,80 @@ describe('StaysComponent pricing', () => {
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('[role="dialog"][aria-labelledby="checkout-success-title"]'))
       .toBeNull();
+  });
+
+  it('requires a department condition and rejects a future check-out date', () => {
+    expect(component.checkoutForm.get('estadoDepartamento')?.value).toBe('');
+    expect(component.checkoutForm.get('estadoDepartamento')?.hasError('required')).toBeTrue();
+
+    const checkoutDate = component.checkoutForm.get('fechaHoraCheckOutReal');
+    checkoutDate?.setValue('2999-01-01T10:00');
+    expect(checkoutDate?.hasError('futureCheckOut')).toBeTrue();
+  });
+
+  it('keeps the original reservation price when the owner declines early-checkout recalculation', () => {
+    component.checkoutStayId = 44;
+    component.stays = [{
+      id: 44,
+      departmentId: 9,
+      fechaCheckOutPlaneada: '2025-01-13',
+      precioTotalReserva: 36_000,
+      montoPagadoReserva: 36_000,
+      status: 'IN_PROGRESS'
+    } as StayResponse];
+    component.checkoutForm.patchValue({
+      fechaHoraCheckOutReal: '2025-01-12T10:00',
+      estadoDepartamento: 'GOOD',
+      classificationScore: 5,
+      classificationReviewComment: 'Estadía agradable.'
+    });
+
+    component.onCheckout(44);
+    expect(component.showCheckoutEarlyDepartureModal).toBeTrue();
+    component.confirmEarlyCheckoutPrice(false);
+
+    expect(component.getCheckoutTotalAmount(44)).toBe(36_000);
+    expect(component.showJustificationModal).toBeTrue();
+  });
+
+  it('recalculates early checkout only after confirmation and records a partial refund', () => {
+    const stayService = TestBed.inject(StayService);
+    const finalizeStay = spyOn(stayService, 'finalizeStay').and.returnValue(of({} as StayResponse));
+    component.checkoutStayId = 44;
+    component.stays = [{
+      id: 44,
+      departmentId: 9,
+      fechaCheckOutPlaneada: '2025-01-13',
+      precioTotalReserva: 36_000,
+      montoPagadoReserva: 36_000,
+      montoSeniaDevueltaReserva: 0,
+      status: 'IN_PROGRESS'
+    } as StayResponse];
+    component.checkoutForm.patchValue({
+      fechaHoraCheckOutReal: '2025-01-12T10:00',
+      estadoDepartamento: 'MINOR_DAMAGE',
+      classificationScore: 5,
+      classificationReviewComment: 'Estadía agradable.'
+    });
+
+    component.onCheckout(44);
+    component.confirmEarlyCheckoutPrice(true);
+    expect(component.getCheckoutTotalAmount(44)).toBe(24_000);
+    component.justificationComment = 'El huésped debió retirarse antes.';
+    component.confirmJustification();
+    expect(component.showCheckoutRefundModal).toBeTrue();
+    expect(component.getCheckoutRefundLimit(44)).toBe(12_000);
+
+    component.checkoutRefundAmount = 5_000;
+    component.confirmCheckoutRefund();
+
+    expect(finalizeStay).toHaveBeenCalledWith(44, jasmine.objectContaining({
+      ownerTimeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      recalcularPrecioSalidaAnticipada: true,
+      montoSeniaDevueltaAdicional: 5_000,
+      estadoDepartamento: 'MINOR_DAMAGE'
+    }));
+    expect(component.showCheckoutSuccessModal).toBeTrue();
   });
 
   it('includes the complex name in check-in department selectors', () => {

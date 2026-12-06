@@ -2475,12 +2475,15 @@ test.describe('Flujos E2E de reservas y estadías', () => {
     await expect(peopleCount).toHaveValue('2');
   });
 
-  test('mantiene el precio reservado si el huésped hace check-out anticipado', async ({ page }) => {
-    const booking = createBooking('SalidaAnticipada', 0, 3, 1, minimumDeposit);
+  test('mantiene el precio reservado si el owner rechaza el recálculo por salida anticipada', async ({ page, request }) => {
+    const booking = createBooking('SalidaAnticipada', -2, 3, 1, minimumDeposit);
+    await setLocalTestDate(page, request, addDays(booking.checkInDate, -1));
     await createReservation(page, booking);
     const tenant = { firstName: 'Huésped', lastName: `SalidaAnticipada${Date.now()}` };
     const tenantName = `${tenant.firstName} ${tenant.lastName}`;
-    const stay = await checkInFromReservation(page, booking, [tenant], 176_000);
+    await setLocalTestDate(page, request, booking.checkInDate);
+    const stay = await checkInFromReservation(page, booking, [tenant], 176_000, booking.checkInDate);
+    await setLocalTestDate(page, request, baseDate);
     const plannedCheckout = addDays(booking.checkInDate, booking.nights);
     const actualCheckout = baseDate;
     await page.goto('/#/dashboard/stays');
@@ -2490,6 +2493,8 @@ test.describe('Flujos E2E de reservas y estadías', () => {
     await page.locator('select[formcontrolname="classificationScore"]').selectOption({ label: '5 - Excelente' });
     await page.locator('input[formcontrolname="classificationReviewComment"]').fill('La estadía terminó antes de lo reservado.');
     await page.getByRole('button', { name: 'Confirmar Check-out' }).click();
+    await expect(page.getByRole('dialog', { name: 'Salida antes de lo planeado' })).toBeVisible();
+    await page.getByRole('button', { name: 'Mantener precio original' }).click();
     const dialog = page.getByRole('dialog', { name: 'Fecha de check-out no coincide' });
     await expect(dialog).toContainText(plannedCheckout);
     await expect(dialog).toContainText(actualCheckout);
@@ -2503,12 +2508,58 @@ test.describe('Flujos E2E de reservas y estadías', () => {
     await dialog.getByRole('button', { name: 'Confirmar' }).click();
     const request = await requestPromise;
     expect(request.postDataJSON().fechaHoraCheckOutReal).toBe(checkoutDateTime);
+    expect(request.postDataJSON().recalcularPrecioSalidaAnticipada).toBe(false);
     expect(request.postDataJSON().comentariosCheckOut).toContain(`[FECHA JUSTIFICADA] Motivo: ${reason}`);
     const checkoutSuccess = page.getByRole('dialog', { name: 'Check-out finalizado' });
     await expect(checkoutSuccess).toBeVisible();
     await checkoutSuccess.getByRole('button', { name: 'Volver a Estadías' }).click();
     await page.goto('/#/dashboard/reservations');
     await expect(page.getByRole('row').filter({ hasText: booking.name })).toContainText(formattedReservationTotal(240_000));
+  });
+
+  test('recalcula el total por salida anticipada y registra la devolución declarada', async ({ page, request }) => {
+    const booking = createBooking('SalidaAnticipadaRecalculada', -2, 3, 1, minimumDeposit);
+    await setLocalTestDate(page, request, addDays(booking.checkInDate, -1));
+    await createReservation(page, booking);
+    const tenant = { firstName: 'Huésped', lastName: `SalidaRecalculada${Date.now()}` };
+    const tenantName = `${tenant.firstName} ${tenant.lastName}`;
+    await setLocalTestDate(page, request, booking.checkInDate);
+    const stay = await checkInFromReservation(page, booking, [tenant], 176_000, booking.checkInDate);
+    await setLocalTestDate(page, request, baseDate);
+    const plannedCheckout = addDays(booking.checkInDate, booking.nights);
+    await page.goto('/#/dashboard/stays');
+    const row = page.getByRole('row').filter({ hasText: tenantName });
+    await row.getByRole('button', { name: 'Check-out' }).click();
+    await page.locator('select[formcontrolname="classificationScore"]').selectOption({ label: '5 - Excelente' });
+    await page.locator('input[formcontrolname="classificationReviewComment"]').fill('Salida anticipada acordada.');
+    await page.getByRole('button', { name: 'Confirmar Check-out' }).click();
+
+    const earlyDialog = page.getByRole('dialog', { name: 'Salida antes de lo planeado' });
+    await expect(earlyDialog).toContainText(/total original/i);
+    await earlyDialog.getByRole('button', { name: /Recalcular a/ }).click();
+    const dateDialog = page.getByRole('dialog', { name: 'Fecha de check-out no coincide' });
+    await expect(dateDialog).toContainText(plannedCheckout);
+    const reason = 'El huésped se retiró una noche antes.';
+    await dateDialog.getByPlaceholder('Escribí el motivo de la diferencia de fecha...').fill(reason);
+    await dateDialog.getByRole('button', { name: 'Confirmar' }).click();
+
+    const refundDialog = page.getByRole('dialog', { name: 'Registrar devolución contable' });
+    await expect(refundDialog).toContainText('Máximo: $16.000');
+    await refundDialog.locator('input[name="checkoutRefundAmount"]').fill('10000');
+    const responsePromise = page.waitForResponse(response =>
+      response.request().method() === 'PATCH' && response.url().endsWith(`/stays/${stay.id}/checkout`)
+    );
+    await refundDialog.getByRole('button', { name: 'Confirmar importe' }).click();
+    const response = await responsePromise;
+    expect(response.status()).toBe(200);
+    const body = await response.json();
+    expect(body.precioTotalReserva).toBe(160_000);
+    expect(body.montoPagadoReserva).toBe(176_000);
+    expect(body.montoSeniaDevueltaReserva).toBe(10_000);
+    expect(response.request().postDataJSON().ownerTimeZone)
+      .toBe(await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone));
+    expect(response.request().postDataJSON().recalcularPrecioSalidaAnticipada).toBe(true);
+    expect(response.request().postDataJSON().montoSeniaDevueltaAdicional).toBe(10_000);
   });
 
   test('ofrece fechas sin horarios por defecto y propone 13:00 y 10:00 al activarlos', async ({ page }) => {
