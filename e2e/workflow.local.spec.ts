@@ -321,6 +321,8 @@ async function checkInFromReservation(
   }
   const response = await responsePromise;
   expect(response.status(), 'El check-in debe responder correctamente').toBe(201);
+  expect(response.request().postDataJSON().ownerTimeZone)
+    .toBe(await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone));
   const body = await response.json();
   await expect(page.getByRole('dialog', { name: 'Check-in realizado' })).toBeVisible();
   return body;
@@ -2028,16 +2030,22 @@ test.describe('Flujos E2E de reservas y estadías', () => {
   });
 
   test('muestra el motivo de los campos inválidos al intentar hacer check-in', async ({ page }) => {
+    const booking = createBooking('CheckInCamposInvalidos', 2, 1, 1, 0);
+    await createReservation(page, booking);
     await page.goto('/#/dashboard/check-in');
     await page.getByRole('button', { name: 'Desde Reserva' }).click();
+    await page.locator('select[formcontrolname="reservationId"]').selectOption({
+      label: `${booking.name} - ${booking.checkInDate}`
+    });
+    const documentField = page.locator('input[formcontrolname="documentNumber"]');
+    await documentField.fill('');
 
     const submitButton = page.getByRole('button', { name: 'Realizar Check-In' });
     await expect(submitButton).toBeEnabled();
     await submitButton.click();
 
-    const reservationSelect = page.locator('select[formcontrolname="reservationId"]');
-    await expect(reservationSelect).toHaveClass(/border-red-500/);
-    await expect(page.getByText('Seleccioná una reserva para realizar el check-in.')).toBeVisible();
+    await expect(documentField).toHaveClass(/border-red-500/);
+    await expect(page.getByText('El documento es obligatorio.')).toBeVisible();
   });
 
   test('permite realizar check-in desde una reserva sin email del inquilino', async ({ page }) => {

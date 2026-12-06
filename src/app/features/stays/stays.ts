@@ -627,6 +627,7 @@ export class StaysComponent implements OnInit {
     const request: StayRequest = {
       departmentId: formValue.departmentId,
       fechaHoraCheckInReal: formValue.fechaHoraCheckInReal,
+      ownerTimeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
       fechaCheckOutPlaneada: formValue.fechaCheckOutPlaneada,
       fechaHoraCheckOutPlaneada: this.isExpressSameDayCheckOut()
         ? `${formValue.fechaCheckOutPlaneada}T${formValue.horaCheckOutPlaneada}:00`
@@ -802,6 +803,7 @@ export class StaysComponent implements OnInit {
     const request: CheckInRequest = {
       reservationId: formValue.reservationId,
       fechaHoraCheckInReal: checkInDateTime,
+      ownerTimeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
       comentariosCheckIn: formValue.comentariosCheckIn,
       montoPagadoEnCheckIn: paymentAmount,
       tenants: formValue.tenants as TenantRequest[]

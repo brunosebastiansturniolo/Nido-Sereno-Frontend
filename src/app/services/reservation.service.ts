@@ -17,7 +17,7 @@ export class ReservationService {
     documentNumber?: string,
     name?: string
   ): Observable<ReservationResponse[]> {
-    const params: any = {};
+    const params: any = { ownerTimeZone: this.getOwnerTimeZone() };
     if (startDate) params.startDate = startDate;
     if (endDate) params.endDate = endDate;
     if (documentNumber) params.documentNumber = documentNumber;
@@ -26,7 +26,9 @@ export class ReservationService {
   }
 
   getReservationById(id: number): Observable<ReservationResponse> {
-    return this.http.get<ReservationResponse>(`${this.baseUrl}/${id}`);
+    return this.http.get<ReservationResponse>(`${this.baseUrl}/${id}`, {
+      params: { ownerTimeZone: this.getOwnerTimeZone() }
+    });
   }
 
   createReservation(request: ReservationRequest): Observable<ReservationResponse> {
@@ -45,14 +47,25 @@ export class ReservationService {
   }
 
   registerDeposit(id: number, monto: number): Observable<ReservationResponse> {
-    return this.http.post<ReservationResponse>(`${this.baseUrl}/${id}/deposit`, { monto });
+    return this.http.post<ReservationResponse>(`${this.baseUrl}/${id}/deposit`, {
+      monto,
+      ownerTimeZone: this.getOwnerTimeZone()
+    });
   }
 
   confirmReservationManually(id: number): Observable<ReservationResponse> {
-    return this.http.post<ReservationResponse>(`${this.baseUrl}/${id}/confirm`, null);
+    return this.http.post<ReservationResponse>(`${this.baseUrl}/${id}/confirm`, null, {
+      params: { ownerTimeZone: this.getOwnerTimeZone() }
+    });
   }
 
   completePayment(id: number): Observable<ReservationResponse> {
-    return this.http.post<ReservationResponse>(`${this.baseUrl}/${id}/complete`, null);
+    return this.http.post<ReservationResponse>(`${this.baseUrl}/${id}/complete`, null, {
+      params: { ownerTimeZone: this.getOwnerTimeZone() }
+    });
+  }
+
+  private getOwnerTimeZone(): string {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone;
   }
 }

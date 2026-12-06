@@ -3,6 +3,7 @@ import { TenantRequest } from '../models/tenant.models';
 export interface CheckInRequest {
   reservationId: number;
   fechaHoraCheckInReal: string;
+  ownerTimeZone: string;
   comentariosCheckIn?: string;
   montoPagadoEnCheckIn?: number;
   tenants: TenantRequest[];
@@ -14,6 +15,7 @@ export interface StayRequest {
   reservationId?: number;
   departmentId?: number;
   fechaHoraCheckInReal: string;
+  ownerTimeZone: string;
   fechaCheckOutPlaneada?: string;
   fechaHoraCheckOutPlaneada?: string;
   cantidadPersonas?: number;
