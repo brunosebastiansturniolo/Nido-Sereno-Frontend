@@ -893,7 +893,9 @@ describe('ReservationsComponent', () => {
         fechaCheckIn: addNightsToDate(today, 1),
         fechaCheckOut: departureDate,
         departmentId: 5,
-        estado: 'PENDING'
+        estado: 'PENDING',
+        horaCheckInPlaneada: '13:00',
+        horaCheckOutPlaneada: null
       } as ReservationResponse,
       {
         id: 2,
@@ -913,6 +915,8 @@ describe('ReservationsComponent', () => {
     expect(component.checkReservationAvailability()).toBeTrue();
     expect(component.showAvailabilityModal).toBeTrue();
     expect(component.availabilityCandidates).toHaveSize(1);
+    expect(component.availabilityCandidates[0].checkInTime).toBe('13:00');
+    expect(component.availabilityCandidates[0].checkOutTime).toBe('');
     expect(component.createForm.get('incluirHorarios')?.value).toBeTrue();
     expect(component.availabilityHasMissingTimes).toBeTrue();
   });

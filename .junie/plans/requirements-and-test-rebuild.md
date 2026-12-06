@@ -16,7 +16,7 @@ Rearmar de forma colaborativa la especificación funcional y la cobertura automa
 ### Límites
 - No cambiar el comportamiento del producto sin revisar el hallazgo con el propietario y recibir su aprobación explícita para la corrección propuesta.
 - Se autoriza analizar y corregir brechas funcionales en cualquier dominio cuando contradigan requisitos acordados, pero antes de cada cambio se debe presentar el comportamiento observado, el criterio aplicable y la corrección propuesta para revisarlos juntos. `REQ-RES-001` ya fue aprobado e implementado; esta autorización no permite resolver por suposición reglas todavía abiertas.
-- No modificar configuraciones de producción, conectar o escribir en Neon, ni desplegar.
+- No modificar configuraciones de producción, escribir en Neon ni desplegar. Se permite, con autorización explícita del propietario, una inspección de solo lectura de metadatos del esquema de Neon; no consultar filas de negocio ni exponer/guardar credenciales.
 - Se permiten cambios en documentación, pruebas automatizadas y configuración exclusiva de testing/cobertura. Un defecto hallado se registra y se añade una prueba de regresión cuando sea viable, pero no se corrige sin autorización aparte.
 
 # Technical Design
@@ -43,7 +43,7 @@ Definir los casos primero y escoger el nivel que aporte evidencia: unitarias/com
 - Las pruebas distinguen éxito, validaciones de negocio, estados límite, persistencia y feedback de interfaz cuando corresponda; una prueba verde no se considera prueba de requisitos que no aserta.
 - Las capacidades no implementadas se registran como brechas de producto y no se disfrazan como cobertura pendiente que pueda pasar sin funcionalidad.
 - Registrar resultados por suite y ejecución: aprobadas, fallidas, errores de entorno, omitidas y cobertura disponible. No declarar el conjunto confiable hasta resolver o aceptar explícitamente las fallas de la línea base.
-- Ejecutar solo contra el entorno local/E2E aislado; ninguna validación requiere Neon ni despliegue.
+- Ejecutar pruebas de comportamiento solo contra el entorno local/E2E aislado. La inspección de Neon autorizada se limita a metadatos del esquema; no requiere leer datos de negocio, escribir ni desplegar.
 
 # Delivery Steps
 
@@ -59,14 +59,14 @@ Los requisitos y casos de uso de acceso, perfiles de huéspedes, complejos y dep
 - Documentar precondiciones, postcondiciones, criterios verificables y decisiones abiertas con IDs estables en `docs/requisitos/`.
 - Revisar/añadir pruebas en los specs frontend y backend correspondientes y E2E de dominio; si revelan defectos funcionales, dejarlos registrados sin modificar la aplicación.
 
-### * Step 3: Especificar y probar el ciclo de reservas
+### ✓ Step 3: Especificar y probar el ciclo de reservas
 Crear, editar, cancelar, disponibilidad, horarios y modalidades de seña quedan expresados como reglas inequívocas y vinculados a pruebas automatizadas.
 - Definir límites de fechas/horarios, solapamientos, reservas pendientes/confirmadas/canceladas, edición permitida, importes, mínimos y conservación de pagos mediante casos y tablas de decisión.
 - Trazar cada criterio a los componentes `reservations`, servicios/controladores/repositorios backend y pruebas unitarias, de servicio e E2E.
 - Reemplazar o ampliar pruebas que solo comprueben el camino feliz, cuidando que las fechas y datos sean deterministas.
 - Para `REQ-RES-001`, validar la fecha mínima con el calendario local del dispositivo y transmitir al backend la zona necesaria para aplicar la misma regla. Si aparecen otros defectos del ciclo de reservas, contrastar evidencia y requisito con el propietario antes de cambiar el comportamiento; alinear los tests/fixtures con las precondiciones aprobadas.
 
-###   Step 4: Especificar y probar check-in, estadías y check-out
+### * Step 4: Especificar y probar check-in, estadías y check-out
 El ciclo de llegada y salida, incluidos estados desatendidos y cargas retroactivas, queda documentado como transiciones verificables y cubierto por pruebas trazables.
 - Acordar y documentar fechas de llegada/registro, gracia, estados cargada/no cargada, justificaciones, pagos, cambios durante estadía, conflictos, checkout y clasificación.
 - Usar tablas de transición/decisión para combinaciones de fecha planeada/real, fecha de carga, saldo y estado operativo.
