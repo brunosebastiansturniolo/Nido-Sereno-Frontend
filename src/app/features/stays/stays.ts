@@ -175,6 +175,10 @@ export class StaysComponent implements OnInit {
   pendingCheckInIsRetroactive = false;
   showCheckoutPaymentReminder = false;
   showCheckoutClassificationReminder = false;
+  showCheckoutEarlyDepartureModal = false;
+  showCheckoutRefundModal = false;
+  checkoutRefundAmount = 0;
+  checkoutRefundError = '';
   pendingCheckoutStayId: number | null = null;
   pendingCheckoutRequest: StayFinalizationRequest | null = null;
   checkoutPaymentAmount: number | null = 0;
@@ -303,9 +307,12 @@ export class StaysComponent implements OnInit {
     this.calculateRetroactivePricing();
 
     this.checkoutForm = this.fb.group({
-      fechaHoraCheckOutReal: [getCurrentLocalDateTimeString()],
+      fechaHoraCheckOutReal: [getCurrentLocalDateTimeString(), [Validators.required, control => {
+        const value = control.value;
+        return value && value > getCurrentLocalDateTimeString() ? { futureCheckOut: true } : null;
+      }]],
       comentariosCheckOut: [''],
-      estadoDepartamento: ['GOOD', [Validators.required]],
+      estadoDepartamento: ['', [Validators.required]],
       classificationScore: [null, [Validators.min(1), Validators.max(5)]],
       classificationReviewComment: ['']
     });
@@ -878,7 +885,8 @@ export class StaysComponent implements OnInit {
   getCheckoutOutstandingAmount(stayId: number | null): number {
     if (stayId === null) return 0;
     const stay = this.stays.find(item => item.id === stayId);
-    return Math.max(0, this.getCheckoutTotalAmount(stayId) - (stay?.montoPagadoReserva || 0));
+    const netPaid = Math.max(0, (stay?.montoPagadoReserva || 0) - (stay?.montoSeniaDevueltaReserva || 0));
+    return Math.max(0, this.getCheckoutTotalAmount(stayId) - netPaid);
   }
 
   getCheckoutTotalAmount(stayId: number | null): number {
@@ -887,7 +895,13 @@ export class StaysComponent implements OnInit {
     if (!stay) return 0;
 
     const department = this.departments.find(item => item.id === stay.departmentId);
-    return (stay.precioTotalReserva || 0) + this.getCheckoutAdditionalNights(stayId) * (department?.precioPorNoche || 0);
+    const nightlyPrice = department?.precioPorNoche || 0;
+    let total = stay.precioTotalReserva || 0;
+    total += this.getCheckoutAdditionalNights(stayId) * nightlyPrice;
+    if (this.pendingCheckoutRequest?.recalcularPrecioSalidaAnticipada) {
+      total -= this.getCheckoutEarlyDepartureNights(stayId) * nightlyPrice;
+    }
+    return Math.max(0, total);
   }
 
   getCheckoutPreviousTotalAmount(stayId: number | null): number {
@@ -904,6 +918,27 @@ export class StaysComponent implements OnInit {
     const plannedDate = Date.parse(`${stay.fechaCheckOutPlaneada}T00:00:00Z`);
     const actualDate = Date.parse(`${actualCheckOutDate}T00:00:00Z`);
     return Math.round((actualDate - plannedDate) / 86_400_000);
+  }
+
+  getCheckoutEarlyDepartureNights(stayId: number | null): number {
+    if (stayId === null) return 0;
+    const stay = this.stays.find(item => item.id === stayId);
+    const actualCheckOutDate = (this.pendingCheckoutRequest?.fechaHoraCheckOutReal
+      || this.checkoutForm?.get('fechaHoraCheckOutReal')?.value)?.slice(0, 10);
+    if (!stay?.fechaCheckOutPlaneada || !actualCheckOutDate || actualCheckOutDate >= stay.fechaCheckOutPlaneada) return 0;
+
+    const plannedDate = Date.parse(`${stay.fechaCheckOutPlaneada}T00:00:00Z`);
+    const actualDate = Date.parse(`${actualCheckOutDate}T00:00:00Z`);
+    return Math.round((plannedDate - actualDate) / 86_400_000);
+  }
+
+  getCheckoutRefundLimit(stayId: number | null): number {
+    if (stayId === null) return 0;
+    const stay = this.stays.find(item => item.id === stayId);
+    const received = stay?.montoPagadoReserva || 0;
+    const alreadyReturned = stay?.montoSeniaDevueltaReserva || 0;
+    const netPaid = Math.max(0, received - alreadyReturned);
+    return Math.max(0, Math.min(received - alreadyReturned, netPaid - this.getCheckoutTotalAmount(stayId)));
   }
 
   getCheckoutRemainingAfterPayment(): number {

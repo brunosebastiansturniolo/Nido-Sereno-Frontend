@@ -47,6 +47,7 @@ export interface StayResponse {
   departamentoNombre?: string;
   precioTotalReserva?: number | null;
   montoPagadoReserva?: number | null;
+  montoSeniaDevueltaReserva?: number | null;
   cantidadNoches?: number;
   tenants?: any[];
   classificationScore?: number;
@@ -56,8 +57,11 @@ export interface StayResponse {
 export interface StayFinalizationRequest {
   fechaHoraCheckOutReal: string;
   comentariosCheckOut?: string;
+  ownerTimeZone: string;
+  recalcularPrecioSalidaAnticipada?: boolean;
   estadoDepartamento: 'GOOD' | 'MINOR_DAMAGE' | 'MAJOR_DAMAGE' | 'CLEANING_REQUIRED';
   montoPagadoEnCheckOut?: number;
+  montoSeniaDevueltaAdicional?: number;
   classificationScore?: number;
   classificationReviewComment?: string;
 }
