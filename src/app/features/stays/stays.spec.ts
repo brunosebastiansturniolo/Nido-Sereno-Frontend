@@ -29,6 +29,9 @@ describe('StaysComponent pricing', () => {
             getMyStays: () => of([]),
             checkInFromReservation: () => of({}),
             retroactiveCheckInFromReservation: () => of({}),
+            createRetroactiveStay: jasmine.createSpy('createRetroactiveStay').and.returnValue(of({} as StayResponse)),
+            updateRetroactivePayment: jasmine.createSpy('updateRetroactivePayment').and.callFake((_id: number, request: { monto: number }) =>
+              of({ id: 3, departmentId: 9, status: 'COMPLETED', montoPagadoRetroactivo: request.monto } as StayResponse)),
             finalizeStay: () => of({}),
             registerPayment: () => of({}),
             extendStay: () => of({}),
@@ -873,6 +876,135 @@ describe('StaysComponent pricing', () => {
     component.toggleStayFilter('COMPLETED');
     expect(component.selectedStayFilters.size).toBe(0);
     expect(component.filteredStays.map(stay => stay.id)).toEqual([1, 2, 3]);
+  });
+
+  it('sorts stays by check-in date when the table heading is selected', () => {
+    component.isCheckInView = false;
+    component.stays = [
+      { id: 1, departmentId: 9, status: 'COMPLETED', fechaHoraCheckInReal: '2025-03-01T10:00', tenants: [] },
+      { id: 2, departmentId: 9, status: 'COMPLETED', fechaHoraCheckInReal: '2025-02-01T10:00', tenants: [] }
+    ] as StayResponse[];
+    fixture.detectChanges();
+
+    const sortButton = fixture.nativeElement.querySelector('[data-testid="sort-stays-check-in"]') as HTMLButtonElement;
+    expect(sortButton).not.toBeNull();
+    sortButton.click();
+    fixture.detectChanges();
+
+    expect(component.filteredStays.map(stay => stay.id)).toEqual([2, 1]);
+    expect(fixture.nativeElement.querySelector('[data-testid="stay-sort-mobile"]')).not.toBeNull();
+  });
+
+  it('sorts by planned check-out and first tenant and supports mobile criteria', () => {
+    component.isCheckInView = false;
+    component.stays = [
+      {
+        id: 1,
+        departmentId: 9,
+        status: 'COMPLETED',
+        fechaCheckOutPlaneada: '2025-03-01',
+        tenants: [{ firstName: 'Zoe', lastName: 'Álvarez' }]
+      },
+      {
+        id: 2,
+        departmentId: 9,
+        status: 'COMPLETED',
+        fechaCheckOutPlaneada: '2025-02-01',
+        tenants: [{ firstName: 'Ana', lastName: 'Pérez' }]
+      }
+    ] as StayResponse[];
+    fixture.detectChanges();
+
+    const checkOutSort = fixture.nativeElement.querySelector('[data-testid="sort-stays-check-out"]') as HTMLButtonElement;
+    checkOutSort.click();
+    expect(component.filteredStays.map(stay => stay.id)).toEqual([2, 1]);
+
+    const tenantSort = fixture.nativeElement.querySelector('[data-testid="sort-stays-tenant"]') as HTMLButtonElement;
+    tenantSort.click();
+    expect(component.filteredStays.map(stay => stay.id)).toEqual([2, 1]);
+
+    const mobileSort = fixture.nativeElement.querySelector('[data-testid="stay-sort-mobile"]') as HTMLSelectElement;
+    mobileSort.value = 'checkOut';
+    mobileSort.dispatchEvent(new Event('change'));
+    expect(component.staySortKey).toBe('checkOut');
+    expect(component.staySortDirection).toBe('asc');
+  });
+
+  it('sorts stays by net paid amount and keeps unknown historical amounts last', () => {
+    component.stays = [
+      { id: 1, departmentId: 9, status: 'COMPLETED', reservationId: 1, montoPagadoReserva: 300, montoSeniaDevueltaReserva: 100 },
+      { id: 2, departmentId: 9, status: 'COMPLETED', reservationId: 2, montoPagadoReserva: 150, montoSeniaDevueltaReserva: 0 },
+      { id: 3, departmentId: 9, status: 'COMPLETED', montoPagadoRetroactivo: null }
+    ] as StayResponse[];
+    component.isCheckInView = false;
+    fixture.detectChanges();
+
+    const sortButton = fixture.nativeElement.querySelector('[data-testid="sort-stays-payment"]') as HTMLButtonElement;
+    expect(sortButton).not.toBeNull();
+    sortButton.click();
+    fixture.detectChanges();
+
+    expect(component.filteredStays.map(stay => stay.id)).toEqual([2, 1, 3]);
+  });
+
+  it('shows a success dialog after creating a retroactive stay', () => {
+    component.isCheckInView = true;
+    component.checkInMode = 'retroactive';
+    component.retroactiveForm.patchValue({
+      departmentId: 9,
+      fechaCheckIn: '2025-01-10',
+      fechaCheckOut: '2025-01-11',
+      cantidadPersonas: 1
+    });
+    component.retroactiveTenants.at(0).patchValue({
+      documentNumber: '12345678',
+      firstName: 'Ana',
+      lastName: 'Pérez',
+      phoneNumber: '11111111'
+    });
+
+    component.onCreateRetroactive();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('[data-testid="retroactive-stay-success-dialog"]')).not.toBeNull();
+  });
+
+  it('updates the accumulated payment amount for a closed retroactive stay', () => {
+    const stay = {
+      id: 3,
+      departmentId: 9,
+      status: 'COMPLETED',
+      fechaHoraCheckOutReal: '2025-01-11T00:00:00',
+      montoPagadoRetroactivo: null
+    } as StayResponse;
+    component.stays = [stay];
+    component.openRetroactivePaymentEdit(stay);
+    component.onRetroactivePaymentAmountChange('125.50');
+
+    component.confirmRetroactivePaymentEdit();
+
+    const stayService = TestBed.inject(StayService);
+    expect(stayService.updateRetroactivePayment).toHaveBeenCalledWith(3, { monto: 125.5 });
+    expect(component.stays[0].montoPagadoRetroactivo).toBe(125.5);
+    expect(component.retroactivePaymentStay).toBeNull();
+  });
+
+  it('rejects negative and over-precision retroactive payment corrections locally', () => {
+    const stay = {
+      id: 3,
+      departmentId: 9,
+      status: 'COMPLETED',
+      fechaHoraCheckOutReal: '2025-01-11T00:00:00'
+    } as StayResponse;
+    component.openRetroactivePaymentEdit(stay);
+    component.onRetroactivePaymentAmountChange('-1');
+    component.confirmRetroactivePaymentEdit();
+    expect(component.retroactivePaymentError).toContain('no negativo');
+
+    component.onRetroactivePaymentAmountChange('1.234');
+    component.confirmRetroactivePaymentEdit();
+    expect(component.retroactivePaymentError).toContain('dos decimales');
+    expect(TestBed.inject(StayService).updateRetroactivePayment).not.toHaveBeenCalled();
   });
 
   it('maps legacy active stays to the in-progress category', () => {

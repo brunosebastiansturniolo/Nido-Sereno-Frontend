@@ -17,6 +17,10 @@ export interface StayPaymentRequest {
   ownerTimeZone: string;
 }
 
+export interface RetroactiveStayPaymentRequest {
+  monto: number;
+}
+
 export interface StayExtensionRequest {
   fechaCheckOut: string;
   ownerTimeZone: string;
@@ -76,6 +80,7 @@ export interface StayResponse {
   departamentoNombre?: string;
   precioTotalReserva?: number | null;
   montoPagadoReserva?: number | null;
+  montoPagadoRetroactivo?: number | null;
   montoSeniaDevueltaReserva?: number | null;
   cantidadNoches?: number;
   tenants?: any[];

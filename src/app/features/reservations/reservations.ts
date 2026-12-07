@@ -12,6 +12,8 @@ import { addNightsToDate, calculateNightCount, getCurrentLocalDateString } from 
 import { isConditionWithBookingWarning } from '../../shared/department-condition.utils';
 
 type ReservationFilter = 'ARRIVING' | 'IN_STAY' | 'CANCELLED';
+type ReservationSortKey = 'name' | 'department' | 'people' | 'document' | 'checkIn' | 'checkOut' | 'status' | 'total' | 'paid';
+type SortDirection = 'asc' | 'desc';
 type EditPriceChoice = 'previous' | 'new' | 'manual';
 type EditableReservationStatus = 'PENDING' | 'CONFIRMED';
 type ManualConfirmationSource = 'LIST' | 'EDIT';
@@ -46,6 +48,8 @@ export class ReservationsComponent implements OnInit {
   reservations: ReservationResponse[] = [];
   highlightedReservationId: number | null = null;
   selectedReservationFilters = new Set<ReservationFilter>();
+  reservationSortKey: ReservationSortKey | null = null;
+  reservationSortDirection: SortDirection = 'asc';
   allReservationsSelected = true;
   departments: DepartmentResponse[] = [];
   loading = false;
@@ -105,12 +109,70 @@ export class ReservationsComponent implements OnInit {
   }
 
   get filteredReservations(): ReservationResponse[] {
-    if (this.selectedReservationFilters.size === 0) return this.reservations;
-    return this.reservations.filter(reservation =>
+    const filtered = this.selectedReservationFilters.size === 0
+      ? this.reservations
+      : this.reservations.filter(reservation =>
       (this.selectedReservationFilters.has('ARRIVING') && this.isArriving(reservation))
       || (this.selectedReservationFilters.has('IN_STAY') && reservation.enEstadia)
       || (this.selectedReservationFilters.has('CANCELLED') && this.isCancelled(reservation))
     );
+    if (!this.reservationSortKey) return filtered;
+    return [...filtered].sort((left, right) => this.compareReservationValues(
+      this.getReservationSortValue(left, this.reservationSortKey!),
+      this.getReservationSortValue(right, this.reservationSortKey!)
+    ));
+  }
+
+  toggleReservationSort(key: ReservationSortKey): void {
+    if (this.reservationSortKey === key) {
+      this.reservationSortDirection = this.reservationSortDirection === 'asc' ? 'desc' : 'asc';
+      return;
+    }
+    this.reservationSortKey = key;
+    this.reservationSortDirection = 'asc';
+  }
+
+  setReservationSortKey(key: ReservationSortKey | ''): void {
+    if (!key) {
+      this.reservationSortKey = null;
+      return;
+    }
+    if (this.reservationSortKey !== key) this.reservationSortDirection = 'asc';
+    this.reservationSortKey = key;
+  }
+
+  toggleReservationSortDirection(): void {
+    if (this.reservationSortKey) {
+      this.reservationSortDirection = this.reservationSortDirection === 'asc' ? 'desc' : 'asc';
+    }
+  }
+
+  getReservationSortIndicator(key: ReservationSortKey): string {
+    if (this.reservationSortKey !== key) return '';
+    return this.reservationSortDirection === 'asc' ? '↑' : '↓';
+  }
+
+  private getReservationSortValue(reservation: ReservationResponse, key: ReservationSortKey): string | number | null {
+    switch (key) {
+      case 'name': return `${reservation.firstName || ''} ${reservation.lastName || ''}`.trim() || null;
+      case 'department': return reservation.departmentName || null;
+      case 'people': return reservation.cantidadPersonas ?? null;
+      case 'document': return reservation.documentNumber || null;
+      case 'checkIn': return reservation.fechaCheckIn ? `${reservation.fechaCheckIn}T${reservation.horaCheckInPlaneada || ''}` : null;
+      case 'checkOut': return reservation.fechaCheckOut ? `${reservation.fechaCheckOut}T${reservation.horaCheckOutPlaneada || ''}` : null;
+      case 'status': return reservation.estado || null;
+      case 'total': return reservation.precioTotal ?? null;
+      case 'paid': return this.getNetAmountReceived(reservation);
+    }
+  }
+
+  private compareReservationValues(left: string | number | null, right: string | number | null): number {
+    if (left === null) return right === null ? 0 : 1;
+    if (right === null) return -1;
+    const comparison = typeof left === 'number' && typeof right === 'number'
+      ? left - right
+      : String(left).localeCompare(String(right), 'es', { sensitivity: 'base', numeric: true });
+    return this.reservationSortDirection === 'asc' ? comparison : -comparison;
   }
 
   createForm!: FormGroup;

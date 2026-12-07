@@ -92,6 +92,34 @@
     </section>
   </div>
 
+  <div *ngIf="showRetroactiveStaySuccessModal" class="fixed inset-0 z-[75] flex items-center justify-center bg-black/50 p-4">
+    <section role="dialog" aria-modal="true" aria-labelledby="retroactive-stay-success-title" data-testid="retroactive-stay-success-dialog" class="w-full max-w-md rounded-2xl bg-white p-6 text-center shadow-2xl">
+      <div class="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
+        <svg class="h-7 w-7" aria-hidden="true"><use href="nido-sereno-icons.svg#icon-check"></use></svg>
+      </div>
+      <h2 id="retroactive-stay-success-title" class="mb-2 text-xl font-bold text-gray-800">Estadía retroactiva cargada</h2>
+      <p class="mb-6 text-sm text-gray-600">La estadía se guardó correctamente.</p>
+      <button type="button" (click)="closeRetroactiveStaySuccessModal()" class="w-full rounded-lg bg-emerald-600 px-4 py-2.5 font-semibold text-white">Cerrar</button>
+    </section>
+  </div>
+
+  <div *ngIf="retroactivePaymentStay" class="fixed inset-0 z-[80] flex items-center justify-center bg-black/50 p-4">
+    <section role="dialog" aria-modal="true" aria-labelledby="retroactive-payment-title" data-testid="retroactive-payment-edit-dialog" class="w-full max-w-md rounded-xl bg-white p-5 shadow-2xl">
+      <h2 id="retroactive-payment-title" class="text-lg font-bold text-gray-800">Corregir pago histórico</h2>
+      <p class="mt-2 text-sm text-gray-600">Ingresá el importe total recibido que debe quedar registrado. Esto corrige el dato contable y no registra una transferencia nueva.</p>
+      <label for="retroactive-payment-amount" class="mt-4 block text-sm font-medium text-gray-700">Importe recibido ($)</label>
+      <input id="retroactive-payment-amount" data-testid="retroactive-payment-amount" type="number" min="0" step="0.01"
+        [value]="retroactivePaymentAmount ?? ''" (input)="onRetroactivePaymentAmountChange($any($event.target).value)"
+        class="mt-1 w-full rounded-lg border px-3 py-2" />
+      <p *ngIf="retroactivePaymentError" role="alert" class="mt-2 text-sm text-red-700">{{ retroactivePaymentError }}</p>
+      <div class="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+        <button type="button" (click)="closeRetroactivePaymentEdit()" [disabled]="savingRetroactivePayment" class="rounded-lg bg-gray-200 px-4 py-2 font-semibold text-gray-700">Cancelar</button>
+        <button type="button" data-testid="confirm-retroactive-payment" (click)="confirmRetroactivePaymentEdit()"
+          [disabled]="savingRetroactivePayment || retroactivePaymentAmount === null" class="rounded-lg bg-emerald-600 px-4 py-2 font-semibold text-white disabled:opacity-50">Guardar corrección</button>
+      </div>
+    </section>
+  </div>
+
   <div *ngIf="showExtendStayModal && extendingStay" class="fixed inset-0 z-[90] flex items-center justify-center bg-black/60 p-4">
     <section role="dialog" aria-modal="true" aria-labelledby="extend-stay-title" class="w-full max-w-lg rounded-xl bg-white p-5 shadow-2xl">
       <h2 id="extend-stay-title" class="mb-3 text-lg font-bold text-gray-800">Extender estadía</h2>
@@ -1077,6 +1105,24 @@
     <div *ngIf="loading" class="text-gray-500">Cargando...</div>
     <div *ngIf="!loading && stays.length === 0" class="text-gray-400 text-sm">No tenés estadías aún.</div>
     <div *ngIf="!loading && stays.length > 0 && filteredStays.length === 0" class="text-gray-400 text-sm">No hay estadías con los estados seleccionados.</div>
+
+    <div *ngIf="!loading && filteredStays.length > 0" class="mb-3 grid grid-cols-[1fr_auto] items-end gap-2 md:hidden">
+      <label for="stay-sort-mobile" class="text-xs font-medium text-gray-600">Ordenar por
+        <select id="stay-sort-mobile" data-testid="stay-sort-mobile" [value]="staySortKey || ''"
+          (change)="setStaySortKey($any($event.target).value)" class="mt-1 w-full rounded-lg border px-3 py-2 text-sm">
+          <option value="">Orden original</option>
+          <option value="checkIn">Fecha de llegada</option>
+          <option value="checkOut">Fecha de salida</option>
+          <option value="tenant">Inquilino</option>
+          <option value="netPaid">Pago neto</option>
+        </select>
+      </label>
+      <button type="button" (click)="toggleStaySortDirection()" [disabled]="!staySortKey"
+        [attr.aria-label]="staySortDirection === 'asc' ? 'Cambiar a orden descendente' : 'Cambiar a orden ascendente'"
+        class="rounded-lg border px-3 py-2 text-sm disabled:opacity-50">
+        {{ staySortDirection === 'asc' ? 'Ascendente ↑' : 'Descendente ↓' }}
+      </button>
+    </div>
     
     <!-- Vista móvil: cards -->
     <div *ngIf="!loading && filteredStays.length > 0" class="space-y-3 md:hidden">
@@ -1109,6 +1155,11 @@
             Salida en preparación: {{ formatDate(s.checkoutPendingDate) }} · Total $ {{ formatCheckoutAmount(s.checkoutPendingTotal) }}
           </span>
         </div>
+        <div *ngIf="!s.reservationId" class="mt-2 flex items-center justify-between gap-2 text-xs text-gray-700">
+          <span *ngIf="s.montoPagadoRetroactivo != null">Pago recibido: $ {{ formatCheckoutAmount(s.montoPagadoRetroactivo) }}</span>
+          <span *ngIf="s.montoPagadoRetroactivo == null" class="text-gray-500">Pago sin registrar</span>
+          <button *ngIf="canEditRetroactivePayment(s)" type="button" (click)="openRetroactivePaymentEdit(s)" class="text-emerald-700 hover:underline font-medium">Editar pago</button>
+        </div>
         <div class="mt-2 flex justify-end">
           <button *ngIf="canRegisterStayPayment(s)" type="button" (click)="openStayPaymentModal(s)" class="mr-3 text-emerald-700 hover:underline text-xs font-medium">Registrar pago</button>
           <button *ngIf="canExtendStay(s)" type="button" (click)="openExtendStay(s)" data-testid="extend-stay-action" class="mr-3 text-emerald-700 hover:underline text-xs font-medium">Extender</button>
@@ -1123,11 +1174,11 @@
       <table class="w-full text-left">
         <thead><tr class="border-b">
           <th class="py-2 px-3 text-sm text-gray-500">Departamento</th>
-          <th class="py-2 px-3 text-sm text-gray-500">Check-in</th>
-          <th class="py-2 px-3 text-sm text-gray-500">Check-out</th>
+          <th class="py-2 px-3 text-sm text-gray-500" [attr.aria-sort]="staySortKey === 'checkIn' ? (staySortDirection === 'asc' ? 'ascending' : 'descending') : 'none'"><button type="button" data-testid="sort-stays-check-in" (click)="toggleStaySort('checkIn')" class="font-semibold hover:text-gray-800">Check-in {{ getStaySortIndicator('checkIn') }}</button></th>
+          <th class="py-2 px-3 text-sm text-gray-500" [attr.aria-sort]="staySortKey === 'checkOut' ? (staySortDirection === 'asc' ? 'ascending' : 'descending') : 'none'"><button type="button" data-testid="sort-stays-check-out" (click)="toggleStaySort('checkOut')" class="font-semibold hover:text-gray-800">Check-out {{ getStaySortIndicator('checkOut') }}</button></th>
           <th class="py-2 px-3 text-sm text-gray-500">Estado</th>
-          <th class="py-2 px-3 text-sm text-gray-500">Inquilinos</th>
-          <th class="py-2 px-3 text-sm text-gray-500">Pago y saldo</th>
+          <th class="py-2 px-3 text-sm text-gray-500" [attr.aria-sort]="staySortKey === 'tenant' ? (staySortDirection === 'asc' ? 'ascending' : 'descending') : 'none'"><button type="button" data-testid="sort-stays-tenant" (click)="toggleStaySort('tenant')" class="font-semibold hover:text-gray-800">Inquilinos {{ getStaySortIndicator('tenant') }}</button></th>
+          <th class="py-2 px-3 text-sm text-gray-500" [attr.aria-sort]="staySortKey === 'netPaid' ? (staySortDirection === 'asc' ? 'ascending' : 'descending') : 'none'"><button type="button" data-testid="sort-stays-payment" (click)="toggleStaySort('netPaid')" class="font-semibold hover:text-gray-800">Pago y saldo {{ getStaySortIndicator('netPaid') }}</button></th>
           <th class="py-2 px-3 text-sm text-gray-500">Clasificación</th>
           <th class="py-2 px-3 text-sm text-gray-500">Acciones</th>
         </tr></thead>
@@ -1157,7 +1208,11 @@
                   Salida en preparación: {{ formatDate(s.checkoutPendingDate) }} · $ {{ formatCheckoutAmount(s.checkoutPendingTotal) }}
                 </span>
               </span>
-              <span *ngIf="!s.reservationId || s.precioTotalReserva === null || s.precioTotalReserva === undefined" class="text-gray-400">—</span>
+              <span *ngIf="!s.reservationId" class="text-sm">
+                <span *ngIf="s.montoPagadoRetroactivo != null">Pagado: $ {{ formatCheckoutAmount(s.montoPagadoRetroactivo) }}</span>
+                <span *ngIf="s.montoPagadoRetroactivo == null" class="text-gray-400">Pago sin registrar</span>
+              </span>
+              <span *ngIf="s.reservationId && (s.precioTotalReserva === null || s.precioTotalReserva === undefined)" class="text-gray-400">—</span>
             </td>
             <td class="py-2 px-3">
               <span *ngIf="s.classificationScore" class="text-sm">
@@ -1166,6 +1221,7 @@
               <span *ngIf="!s.classificationScore" class="text-gray-400 text-sm">—</span>
             </td>
             <td class="py-2 px-3">
+              <button *ngIf="canEditRetroactivePayment(s)" type="button" (click)="openRetroactivePaymentEdit(s)" class="mr-3 text-emerald-700 hover:underline text-sm">Editar pago</button>
               <button *ngIf="canRegisterStayPayment(s)" type="button" (click)="openStayPaymentModal(s)" class="mr-3 text-emerald-700 hover:underline text-sm">Registrar pago</button>
               <button *ngIf="canExtendStay(s)" type="button" (click)="openExtendStay(s)" data-testid="extend-stay-action" class="mr-3 text-emerald-700 hover:underline text-sm">Extender</button>
               <button *ngIf="canCheckoutStay(s)"

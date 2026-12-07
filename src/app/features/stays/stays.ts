@@ -19,6 +19,8 @@ import { of } from 'rxjs';
 import { requiresCheckInConditionConfirmation } from '../../shared/department-condition.utils';
 
 type StayFilter = 'PROGRAMMED' | 'IN_PROGRESS' | 'COMPLETED';
+type StaySortKey = 'checkIn' | 'checkOut' | 'tenant' | 'netPaid';
+type SortDirection = 'asc' | 'desc';
 
 @Component({
   selector: 'app-stays',
@@ -40,6 +42,8 @@ export class StaysComponent implements OnInit {
 
   stays: StayResponse[] = [];
   selectedStayFilters = new Set<StayFilter>();
+  staySortKey: StaySortKey | null = null;
+  staySortDirection: SortDirection = 'asc';
   reservations: ReservationResponse[] = [];
   allReservations: ReservationResponse[] = [];
   earlyCheckInScheduleConflicts: ReservationResponse[] = [];
@@ -72,6 +76,11 @@ export class StaysComponent implements OnInit {
   checkoutDateBusinessError = '';
   showCheckInSuccessModal = false;
   showCheckoutSuccessModal = false;
+  showRetroactiveStaySuccessModal = false;
+  retroactivePaymentStay: StayResponse | null = null;
+  retroactivePaymentAmount: number | null = null;
+  retroactivePaymentError = '';
+  savingRetroactivePayment = false;
   showRetroactiveCheckInModal = false;
   retroactiveCheckInAcknowledged = false;
   showDepartmentConditionConfirmation = false;
@@ -172,8 +181,70 @@ export class StaysComponent implements OnInit {
   }
 
   get filteredStays(): StayResponse[] {
-    if (this.selectedStayFilters.size === 0) return this.stays;
-    return this.stays.filter(stay => this.selectedStayFilters.has(this.getStayFilter(stay)));
+    const filtered = this.selectedStayFilters.size === 0
+      ? this.stays
+      : this.stays.filter(stay => this.selectedStayFilters.has(this.getStayFilter(stay)));
+    if (!this.staySortKey) return filtered;
+    return [...filtered].sort((left, right) => this.compareStayValues(
+      this.getStaySortValue(left, this.staySortKey!),
+      this.getStaySortValue(right, this.staySortKey!)
+    ));
+  }
+
+  toggleStaySort(key: StaySortKey): void {
+    if (this.staySortKey === key) {
+      this.staySortDirection = this.staySortDirection === 'asc' ? 'desc' : 'asc';
+      return;
+    }
+    this.staySortKey = key;
+    this.staySortDirection = 'asc';
+  }
+
+  setStaySortKey(key: StaySortKey | ''): void {
+    if (!key) {
+      this.staySortKey = null;
+      return;
+    }
+    if (this.staySortKey !== key) this.staySortDirection = 'asc';
+    this.staySortKey = key;
+  }
+
+  toggleStaySortDirection(): void {
+    if (this.staySortKey) this.staySortDirection = this.staySortDirection === 'asc' ? 'desc' : 'asc';
+  }
+
+  getStaySortIndicator(key: StaySortKey): string {
+    if (this.staySortKey !== key) return '';
+    return this.staySortDirection === 'asc' ? '↑' : '↓';
+  }
+
+  private getStaySortValue(stay: StayResponse, key: StaySortKey): string | number | null {
+    switch (key) {
+      case 'checkIn':
+        return stay.fechaHoraCheckInReal || stay.fechaCheckInPlaneada || null;
+      case 'checkOut':
+        return stay.fechaHoraCheckOutReal || stay.fechaCheckOutPlaneada || null;
+      case 'tenant': {
+        const tenant = stay.tenants?.[0];
+        const name = tenant ? `${tenant.firstName || ''} ${tenant.lastName || ''}`.trim()
+          : `${stay.reservanteFirstName || ''} ${stay.reservanteLastName || ''}`.trim();
+        return name || null;
+      }
+      case 'netPaid':
+        if (stay.reservationId != null) {
+          return stay.montoPagadoReserva == null ? null : this.getStayPaymentNetAmount(stay);
+        }
+        return stay.montoPagadoRetroactivo ?? null;
+    }
+  }
+
+  private compareStayValues(left: string | number | null, right: string | number | null): number {
+    if (left === null) return right === null ? 0 : 1;
+    if (right === null) return -1;
+    const comparison = typeof left === 'number' && typeof right === 'number'
+      ? left - right
+      : String(left).localeCompare(String(right), 'es', { sensitivity: 'base', numeric: true });
+    return this.staySortDirection === 'asc' ? comparison : -comparison;
   }
 
   toggleStayFilter(filter: StayFilter): void {
@@ -204,6 +275,61 @@ export class StaysComponent implements OnInit {
 
   closeCheckoutSuccessModal(): void {
     this.showCheckoutSuccessModal = false;
+  }
+
+  closeRetroactiveStaySuccessModal(): void {
+    this.showRetroactiveStaySuccessModal = false;
+  }
+
+  canEditRetroactivePayment(stay: StayResponse): boolean {
+    return stay.reservationId == null
+      && Boolean(stay.fechaHoraCheckOutReal)
+      && (stay.status === 'COMPLETED' || stay.status === 'UNATTENDED');
+  }
+
+  openRetroactivePaymentEdit(stay: StayResponse): void {
+    if (!this.canEditRetroactivePayment(stay)) return;
+    this.retroactivePaymentStay = stay;
+    this.retroactivePaymentAmount = stay.montoPagadoRetroactivo ?? null;
+    this.retroactivePaymentError = '';
+    this.savingRetroactivePayment = false;
+  }
+
+  closeRetroactivePaymentEdit(): void {
+    if (this.savingRetroactivePayment) return;
+    this.retroactivePaymentStay = null;
+    this.retroactivePaymentAmount = null;
+    this.retroactivePaymentError = '';
+  }
+
+  onRetroactivePaymentAmountChange(value: string): void {
+    this.retroactivePaymentAmount = value === '' ? null : Number(value);
+  }
+
+  confirmRetroactivePaymentEdit(): void {
+    if (!this.retroactivePaymentStay || this.savingRetroactivePayment) return;
+    const amount = Number(this.retroactivePaymentAmount);
+    const amountInCents = Math.round(amount * 100);
+    if (this.retroactivePaymentAmount === null || !Number.isFinite(amount) || amount < 0
+      || Math.abs(amountInCents - amount * 100) > 0.001) {
+      this.retroactivePaymentError = 'Ingresá un importe no negativo con hasta dos decimales.';
+      return;
+    }
+
+    this.retroactivePaymentError = '';
+    this.savingRetroactivePayment = true;
+    this.stayService.updateRetroactivePayment(this.retroactivePaymentStay.id, { monto: amountInCents / 100 }).subscribe({
+      next: updatedStay => {
+        this.stays = this.stays.map(stay => stay.id === updatedStay.id ? updatedStay : stay);
+        this.success = 'Importe histórico del pago actualizado.';
+        this.savingRetroactivePayment = false;
+        this.closeRetroactivePaymentEdit();
+      },
+      error: err => {
+        this.retroactivePaymentError = err?.error?.message || 'No se pudo actualizar el importe histórico.';
+        this.savingRetroactivePayment = false;
+      }
+    });
   }
 
   getStayStatusLabel(stay: StayResponse): string {
@@ -1662,7 +1788,7 @@ export class StaysComponent implements OnInit {
     this.success = '';
     this.stayService.createRetroactiveStay(request).subscribe({
       next: () => {
-        this.success = 'Estadía retroactiva cargada exitosamente.';
+        this.showRetroactiveStaySuccessModal = true;
         this.retroactiveForm.reset({
           cantidadPersonas: 1,
           cantidadVehiculos: 0,

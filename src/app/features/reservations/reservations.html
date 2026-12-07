@@ -271,6 +271,29 @@
     <div *ngIf="loading" class="text-gray-500">Cargando...</div>
     <div *ngIf="!loading && reservations.length === 0" class="text-gray-400 text-sm">No tenés reservas aún.</div>
     <div *ngIf="!loading && reservations.length > 0 && filteredReservations.length === 0" class="text-gray-400 text-sm">No hay reservas que coincidan con los filtros seleccionados.</div>
+
+    <div *ngIf="!loading && filteredReservations.length > 0" class="mb-3 grid grid-cols-[1fr_auto] items-end gap-2 md:hidden">
+      <label for="reservation-sort-mobile" class="text-xs font-medium text-gray-600">Ordenar por
+        <select id="reservation-sort-mobile" data-testid="reservation-sort-mobile" [value]="reservationSortKey || ''"
+          (change)="setReservationSortKey($any($event.target).value)" class="mt-1 w-full rounded-lg border px-3 py-2 text-sm">
+          <option value="">Orden original</option>
+          <option value="name">Reservante</option>
+          <option value="department">Departamento</option>
+          <option value="people">Personas</option>
+          <option value="document">DNI</option>
+          <option value="checkIn">Check-in</option>
+          <option value="checkOut">Check-out</option>
+          <option value="status">Estado</option>
+          <option value="total">Total</option>
+          <option value="paid">Pagado neto</option>
+        </select>
+      </label>
+      <button type="button" (click)="toggleReservationSortDirection()" [disabled]="!reservationSortKey"
+        [attr.aria-label]="reservationSortDirection === 'asc' ? 'Cambiar a orden descendente' : 'Cambiar a orden ascendente'"
+        class="rounded-lg border px-3 py-2 text-sm disabled:opacity-50">
+        {{ reservationSortDirection === 'asc' ? 'Ascendente ↑' : 'Descendente ↓' }}
+      </button>
+    </div>
     
     <!-- Vista móvil: cards -->
     <div *ngIf="!loading && filteredReservations.length > 0" class="space-y-3 md:hidden">
@@ -317,7 +340,18 @@
     <!-- Vista desktop: tabla -->
     <div *ngIf="!loading && filteredReservations.length > 0" class="hidden md:block overflow-x-auto">
       <table class="w-full text-left">
-        <thead><tr class="border-b"><th class="py-2 px-3 text-sm text-gray-500">Reservante</th><th class="py-2 px-3 text-sm text-gray-500">Departamento</th><th class="py-2 px-3 text-sm text-gray-500">Personas</th><th class="py-2 px-3 text-sm text-gray-500">DNI</th><th class="py-2 px-3 text-sm text-gray-500">Check-in</th><th class="py-2 px-3 text-sm text-gray-500">Check-out</th><th class="py-2 px-3 text-sm text-gray-500">Estado</th><th class="py-2 px-3 text-sm text-gray-500">Total</th><th class="py-2 px-3 text-sm text-gray-500">Pagado</th><th class="py-2 px-3 text-sm text-gray-500">Acciones</th></tr></thead>
+        <thead><tr class="border-b">
+          <th class="py-2 px-3 text-sm text-gray-500" [attr.aria-sort]="reservationSortKey === 'name' ? (reservationSortDirection === 'asc' ? 'ascending' : 'descending') : 'none'"><button type="button" data-testid="sort-reservations-name" (click)="toggleReservationSort('name')" class="font-semibold hover:text-gray-800">Reservante {{ getReservationSortIndicator('name') }}</button></th>
+          <th class="py-2 px-3 text-sm text-gray-500" [attr.aria-sort]="reservationSortKey === 'department' ? (reservationSortDirection === 'asc' ? 'ascending' : 'descending') : 'none'"><button type="button" data-testid="sort-reservations-department" (click)="toggleReservationSort('department')" class="font-semibold hover:text-gray-800">Departamento {{ getReservationSortIndicator('department') }}</button></th>
+          <th class="py-2 px-3 text-sm text-gray-500" [attr.aria-sort]="reservationSortKey === 'people' ? (reservationSortDirection === 'asc' ? 'ascending' : 'descending') : 'none'"><button type="button" data-testid="sort-reservations-people" (click)="toggleReservationSort('people')" class="font-semibold hover:text-gray-800">Personas {{ getReservationSortIndicator('people') }}</button></th>
+          <th class="py-2 px-3 text-sm text-gray-500" [attr.aria-sort]="reservationSortKey === 'document' ? (reservationSortDirection === 'asc' ? 'ascending' : 'descending') : 'none'"><button type="button" data-testid="sort-reservations-document" (click)="toggleReservationSort('document')" class="font-semibold hover:text-gray-800">DNI {{ getReservationSortIndicator('document') }}</button></th>
+          <th class="py-2 px-3 text-sm text-gray-500" [attr.aria-sort]="reservationSortKey === 'checkIn' ? (reservationSortDirection === 'asc' ? 'ascending' : 'descending') : 'none'"><button type="button" data-testid="sort-reservations-check-in" (click)="toggleReservationSort('checkIn')" class="font-semibold hover:text-gray-800">Check-in {{ getReservationSortIndicator('checkIn') }}</button></th>
+          <th class="py-2 px-3 text-sm text-gray-500" [attr.aria-sort]="reservationSortKey === 'checkOut' ? (reservationSortDirection === 'asc' ? 'ascending' : 'descending') : 'none'"><button type="button" data-testid="sort-reservations-check-out" (click)="toggleReservationSort('checkOut')" class="font-semibold hover:text-gray-800">Check-out {{ getReservationSortIndicator('checkOut') }}</button></th>
+          <th class="py-2 px-3 text-sm text-gray-500" [attr.aria-sort]="reservationSortKey === 'status' ? (reservationSortDirection === 'asc' ? 'ascending' : 'descending') : 'none'"><button type="button" data-testid="sort-reservations-status" (click)="toggleReservationSort('status')" class="font-semibold hover:text-gray-800">Estado {{ getReservationSortIndicator('status') }}</button></th>
+          <th class="py-2 px-3 text-sm text-gray-500" [attr.aria-sort]="reservationSortKey === 'total' ? (reservationSortDirection === 'asc' ? 'ascending' : 'descending') : 'none'"><button type="button" data-testid="sort-reservations-total" (click)="toggleReservationSort('total')" class="font-semibold hover:text-gray-800">Total {{ getReservationSortIndicator('total') }}</button></th>
+          <th class="py-2 px-3 text-sm text-gray-500" [attr.aria-sort]="reservationSortKey === 'paid' ? (reservationSortDirection === 'asc' ? 'ascending' : 'descending') : 'none'"><button type="button" data-testid="sort-reservations-paid" (click)="toggleReservationSort('paid')" class="font-semibold hover:text-gray-800">Pagado {{ getReservationSortIndicator('paid') }}</button></th>
+          <th class="py-2 px-3 text-sm text-gray-500">Acciones</th>
+        </tr></thead>
         <tbody>
           <tr *ngFor="let r of filteredReservations" [attr.data-reservation-id]="r.id" [class.reservation-attention]="isPausedFutureReservation(r) || isMajorDamageReservationAttention(r)" [class.ring-2]="highlightedReservationId === r.id" [class.ring-blue-300]="highlightedReservationId === r.id" class="border-b hover:bg-gray-50">
             <td class="py-2 px-3 text-sm">{{ r.firstName }} {{ r.lastName }}</td>

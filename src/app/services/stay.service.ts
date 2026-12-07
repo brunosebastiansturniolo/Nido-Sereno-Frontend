@@ -2,7 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { environment } from '../../environments/environment';
 import { Observable } from 'rxjs';
-import { StayRequest, StayResponse, CheckInRequest, RetroactiveCheckInRequest, StayFinalizationRequest, RetroactiveStayRequest, StayPaymentRequest, StayCheckoutPreparationRequest, StayExtensionRequest } from '../models/stay.models';
+import { StayRequest, StayResponse, CheckInRequest, RetroactiveCheckInRequest, StayFinalizationRequest, RetroactiveStayRequest, StayPaymentRequest, StayCheckoutPreparationRequest, StayExtensionRequest, RetroactiveStayPaymentRequest } from '../models/stay.models';
 
 @Injectable({
   providedIn: 'root'
@@ -53,6 +53,10 @@ export class StayService {
 
   registerPayment(id: number, request: StayPaymentRequest): Observable<StayResponse> {
     return this.http.post<StayResponse>(`${this.baseUrl}/${id}/payments`, request);
+  }
+
+  updateRetroactivePayment(id: number, request: RetroactiveStayPaymentRequest): Observable<StayResponse> {
+    return this.http.put<StayResponse>(`${this.baseUrl}/${id}/retroactive-payment`, request);
   }
 
   extendStay(id: number, request: StayExtensionRequest): Observable<StayResponse> {

@@ -3,7 +3,7 @@
 **Estado:** borrador colaborativo; falta revisión del propietario antes de usarlo como contrato de pruebas.  
 **Versión:** 0.4 — 7 de diciembre de 2026
 
-**Alcance de esta entrega:** identidad, huéspedes, complejos, departamentos —incluida la condición operativa—, ciclo parcial de reservas y casos de check-in con diferencia de huéspedes/llegada anticipada, pagos adicionales, atención de check-out vencido y extensión de estadías; los demás flujos de estadías, paneles, administración y tutorial se agregarán en etapas posteriores.
+**Alcance de esta entrega:** identidad, huéspedes, complejos, departamentos —incluida la condición operativa—, ciclo parcial de reservas y casos de check-in con diferencia de huéspedes/llegada anticipada, pagos, atención de check-out vencido, extensión y administración de estadías retroactivas; también incluye el ordenamiento de los listados. Los demás flujos de estadías, paneles, administración y tutorial se agregarán en etapas posteriores.
 
 Los criterios `AC-*` son propuestas verificables derivadas de reglas acordadas y del comportamiento observado. Los marcados como «Por validar» se mantienen fuera del contrato de pruebas hasta su aprobación. Las capacidades no implementadas se identifican como brechas, no como pruebas faltantes que puedan pasar sin funcionalidad.
 
@@ -566,6 +566,24 @@ Los criterios `AC-*` son propuestas verificables derivadas de reglas acordadas y
 |---|---|---|
 | AC-RES-021 | Una reserva pendiente puede confirmarse manualmente aunque su seña sea cero o inferior al mínimo, mientras no figure como «Desatendida» y no tenga check-in; también puede confirmarse durante el día de gracia. Antes de hacerlo, se informa el faltante y se exige confirmación explícita. La operación cambia el estado, no el importe pagado; «Señar» sigue disponible mientras haya saldo y pagos parciales posteriores no revierten la confirmación. | Implementado; unitarias frontend 28/28 y backend 37/37 (6-dic); E2E manual dirigido 1/1. |
 
+## UC-RES-05 — Ordenar el listado de reservas
+
+**Actor principal:** owner.
+
+**Disparador:** selecciona un encabezado de datos o elige un criterio de orden en móvil.
+
+**Estado:** criterio acordado e implementado; verificación focal frontend aprobada.
+
+**Flujo acordado**
+1. El owner puede ordenar por reservante, departamento, personas, DNI, check-in, check-out, estado, total o pagado neto; la columna Acciones no se ordena.
+2. Tocar un encabezado ordena ascendentemente; volver a tocar el mismo encabezado invierte la dirección. Un criterio nuevo comienza ascendente.
+3. En móvil, un selector elige el criterio y un control invierte la dirección; tarjetas y tabla muestran la misma secuencia.
+4. El ordenamiento se aplica a la lista ya filtrada y no elimina los filtros activos.
+
+| Criterio | Resultado verificable | Estado / evidencia actual |
+|---|---|---|
+| AC-RES-033 | Cualquier columna de datos se puede ordenar ascendente/descendente; el orden numérico es numérico, no lexicográfico; filtros permanecen aplicados y el selector móvil modifica el mismo orden. | `reservations.spec.ts` comprueba orden numérico por total, alternancia de dirección y selector móvil; suite focal combinada de Reservas/Estadías 77/77. |
+
 ## UC-EST-01 — Finalizar una estadía con salida anticipada
 
 **Actor principal:** owner.
@@ -688,11 +706,68 @@ Los criterios `AC-*` son propuestas verificables derivadas de reglas acordadas y
 |---|---|---|
 | AC-EST-006 | Extender una estadía en curso o que requiere atención actualiza la reserva asociada con el nuevo check-out y el total incremental, conserva hora, pagos y devoluciones, recalcula mínimo/estado de pago, recuerda la fecha anterior y bloquea sin cambios si otra reserva no cancelada ocupa las noches añadidas. Si reemplaza un checkout preparado, usa el total base y conserva pagos/devoluciones ya registrados, sin conservar el ajuste pendiente. | `StayServiceWorkflowTest` 37/37, `stays.spec.ts` 37/37 y `workflow.local.spec.ts` 74/74 en ejecución completa previa. |
 
+## UC-EST-07 — Ordenar el listado de estadías
+
+**Actor principal:** owner.
+
+**Disparador:** selecciona un encabezado de datos o elige un criterio de orden en móvil.
+
+**Estado:** criterio acordado e implementado; verificación focal frontend aprobada.
+
+**Flujo acordado**
+1. El owner puede ordenar por check-in (fecha real o planeada), check-out (fecha real o planeada), primer inquilino y pago neto.
+2. Tocar el encabezado ordena ascendentemente; volver a tocarlo invierte la dirección. Un criterio nuevo comienza ascendente.
+3. En móvil, un selector elige el criterio y un control invierte la dirección; tarjetas y tabla muestran la misma secuencia.
+4. El ordenamiento conserva los filtros activos. Si una estadía no tiene importe de pago conocido, queda al final tanto en orden ascendente como descendente, sin tratarse como cero.
+
+| Criterio | Resultado verificable | Estado / evidencia actual |
+|---|---|---|
+| AC-EST-007 | Los cuatro criterios se ordenan ascendente/descendente; el check-out planeado ordena estadías abiertas; el pago se ordena por neto para reservas y por el monto retroactivo conocido, dejando datos desconocidos al final. Los filtros y selector móvil se conservan. | `stays.spec.ts` comprueba llegada, salida planeada, primer inquilino, pago neto y desconocido al final; suite focal combinada de Estadías/Reservas 77/77. |
+
+## UC-EST-08 — Confirmar la carga de una estadía retroactiva
+
+**Actor principal:** owner.
+
+**Disparador:** guarda una estadía retroactiva.
+
+**Estado:** criterio acordado e implementado; verificación focal frontend aprobada.
+
+**Flujo acordado**
+1. El owner completa los datos y envía la carga retroactiva.
+2. Solo después de que la API confirme el guardado, el sistema reinicia el formulario, recarga la lista y muestra un modal indicando que se guardó correctamente.
+3. El owner cierra el modal y continúa en la pantalla; un error de guardado no muestra confirmación de éxito.
+
+| Criterio | Resultado verificable | Estado / evidencia actual |
+|---|---|---|
+| AC-EST-008 | Un guardado exitoso abre un diálogo accesible con acción «Cerrar», mantiene el formulario reiniciado y la lista recargada; una respuesta fallida no abre el diálogo. | `stays.spec.ts` comprueba la confirmación posterior al guardado exitoso; suite focal combinada de Estadías/Reservas 77/77. |
+
+## UC-EST-09 — Corregir el pago histórico de una estadía retroactiva
+
+**Actor principal:** owner.
+
+**Disparador:** detecta que el importe histórico recibido se cargó incorrectamente o no quedó registrado.
+
+**Estado:** criterio acordado e implementado localmente; migración manual pendiente.
+
+**Precondiciones**
+- La estadía está cerrada y no tiene reserva asociada.
+- La estadía pertenece a un departamento de un complejo del owner autenticado.
+
+**Flujo acordado**
+1. En la estadía retroactiva, el owner elige «Editar pago»; la acción no aparece en estadías abiertas ni vinculadas a reservas.
+2. El formulario muestra el importe acumulado guardado o vacío si es desconocido, y permite reemplazarlo por un monto no negativo con hasta dos decimales.
+3. Guardar corrige el acumulado contable; no representa un pago nuevo ni una transferencia. Como el total retroactivo no está persistido, la corrección no tiene un límite de saldo.
+4. Los registros históricos existentes comienzan como desconocidos (`NULL`); no es posible reconstruir el importe que se perdió antes de esta capacidad, por lo que el owner puede ingresarlo manualmente.
+
+| Criterio | Resultado verificable | Estado / evidencia actual |
+|---|---|---|
+| AC-EST-009 | El endpoint permite actualizar solo una estadía retroactiva cerrada del owner; persiste y devuelve el acumulado corregido, acepta cero y centavos, y rechaza negativos, más de dos decimales, estadías con reserva, abiertas o de otro owner. Los valores antiguos quedan nulos hasta su corrección manual. | Backend focal `StayServiceWorkflowTest` 44/44 + validación DTO 3/3; frontend componentes 77/77 y `StayService` HTTP 1/1. `add-retroactive-stay-payment.sql` está preparado, no ejecutado. |
+
 ## Pendientes de especificación y cobertura
 
-1. Los criterios de reservas `REQ-RES-001`–`REQ-RES-032` y de condición operativa `REQ-DEP-012`–`REQ-DEP-016` están acordados; queda ejecutar el nuevo E2E de ajuste horario y los dos nuevos E2E de condición.
+1. Los criterios de reservas `REQ-RES-001`–`REQ-RES-033`, condición operativa `REQ-DEP-012`–`REQ-DEP-016` y estadías `REQ-EST-001`–`REQ-EST-009` están acordados. Los nuevos casos de ordenamiento, confirmación y corrección de pago tienen cobertura focal, pero no E2E; siguen pendientes el E2E de ajuste horario, los dos E2E de condición y las suites integradas/globales.
 2. Verificar que el backend asigne solo rol Owner en el registro y aplique autorización por owner a cada recurso.
 3. Alinear los estados exactos de reservas/estadías que bloquean movimientos y archivos con los casos de uso de esos dominios.
 4. Registrar como brechas técnicas la edición/archivo de complejos, la validación de departamentos y el movimiento de departamentos con preservación de su complejo histórico; no alterar código funcional fuera de las correcciones expresamente autorizadas.
 5. Mantener el flujo de suplantación de identidad para la etapa de check-in, como indicó el propietario.
-6. Completar la matriz `REQ/UC/AC → componente/API → TC` para los dominios restantes y ejecutar las suites globales cuando se cierren las brechas.
+6. Completar la matriz `REQ/UC/AC → componente/API → TC` para los dominios restantes y ejecutar las suites globales cuando se cierren las brechas. La migración `add-retroactive-stay-payment.sql` y las demás migraciones manuales deben aplicarse por el owner antes de desplegar; no se ejecutaron.

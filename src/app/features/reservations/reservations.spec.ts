@@ -840,6 +840,33 @@ describe('ReservationsComponent', () => {
     expect(component.filteredReservations.map(reservation => reservation.id)).toEqual([1]);
   });
 
+  it('sorts reservations numerically by total and exposes the mobile sort control', () => {
+    const fixture = TestBed.createComponent(ReservationsComponent);
+    fixture.detectChanges();
+    fixture.componentInstance.reservations = [
+      { id: 1, estado: 'PENDING', precioTotal: 1200 } as ReservationResponse,
+      { id: 2, estado: 'PENDING', precioTotal: 250 } as ReservationResponse
+    ];
+    fixture.detectChanges();
+
+    const sortButton = fixture.nativeElement.querySelector('[data-testid="sort-reservations-total"]') as HTMLButtonElement;
+    expect(sortButton).not.toBeNull();
+    sortButton.click();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.filteredReservations.map(reservation => reservation.id)).toEqual([2, 1]);
+    expect(fixture.nativeElement.querySelector('[data-testid="reservation-sort-mobile"]')).not.toBeNull();
+
+    sortButton.click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.filteredReservations.map(reservation => reservation.id)).toEqual([1, 2]);
+    [
+      'name', 'department', 'people', 'document', 'check-in', 'check-out', 'status', 'paid'
+    ].forEach(column => {
+      expect(fixture.nativeElement.querySelector(`[data-testid="sort-reservations-${column}"]`)).not.toBeNull();
+    });
+  });
+
   it('highlights future non-cancelled reservations of paused departments', () => {
     const today = getCurrentLocalDateString();
     component.departments = [{ id: 5, pausado: true } as DepartmentResponse];
