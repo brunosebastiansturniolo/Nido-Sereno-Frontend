@@ -10,7 +10,7 @@ import { StayService } from '../../services/stay.service';
 import { TenantService } from '../../services/tenant.service';
 import { AutoFillService } from '../../services/auto-fill.service';
 import { DepartmentResponse } from '../../models/department.models';
-import { StayResponse } from '../../models/stay.models';
+import { CheckInRequest, StayResponse } from '../../models/stay.models';
 import { StaysComponent } from './stays';
 
 describe('StaysComponent pricing', () => {
@@ -30,7 +30,8 @@ describe('StaysComponent pricing', () => {
             checkInFromReservation: () => of({}),
             retroactiveCheckInFromReservation: () => of({}),
             finalizeStay: () => of({}),
-            registerPayment: () => of({})
+            registerPayment: () => of({}),
+            prepareCheckout: () => of({})
           }
         },
         { provide: ReservationService, useValue: { getMyReservations: () => of([]) } },
@@ -122,6 +123,32 @@ describe('StaysComponent pricing', () => {
     expect(component.stays[0].montoPagadoReserva).toBe(110_000);
     expect(component.stays[0].status).toBe('IN_PROGRESS');
     expect(component.showStayPaymentModal).toBeFalse();
+  });
+
+  it('cancels a same-day early check-in warning without sending the request', () => {
+    const request = { reservationId: 7, fechaHoraCheckInReal: '2025-01-10T14:00' } as CheckInRequest;
+    const checkIn = spyOn(TestBed.inject(StayService), 'checkInFromReservation').and.returnValue(of({} as StayResponse));
+    component.pendingEarlyCheckInRequest = request;
+    component.showEarlyCheckInWarningModal = true;
+
+    component.cancelEarlyCheckInWarning();
+
+    expect(component.showEarlyCheckInWarningModal).toBeFalse();
+    expect(component.pendingEarlyCheckInRequest).toBeNull();
+    expect(checkIn).not.toHaveBeenCalled();
+  });
+
+  it('submits a same-day early check-in only after the owner confirms the warning', () => {
+    const request = { reservationId: 7, fechaHoraCheckInReal: '2025-01-10T14:00' } as CheckInRequest;
+    const checkIn = spyOn(TestBed.inject(StayService), 'checkInFromReservation').and.returnValue(of({} as StayResponse));
+    component.pendingEarlyCheckInRequest = request;
+    component.showEarlyCheckInWarningModal = true;
+
+    component.confirmEarlyCheckInWarning();
+
+    expect(checkIn).toHaveBeenCalledOnceWith(request);
+    expect(component.showEarlyCheckInWarningModal).toBeFalse();
+    expect(component.pendingEarlyCheckInRequest).toBeNull();
   });
 
   it('uses the route view to identify the check-in screen', () => {
@@ -406,13 +433,14 @@ describe('StaysComponent pricing', () => {
       status: 'IN_PROGRESS'
     } as StayResponse];
     component.checkoutForm.patchValue({
-      fechaHoraCheckOutReal: `${actualDate}T10:00`,
+      fechaHoraCheckOutReal: getCurrentLocalDateTimeString(),
       estadoDepartamento: 'GOOD',
       classificationScore: 5,
       classificationReviewComment: 'Estadía agradable.'
     });
 
     component.onCheckout(44);
+    expect(component.showCheckoutEarlyDepartureModal).toBeTrue();
     component.confirmEarlyCheckoutPrice(false);
 
     expect(component.showJustificationModal).toBeTrue();
@@ -552,6 +580,19 @@ describe('StaysComponent pricing', () => {
   it('recalculates early checkout only after confirmation and records a partial refund', () => {
     const stayService = TestBed.inject(StayService);
     const finalizeStay = spyOn(stayService, 'finalizeStay').and.returnValue(of({} as StayResponse));
+    const prepareCheckout = spyOn(stayService, 'prepareCheckout').and.returnValue(of({
+      id: 44,
+      status: 'IN_PROGRESS',
+      reservationId: 9,
+      departmentId: 9,
+      fechaCheckOutPlaneada: '2025-01-13',
+      precioTotalReserva: 24_000,
+      montoPagadoReserva: 36_000,
+      montoSeniaDevueltaReserva: 5_000,
+      checkoutPendingDate: '2025-01-12',
+      checkoutPendingTotal: 24_000,
+      checkoutPendingBaseTotal: 36_000
+    } as StayResponse));
     component.checkoutStayId = 44;
     component.stays = [{
       id: 44,
@@ -580,10 +621,16 @@ describe('StaysComponent pricing', () => {
     component.checkoutRefundAmount = 5_000;
     component.confirmCheckoutRefund();
 
+    expect(prepareCheckout).toHaveBeenCalledWith(44, jasmine.objectContaining({
+      recalcularPrecioSalidaAnticipada: true,
+      montoPagadoEnCheckOut: 0,
+      montoSeniaDevueltaAdicional: 5_000
+    }));
     expect(finalizeStay).toHaveBeenCalledWith(44, jasmine.objectContaining({
       ownerTimeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
       recalcularPrecioSalidaAnticipada: true,
-      montoSeniaDevueltaAdicional: 5_000,
+      montoSeniaDevueltaAdicional: 0,
+      montoPagadoEnCheckOut: 0,
       estadoDepartamento: 'MINOR_DAMAGE'
     }));
     expect(component.showCheckoutSuccessModal).toBeTrue();

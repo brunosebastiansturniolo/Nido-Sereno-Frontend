@@ -13,6 +13,15 @@ export interface StayPaymentRequest {
   monto: number;
 }
 
+export interface StayCheckoutPreparationRequest {
+  fechaHoraCheckOutReal: string;
+  ownerTimeZone: string;
+  comentariosCheckOut?: string;
+  recalcularPrecioSalidaAnticipada: boolean;
+  montoPagadoEnCheckOut: number;
+  montoSeniaDevueltaAdicional: number;
+}
+
 export interface RetroactiveCheckInRequest extends CheckInRequest {}
 
 export interface StayRequest {
@@ -39,6 +48,9 @@ export interface StayResponse {
   fechaCheckInPlaneada?: string;
   fechaCheckOutPlaneada?: string;
   fechaHoraCheckOutPlaneada?: string;
+  checkoutPendingDate?: string | null;
+  checkoutPendingTotal?: number | null;
+  checkoutPendingBaseTotal?: number | null;
   comentariosCheckIn?: string;
   comentariosCheckOut?: string;
   estadoDepartamento?: string;
@@ -68,6 +80,15 @@ export interface StayFinalizationRequest {
   montoSeniaDevueltaAdicional?: number;
   classificationScore?: number;
   classificationReviewComment?: string;
+}
+
+export interface StayCheckoutPreparationRequest {
+  fechaHoraCheckOutReal: string;
+  ownerTimeZone: string;
+  comentariosCheckOut?: string;
+  recalcularPrecioSalidaAnticipada: boolean;
+  montoPagadoEnCheckOut: number;
+  montoSeniaDevueltaAdicional: number;
 }
 
 export interface RetroactiveStayRequest {

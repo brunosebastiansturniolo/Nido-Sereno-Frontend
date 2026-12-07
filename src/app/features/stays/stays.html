@@ -11,6 +11,21 @@
   <!-- Modal de error -->
   <app-error-modal [visible]="showErrorModal" [message]="errorMessage" (closed)="closeErrorModal()"></app-error-modal>
 
+  <div *ngIf="showEarlyCheckInWarningModal" class="fixed inset-0 z-[80] flex items-center justify-center bg-black/50 p-4">
+    <section role="dialog" aria-modal="true" aria-labelledby="early-check-in-warning-title" class="w-full max-w-md rounded-xl bg-white p-5 shadow-2xl">
+      <h2 id="early-check-in-warning-title" class="mb-3 text-lg font-bold text-gray-800">Llegada anticipada el mismo día</h2>
+      <p class="mb-2 text-sm text-gray-700">
+        La hora real ({{ pendingEarlyCheckInRequest?.fechaHoraCheckInReal?.slice(11, 16) }}) es anterior a la hora planeada
+        ({{ selectedReservation?.horaCheckInPlaneada?.slice(0, 5) }}).
+      </p>
+      <p class="mb-4 text-sm text-gray-600">Se verificará que el departamento esté libre. Si está ocupado, el check-in será rechazado; si está libre, se agregará una nota automática.</p>
+      <div class="flex flex-col-reverse gap-2 sm:flex-row">
+        <button type="button" (click)="cancelEarlyCheckInWarning()" class="flex-1 rounded-lg bg-gray-200 px-4 py-2 font-semibold text-gray-700">Cancelar</button>
+        <button type="button" (click)="confirmEarlyCheckInWarning()" class="flex-1 rounded-lg bg-emerald-600 px-4 py-2 font-semibold text-white">Continuar con llegada anticipada</button>
+      </div>
+    </section>
+  </div>
+
   <div *ngIf="showCheckInSuccessModal" class="fixed inset-0 z-[70] flex items-center justify-center bg-black/50 p-4">
     <div role="dialog" aria-modal="true" aria-labelledby="check-in-success-title" aria-describedby="check-in-success-description" class="w-full max-w-md rounded-2xl bg-white p-6 text-center shadow-2xl">
       <div class="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
@@ -975,11 +990,14 @@
         <div *ngIf="s.reservationId && s.precioTotalReserva !== null && s.precioTotalReserva !== undefined" class="mt-2 flex flex-wrap gap-3 text-xs text-gray-700">
           <span>Pagado: $ {{ formatCheckoutAmount(getStayPaymentReceivedAmount(s)) }}</span>
           <span>Saldo: $ {{ formatCheckoutAmount(getStayPaymentOutstandingAmount(s.id)) }}</span>
+          <span *ngIf="s.checkoutPendingDate && s.checkoutPendingTotal != null" class="basis-full text-amber-800">
+            Salida en preparación: {{ formatDate(s.checkoutPendingDate) }} · Total $ {{ formatCheckoutAmount(s.checkoutPendingTotal) }}
+          </span>
         </div>
         <div class="mt-2 flex justify-end">
           <button *ngIf="canRegisterStayPayment(s)" type="button" (click)="openStayPaymentModal(s)" class="mr-3 text-emerald-700 hover:underline text-xs font-medium">Registrar pago</button>
           <button *ngIf="(s.status === 'IN_PROGRESS' || s.status === 'ACTIVE') && s.fechaHoraCheckInReal"
-            (click)="checkoutStayId = s.id" class="text-blue-600 hover:underline text-xs font-medium">Check-out</button>
+            (click)="openCheckout(s)" class="text-blue-600 hover:underline text-xs font-medium">Check-out</button>
         </div>
       </div>
     </div>
@@ -1022,6 +1040,9 @@
               <span *ngIf="s.reservationId && s.precioTotalReserva !== null && s.precioTotalReserva !== undefined">
                 Pagado: $ {{ formatCheckoutAmount(getStayPaymentReceivedAmount(s)) }}<br />
                 Saldo: $ {{ formatCheckoutAmount(getStayPaymentOutstandingAmount(s.id)) }}
+                <span *ngIf="s.checkoutPendingDate && s.checkoutPendingTotal != null" class="mt-1 block text-amber-800">
+                  Salida en preparación: {{ formatDate(s.checkoutPendingDate) }} · $ {{ formatCheckoutAmount(s.checkoutPendingTotal) }}
+                </span>
               </span>
               <span *ngIf="!s.reservationId || s.precioTotalReserva === null || s.precioTotalReserva === undefined" class="text-gray-400">—</span>
             </td>
@@ -1034,7 +1055,7 @@
             <td class="py-2 px-3">
               <button *ngIf="canRegisterStayPayment(s)" type="button" (click)="openStayPaymentModal(s)" class="mr-3 text-emerald-700 hover:underline text-sm">Registrar pago</button>
               <button *ngIf="(s.status === 'IN_PROGRESS' || s.status === 'ACTIVE') && s.fechaHoraCheckInReal"
-                (click)="checkoutStayId = s.id" class="text-blue-600 hover:underline text-sm">Check-out</button>
+                (click)="openCheckout(s)" class="text-blue-600 hover:underline text-sm">Check-out</button>
             </td>
           </tr>
         </tbody>
