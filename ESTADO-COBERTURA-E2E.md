@@ -4,11 +4,11 @@
 
 **Alcance:** pruebas de navegador Playwright del frontend y comparación con los casos de uso conversados.
 
-**Criterios de estadías implementados y verificados el 7 de diciembre:** `REQ-EST-004` (llegada anticipada, ocupación activa y reservas horarias solapadas), `REQ-EST-005` (atención y cierre desatendido) y `REQ-EST-006` (extensión con recálculo de precio y validación de disponibilidad). La suite E2E global de 98 casos aún no se ejecutó completa.
+**Criterios implementados y verificados de forma focal al 7 de diciembre:** `REQ-EST-004`–`REQ-EST-006` y condición operativa de departamentos `REQ-DEP-012`–`REQ-DEP-016`. Las unitarias focales actuales pasaron frontend **99/99** y backend **104/104**. La suite global de **100 E2E** no se ejecutó completa; los dos nuevos casos de condición operativa están descubiertos por Playwright, pero todavía no ejecutados.
 
 ## Resumen
 
-No están automatizados todos los casos que definimos. El listado local `PLAYWRIGHT_LOCAL_STACK=true npx playwright test --list` confirma **98 pruebas en 9 archivos**: 12 de autenticación, 2 de marca, 2 de iconos, 76 de complejos, departamentos, reservas, estadías y huéspedes, 3 del tutorial avanzado, 2 del selector de ubicación del tutorial y 1 de jerarquía. El listado sin `PLAYWRIGHT_LOCAL_STACK` excluye los specs `*.local.spec.ts` y muestra 17 pruebas en 6 archivos. La última ejecución completa de `workflow.local.spec.ts` terminó **74/74 sin fallas ni skips** el 7-dic, antes de añadir dos casos; las pruebas dirigidas de unidad libre, estadía activa y reserva horaria con cancelación/devolución pasaron **1/1** cada una. La suite completa de 76 casos y la global de 98 no se ejecutaron completas. Siguen pendientes funciones como cambios auditados de perfiles de inquilinos y alertas operativas.
+No están automatizados todos los casos que definimos. El listado local `PLAYWRIGHT_LOCAL_STACK=true npx playwright test --list` confirma **100 pruebas en 9 archivos**: 12 de autenticación, 2 de marca, 2 de iconos, 78 de complejos, departamentos, reservas, estadías y huéspedes, 3 del tutorial avanzado, 2 del selector de ubicación del tutorial y 1 de jerarquía. El listado sin `PLAYWRIGHT_LOCAL_STACK` excluye los specs `*.local.spec.ts` y muestra 17 pruebas en 6 archivos. La última ejecución completa de `workflow.local.spec.ts` terminó **74/74 sin fallas ni skips** el 7-dic, antes de los cuatro casos nuevos añadidos desde entonces; después pasaron dirigidos los tres E2E de llegada anticipada, pero no se ejecutaron los dos nuevos casos de condición operativa. La suite completa de 78 casos y la global de 100 no se ejecutaron completas. Siguen pendientes otras funciones como cambios auditados de perfiles de inquilinos y las suites globales.
 
 La línea base previa registrada es: frontend **98/98** con `npm test -- --watch=false --browsers=ChromeHeadless --code-coverage` (47,30% de sentencias, 41,00% de ramas, 45,78% de funciones y 49,73% de líneas); E2E **60/60** con `npm run test:e2e:local` en el stack efímero de Docker; backend Maven **59 aprobadas, 9 fallidas y 13 con error (81 en total)** con `mvn test`. Maven terminó en `BUILD FAILURE`: además de la conexión rechazada a PostgreSQL de prueba en `localhost:5433`, varios tests de reservas/estadías no preparan departamentos y reciben `EntityNotFoundException`; también hay expectativas por revisar en actualización de departamento y check-in de reservas desatendidas. Son hallazgos de tests/entorno pendientes de clasificación, no defectos de producto confirmados. `pom.xml` no configura JaCoCo, por lo que todavía no hay una medición de cobertura backend. El frontend reportó una advertencia de deprecación de Node y Maven una advertencia de Commons Logging; no impidieron esas suites verdes. No se conectó ni escribió en Neon y no se desplegó.
 
@@ -16,17 +16,19 @@ La línea base previa registrada es: frontend **98/98** con `npm test -- --watch
 
 **Verificación focal repetida el 6 de diciembre de 2026:** `departments.spec.ts` **20/20**, `reservations.spec.ts` **28/28** (frontend **48/48**); `DepartmentServiceTest` **21/21**, `DepartmentRequestValidationTest` **6/6**, `ReservationServiceTest` **37/37** y `ReservationDepositTypeTest` **3/3** (backend **67/67**). Son suites focalizadas; no equivalen a ejecuciones globales.
 
-**Verificación focal de check-in/check-out/pagos (7 de diciembre de 2026):** `stays.spec.ts` **37/37**, `StayServiceWorkflowTest` **37/37**, `StayPaymentRequestValidationTest` **2/2** y ejecución completa previa de `workflow.local.spec.ts` **74/74**. Se ejecutaron dirigidos los caminos de llegada con unidad libre **1/1**, estadía activa **1/1** y reserva horaria **1/1**; este último verifica navegación, bloqueo HTTP `409`, devolución acumulada y nueva confirmación. Incluye además la transición desde una hora antes, fallback 10:00, cierre normal/desatendido, pago durante atención, extensión incremental, mínimo actualizado y reemplazo de checkout preparado. El archivo lista 76 casos; la suite completa no se repitió.
+**Verificación focal de check-in/check-out/pagos (7 de diciembre de 2026):** `stays.spec.ts` **37/37**, `StayServiceWorkflowTest` **37/37**, `StayPaymentRequestValidationTest` **2/2** y ejecución completa previa de `workflow.local.spec.ts` **74/74**. Se ejecutaron dirigidos los caminos de llegada con unidad libre **1/1**, estadía activa **1/1** y reserva horaria **1/1**; este último verifica navegación, bloqueo HTTP `409`, devolución acumulada y nueva confirmación. Incluye además la transición desde una hora antes, fallback 10:00, cierre normal/desatendido, pago durante atención, extensión incremental, mínimo actualizado y reemplazo de checkout preparado. El archivo lista ahora 78 casos; la suite completa no se repitió.
+
+**Verificación focal de condición operativa (7 de diciembre de 2026):** pruebas frontend **99/99** y backend **104/104**, incluyendo Departamentos, Dashboard, Reservas, Estadías, política de condición y persistencia en los servicios. Playwright lista dos regresiones nuevas en `workflow.local.spec.ts`: daño mayor con reserva existente/check-in confirmado, y limpieza con alertas en ambas pantallas/«Marcar listo»; **no se ejecutaron**. La última ejecución completa integrada sigue siendo 74/74 previa a cuatro casos añadidos; por tanto, no se afirma cobertura E2E ejecutada para estos dos nuevos recorridos.
 
 **Última ejecución global E2E local registrada:** **57/74 aprobadas y 17 fallidas** (`npm run test:e2e:local`, stack efímero; 4 de diciembre de 2026). Las fallas se agruparon en 10 de autenticación, 2 de validación de ubicación de complejos, 4 de check-in y 1 del historial de huéspedes retroactivos. En los cuatro casos de check-in, los snapshots muestran que el propio test intenta crear una reserva con check-in anterior a hoy; `AC-RES-001` la marca inválida y deshabilita «Crear reserva», por eso no se envía el POST que el fixture espera. Se clasifican como precondiciones E2E desactualizadas frente a una regla acordada, no como fallo de `REQ-RES-001`; se corregirán al trabajar el dominio de check-in/estadías en el Paso 4. Los dos casos de ubicación y el de historial, que fallaron en esa corrida, pasaron después en E2E dirigidos; no se repitió la suite global.
 
-**Última ejecución integrada completa de reservas y dominios relacionados:** `npm run test:e2e:local -- e2e/workflow.local.spec.ts`, **74/74 aprobadas sin skips** (7 de diciembre de 2026), antes de añadir dos casos de conflicto horario. Después pasaron en ejecuciones dirigidas la unidad libre **1/1**, la estadía activa **1/1** y la reserva solapada con navegación, devolución y reintento **1/1**. El archivo ahora lista 76 casos y no se repitió completo. Incluye ubicación/historial, pagos, llegada anticipada, check-in en departamento pausado, atención de checkout y extensión; la suite global de 98 pruebas no se ejecutó completa.
+**Última ejecución integrada completa de reservas y dominios relacionados:** `npm run test:e2e:local -- e2e/workflow.local.spec.ts`, **74/74 aprobadas sin skips** (7 de diciembre de 2026), antes de añadir cuatro casos (dos de conflicto horario y dos de condición operativa). Después pasaron en ejecuciones dirigidas la unidad libre **1/1**, la estadía activa **1/1** y la reserva solapada con navegación, devolución y reintento **1/1**. El archivo ahora lista **78 casos** y no se repitió completo. La suite global de **100 pruebas** tampoco se ejecutó completa.
 
 **Verificación dirigida previa de `REQ-RES-001`:** `ReservationsComponent` **15/15**, backend `ReservationServiceTest` **22/22** y E2E de fecha pasada **1/1**; el E2E de creación/listado de reserva válida junto con el rechazo de fecha pasada pasó **2/2** en su ejecución dirigida específica. La repetición focal del 6-dic se resume arriba; la regla usa la zona IANA del dispositivo enviada por frontend. No se modificó configuración de producción ni se accedió a Neon.
 
 **Reloj simulado E2E:** el perfil `e2e` reemplaza el reloj de negocio por uno controlable mediante una ruta autenticada; el helper fija el mismo instante en backend y Playwright con `America/Montevideo`, y lo restablece al terminar. El test de sincronización pasó **1/1** en el stack efímero. El perfil normal conserva `Clock.systemDefaultZone()` y no registra la ruta.
 
-La suite Playwright contiene **98 pruebas en 9 archivos** (incluye 76 casos integrados de complejos, departamentos, reservas, estadías y huéspedes); el frontend cuenta con **12 archivos `*.spec.ts`**. El detalle de escenarios afirmados y sus límites se inventaría más abajo. El conjunto no se considera aún una puerta de calidad confiable mientras la suite global tenga fallas y los requisitos no estén trazados caso por caso.
+La suite Playwright contiene **100 pruebas en 9 archivos** (incluye 78 casos integrados de complejos, departamentos, reservas, estadías y huéspedes); el frontend cuenta con **12 archivos `*.spec.ts`**. El detalle de escenarios afirmados y sus límites se inventaría más abajo. El conjunto no se considera aún una puerta de calidad confiable mientras la suite global tenga fallas y los requisitos no estén trazados caso por caso.
 
 **Última ejecución global de unitarias/backend informada:** frontend **103/111** (8 fallas en validaciones de complejos/departamentos); backend **74/86** (7 fallas y 5 errores). En Maven se reportaron pruebas de validación de departamentos/coordenadas, expectativas de señas/estadías y fallos de contexto por PostgreSQL de prueba no disponible en `localhost:5433`. No se repitieron estas suites globales en la validación dirigida de `REQ-RES-001`; sus resultados previos no deben confundirse con los pases dirigidos que aparecen arriba.
 
@@ -43,8 +45,8 @@ El borrador de requisitos y casos de uso para identidad, huéspedes, complejos y
 
 - El 1 de diciembre se verificó la conexión de producción con `application-prod.yml` en una transacción `READ ONLY`; solo se consultaron `information_schema` y catálogos. No se leyeron filas de huéspedes, reservas ni usuarios, y no se ejecutaron escrituras. La instancia informó PostgreSQL **18.7**.
 - El esquema `public` contiene 11 tablas: `_user`, `_user_roles`, `classification`, `complexs`, `department`, `reservations`, `role`, `stay`, `stay_tenant`, `tenants` y `token`. Las relaciones conectan usuarios/complejos, complejos/departamentos, departamentos/reservas, reservas/estadías, huéspedes/estadías y clasificaciones/estadías.
-- `reservations` persiste fechas, horarios previstos, total, estado, importe recibido (`monto_senia`), devolución acumulada (`monto_senia_devuelta`) y mínimo de seña personalizado (`monto_senia_minima_acordada`). Se prepararon scripts manuales para las dos columnas nuevas; no se ejecutó SQL ni se escribió en Neon y no se modificó `application-prod.yml`.
-- `stay` registra fechas reales, comentarios, estado y condición del departamento; `stay_tenant` relaciona huéspedes con estadías. `StayService.updateStay` no contempla actualizar pagos durante una estadía en curso.
+- La inspección de Neon del 1-dic refleja el esquema anterior a las migraciones recientes. El código local añade `reservations.estado_departamento_aceptado`, `department.estado_operativo` y `stay.estado_departamento_al_ingreso`; `nido-sereno-main/src/main/resources/db/manual/add-department-operational-condition.sql` las agrega y configura los departamentos existentes como `GOOD`. La migración es manual, no se ejecutó en Neon y no se modificó `application-prod.yml`.
+- En el código local, `stay` conserva condiciones separadas de entrada y salida; `stay_tenant` relaciona huéspedes con estadías. `StayService.updateStay` no contempla actualizar pagos durante una estadía en curso.
 - `TenantController` solo expone consultas `GET` (incluida la búsqueda por documento); no hay endpoint de edición de perfil. Tampoco aparece una tabla pública de auditoría de cambios. La edición global y el historial de autor/fecha son capacidades pendientes, no solo E2E faltantes.
 - Neon confirma unicidad de `tenants.document_number`, `tenants.email`, `(complexs.user_id, complexs.nombre)` y `stay.reservation_id`. El código deja de declarar único el email, pero en la base existente la restricción `tenants_email_key` seguirá activa hasta ejecutar el SQL manual `nido-sereno-main/src/main/resources/db/manual/allow-duplicate-tenant-emails.sql`; no se conectó ni ejecutó ese SQL en Neon.
 
@@ -71,7 +73,7 @@ El borrador de requisitos y casos de uso para identidad, huéspedes, complejos y
 |---|---|
 | `e2e/icons.spec.ts` | Comprueba que la interfaz use iconos SVG locales en vez de emojis y que el sprite se cargue en el tutorial. |
 
-### Complejos, departamentos, reservas, estadías y huéspedes — 76 pruebas
+### Complejos, departamentos, reservas, estadías y huéspedes — 78 pruebas
 
 | Caso E2E | Qué comprueba |
 |---|---|
@@ -89,6 +91,7 @@ El borrador de requisitos y casos de uso para identidad, huéspedes, complejos y
 | Crear y editar departamento | Crea una unidad con porcentaje sobre el total y monto fijo ARS independientes; comprueba su configuración, límites y servicios. Al crear, ambos campos empiezan vacíos; se exige configurar al menos uno y cero explícito es válido. E2E dirigido de feedback con campos vacíos/cero pasó 1/1; modalidad única en reservas pasó 1/1. Falta modalidad única al editar departamento. |
 | Archivar departamento | Impide quitarlo mientras tiene una reserva activa; al cancelar la reserva lo archiva, lo oculta de listas/selectores, conserva la reserva histórica y rechaza nuevas reservas para ese departamento. |
 | Pausar departamento | Con una reserva futura, muestra una advertencia con la reserva, pausa sin cancelarla, refleja el estado y limita selectores de nuevas reservas/check-in express; permite reactivar. E2E dirigido 1/1 confirma que el check-in de la reserva vigente se permite con aviso mientras la unidad permanece pausada. |
+| Condición operativa y alerta por daño mayor | Dos casos nuevos recorren el check-out y la conservación de condición de entrada/salida; el resaltado en rojo de una reserva bajo `MAJOR_DAMAGE`; aceptación al check-in existente; alertas en Departamentos y Dashboard; y «Marcar listo» sin retirar pausa. Están incluidos en el listado Playwright, **no ejecutados**. |
 | Crear reserva y recalcular fechas | Comprueba valores iniciales (hoy/mañana, una noche), total al elegir unidad, recálculo al cambiar fechas/noches y la fila de una reserva pendiente para dos personas. |
 | Fecha mínima de reserva (`REQ-RES-001`) | Rechaza un check-in anterior al día local del dispositivo en la UI, muestra el campo en rojo y la explicación, mantiene deshabilitado el envío y comprueba que la API rechace la misma fecha con HTTP 400. La prueba E2E dirigida pasó; ver trazabilidad en [`docs/requisitos/matriz-trazabilidad.md`](docs/requisitos/matriz-trazabilidad.md). |
 | Sincronización de reloj E2E | Fija y avanza el mismo instante en navegador y backend, comprueba ambos valores y restablece el reloj al final. Está limitado al perfil local `e2e`; prueba dirigida aprobada **1/1**. |
@@ -173,11 +176,13 @@ El borrador de requisitos y casos de uso para identidad, huéspedes, complejos y
 
 La suite E2E local completa pasó **60/60** el 3 de diciembre, incluidos los casos de horarios y disponibilidad.
 
-### Crear/cancelar reservas — Parcial
+### Crear/cancelar reservas y horarios — cobertura parcial; inventario reconciliado
 
-- La creación y lista de una reserva pendiente, cantidad de personas y seña `$0` están cubiertas; la tabla de opciones de horarios todavía no.
-- La cancelación ya comprueba el modal propio, el importe abonado, el antecedente conservado y la opción de volver sin cambios.
-- Se verifica que una reserva cancelada libera las fechas para que otra reserva pueda crearse.
+- La creación y lista de una reserva pendiente, cantidad de personas y seña `$0` están cubiertas.
+- Los horarios también tienen cobertura E2E previa: la selección opcional ofrece `13:00`/`10:00` sin persistirlos por defecto; al coincidir fechas se completan las horas faltantes, se muestra el margen y se guardan los horarios enviados. Si siguen incompletas, se bloquea la confirmación; cancelar la revisión no envía la nueva reserva. Estos escenarios pasaron en `workflow.local.spec.ts` **74/74** el 7-dic; la suite no se repitió completa en esta revisión.
+- Criterio confirmado el 7-dic: al completar la hora ausente, el owner también puede ajustar la hora ya guardada. La unitaria comprueba la precarga `13:00` con salida ausente. El E2E dirigido se actualizó para cambiar un check-in guardado de `13:00` a `12:00`, verificar el `PUT`/`GET` y crear la nueva reserva, pero está pendiente: el runner se detuvo antes de ejecutar pruebas porque `http://localhost:4201` ya estaba ocupado. La API rechaza requests con solo una hora, por lo que un registro parcialmente horario solo puede ser previo/histórico.
+- La cancelación comprueba el diálogo, el importe abonado, conservar el estado/pagos al volver sin cambios y liberar las fechas para crear otra reserva.
+- En esta revisión, `reservations.spec.ts` pasó **28/28** y `PLAYWRIGHT_LOCAL_STACK=true npx playwright test --list` enumeró **100 pruebas**; el listado no implica que la suite E2E se haya ejecutado.
 
 ### Edición de reservas — Parcial
 
@@ -226,13 +231,13 @@ Se cubren la edición de duración y las tres ramas de cambio de departamento/pr
 - Las pruebas recorren las seis demostraciones y el nuevo itinerario temporal del Dashboard, además de medir el desbordamiento horizontal en móvil.
 - El itinerario crea registros ficticios únicamente en la memoria del tutorial; no se envían al backend ni reemplazan las pruebas E2E contra la aplicación real.
 
-### Estado operativo del departamento — Parcial / Pendiente
+### Estado operativo del departamento — Implementado; E2E nuevo pendiente
 
-- La pausa manual y reactivación tienen cobertura; también se comprueba que la unidad pausada no aparezca habilitada para nuevas reservas ni para check-in express.
-- La prueba de pausa muestra la reserva existente; E2E dirigido 1/1 confirma que una reserva vigente puede completar su check-in con la unidad pausada y recibe un aviso visible. No se prueba un acceso directo desde el aviso a la reserva.
-- No se prueban los estados al checkout (`Bueno`, `Daño menor`, `Daño mayor`, `Limpieza requerida`), el recordatorio al crear una reserva ni que daño menor permita continuar con aviso.
-- No se prueba la alerta roja persistente cuatro horas antes para departamentos no listos, ni cuándo se elimina.
-- No se prueba “Marcar listo”: poner estado actual en `Bueno`, reactivar nuevas reservas y preservar el historial de la estadía anterior.
+- El check-out actualiza la condición operativa a `GOOD`, `MINOR_DAMAGE`, `MAJOR_DAMAGE` o `CLEANING_REQUIRED`; la condición de entrada y la de salida quedan separadas en el historial de estadía. En los check-ins retroactivos la condición de entrada puede quedar desconocida y, si se informa, no altera la condición operativa actual.
+- La política de reservas y check-in está implementada: daños menores/limpieza exigen aceptación al crear o mover una reserva; se guarda la condición aceptada y solo se vuelve a confirmar si cambió o no coincide. Daño mayor bloquea nuevas asignaciones, pero preserva reservas existentes, que pueden hacer check-in tras confirmación. Express sigue la política de nuevas asignaciones.
+- «Marcar listo» pone la condición actual en `GOOD`, conserva la pausa manual y el historial de estadía, y avisa si la unidad sigue pausada. Las pruebas unitarias focales frontend **99/99** y backend **104/104** pasaron.
+- Para cualquier condición distinta de `GOOD`, la alerta se muestra en Departamentos y Dashboard dentro de las cuatro horas anteriores al próximo check-in (referencia `13:00` si falta hora), prioriza la llegada próxima y permite expandir las demás; se retira al check-in o al marcar listo. Las reservas en `MAJOR_DAMAGE` se resaltan desde las 00:00 locales del día anterior hasta check-in o «Marcar listo».
+- Los dos E2E nuevos de condición operativa están listados pero **no ejecutados**; la suite integrada completa de 78 y la suite global de 100 siguen pendientes. La migración manual para sus tres columnas no se aplicó.
 
 ### Atención del check-out y extensión — Implementado y verificado
 
@@ -243,10 +248,9 @@ Se cubren la edición de duración y las tres ramas de cambio de departamento/pr
 
 ## Orden sugerido para completar la cobertura
 
-1. **Crear/cancelar reservas:** aclarar y cubrir la tabla de opciones de horarios mencionada entre los criterios pendientes.
-2. **Estado operativo del departamento:** condición de check-out, recordatorio, alerta de cuatro horas y “Marcar listo”.
-3. **Huéspedes:** verificar filtros de nombre y clasificaciones contra la API real; el acceso por estadías retroactivas y el aislamiento por owner tienen cobertura backend/E2E dirigida. Mantener el perfil global de solo lectura y la suplantación diferida.
-4. **Estabilización global:** ejecutar y clasificar las suites completas frontend, backend y los 98 E2E cuando se cierren las brechas de dominio restantes.
+1. **E2E dirigidos pendientes:** ejecutar los dos nuevos casos de condición operativa y el E2E actualizado de ajuste horario de `REQ-RES-011`; corregir cualquier regresión antes de marcar cobertura E2E.
+2. **Huéspedes:** verificar filtros de nombre y clasificaciones contra la API real; el acceso por estadías retroactivas y el aislamiento por owner tienen cobertura backend/E2E dirigida. Mantener el perfil global de solo lectura y la suplantación diferida.
+3. **Estabilización global:** ejecutar y clasificar las suites completas frontend, backend y los 100 E2E cuando se cierren las brechas de dominio restantes.
 
 ## Comando para ejecutar
 
@@ -256,4 +260,4 @@ Desde la carpeta del frontend, la suite E2E local completa se ejecuta con:
 npm run test:e2e:local
 ```
 
-Última verificación focal (7 de diciembre de 2026): Playwright descubre **98 pruebas en 9 archivos**; la última ejecución completa de `workflow.local.spec.ts` pasó **74/74** antes de añadir dos casos. Unitarias frontend: `stays.spec.ts` **37/37**; Maven: `StayServiceWorkflowTest` **37/37**. Los tres recorridos de llegada anticipada (unidad libre, estadía activa y reserva horaria con devolución/reintento) pasaron dirigidos **1/1** cada uno. También se verificaron los cambios anteriores de reservas/departamentos **67/67**, `TenantRepositoryTest` **1/1** y DTOs **4/4** en sus ejecuciones focales previas. No se repitieron `npm test`, `mvn test` ni la suite E2E global de 98 casos; la última global histórica sigue siendo frontend **103/111**, backend **74/86** y E2E **57/74** (17 fallas, del 4-dic). La migración `nido-sereno-main/src/main/resources/db/manual/add-checkout-pending-fields.sql` está preparada para aplicación manual; no se ejecutó.
+Última verificación focal (7 de diciembre de 2026): unitarias frontend **99/99** y Maven focal **104/104**; Playwright descubre **100 pruebas en 9 archivos** (78 integradas en `workflow.local.spec.ts`). La ejecución completa de workflow que pasó **74/74** es anterior a cuatro casos nuevos; no se ejecutaron esos cuatro casos en conjunto ni la suite global. Los tres recorridos de llegada anticipada pasaron dirigidos **1/1** cada uno. No se repitieron las suites globales; la última línea base histórica sigue siendo frontend **103/111**, backend **74/86** y E2E **57/74** (17 fallas, del 4-dic). Las migraciones `add-checkout-pending-fields.sql` y `add-department-operational-condition.sql` son manuales y no se ejecutaron.

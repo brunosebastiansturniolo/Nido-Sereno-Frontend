@@ -921,6 +921,40 @@ describe('ReservationsComponent', () => {
     expect(component.availabilityHasMissingTimes).toBeTrue();
   });
 
+  it('marks a future reservation for attention from the local calendar day before when the department has major damage', () => {
+    const today = getCurrentLocalDateString();
+    const department = { id: 9, estadoOperativo: 'MAJOR_DAMAGE', pausado: false } as DepartmentResponse;
+    const reservation = {
+      id: 12,
+      departmentId: 9,
+      fechaCheckIn: addNightsToDate(today, 1),
+      estado: 'CONFIRMED',
+      checkInRealizado: false,
+      enEstadia: false
+    } as ReservationResponse;
+    component.departments = [department];
+
+    expect(component.isMajorDamageReservationAttention(reservation)).toBeTrue();
+
+    department.estadoOperativo = 'GOOD';
+    expect(component.isMajorDamageReservationAttention(reservation)).toBeFalse();
+    department.estadoOperativo = 'MAJOR_DAMAGE';
+    reservation.checkInRealizado = true;
+    expect(component.isMajorDamageReservationAttention(reservation)).toBeFalse();
+  });
+
+  it('blocks assigning a new reservation to a department with major damage but permits an existing assignment', () => {
+    const majorDamageDepartment = { id: 9, estadoOperativo: 'MAJOR_DAMAGE', pausado: false } as DepartmentResponse;
+    component.departments = [majorDamageDepartment];
+
+    expect(component.isDepartmentDisabledForSelection(majorDamageDepartment)).toBeTrue();
+
+    component.editingReservation = { departmentId: 9 } as ReservationResponse;
+    component.editingReservationId = 12;
+
+    expect(component.isDepartmentDisabledForSelection(majorDamageDepartment)).toBeFalse();
+  });
+
   it('colors a four-hour margin green, a three-hour margin yellow, and a one-hour margin red without blocking', () => {
     const today = getCurrentLocalDateString();
     const boundary = addNightsToDate(today, 2);

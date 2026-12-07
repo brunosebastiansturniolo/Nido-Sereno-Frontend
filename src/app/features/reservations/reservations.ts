@@ -5,10 +5,11 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { ReservationService } from '../../services/reservation.service';
 import { DepositType, ReservationRequest, ReservationResponse } from '../../models/reservation.models';
 import { DepartmentService } from '../../services/department.service';
-import { DepartmentResponse } from '../../models/department.models';
+import { DepartmentCondition, DepartmentResponse } from '../../models/department.models';
 import { AutoFillService } from '../../services/auto-fill.service';
 import { ErrorModalComponent } from '../../shared/error-modal/error-modal';
 import { addNightsToDate, calculateNightCount, getCurrentLocalDateString } from '../../shared/pricing.utils';
+import { isConditionWithBookingWarning } from '../../shared/department-condition.utils';
 
 type ReservationFilter = 'ARRIVING' | 'IN_STAY' | 'CANCELLED';
 type EditPriceChoice = 'previous' | 'new' | 'manual';
@@ -94,6 +95,10 @@ export class ReservationsComponent implements OnInit {
   private editPriceDecisionConfirmed = false;
   private editStatusManuallySelected = false;
   private editManualConfirmationApproved = false;
+  showDepartmentConditionConfirmation = false;
+  departmentConditionToConfirm: DepartmentCondition | null = null;
+  departmentConditionConfirmationDepartmentName = '';
+  private approvedAssignmentCondition: { departmentId: number; condition: DepartmentCondition } | null = null;
 
   get noDepartments(): boolean {
     return this.departments.length === 0;
@@ -152,6 +157,7 @@ export class ReservationsComponent implements OnInit {
 
     // Recalcular cuando cambian las fechas o el departamento
     this.createForm.get('departmentId')?.valueChanges.subscribe(departmentId => {
+      this.approvedAssignmentCondition = null;
       const selectedDepartment = this.departments.find(item => item.id === Number(departmentId));
       const depositTypes = this.getConfiguredDepositTypes(selectedDepartment);
       const depositTypeControl = this.createForm.get('tipoSenia');
@@ -222,6 +228,81 @@ export class ReservationsComponent implements OnInit {
       && reservation.fechaCheckIn >= getCurrentLocalDateString()
       && !this.isCancelled(reservation)
       && !reservation.enEstadia;
+  }
+
+  isMajorDamageReservationAttention(reservation: ReservationResponse): boolean {
+    const department = this.departments.find(item => item.id === reservation.departmentId);
+    if (department?.estadoOperativo !== 'MAJOR_DAMAGE'
+      || reservation.checkInRealizado
+      || reservation.enEstadia
+      || this.isCancelled(reservation)
+      || reservation.estado === 'COMPLETED') return false;
+    const [year, month, day] = reservation.fechaCheckIn.split('-').map(Number);
+    const previousDate = new Date(year, month - 1, day - 1);
+    const startDate = `${previousDate.getFullYear()}-${String(previousDate.getMonth() + 1).padStart(2, '0')}-${String(previousDate.getDate()).padStart(2, '0')}`;
+    return getCurrentLocalDateString() >= startDate;
+  }
+
+  private isNewDepartmentAssignment(departmentId: number): boolean {
+    return this.editingReservationId === null || this.editingReservation?.departmentId !== departmentId;
+  }
+
+  openDepartmentConditionConfirmation(condition: DepartmentCondition): void {
+    this.departmentConditionToConfirm = condition;
+    const department = this.departments.find(item => item.id === Number(this.createForm.get('departmentId')?.value));
+    this.departmentConditionConfirmationDepartmentName = department?.nombre || 'el departamento';
+    this.showDepartmentConditionConfirmation = true;
+  }
+
+  closeDepartmentConditionConfirmation(): void {
+    this.showDepartmentConditionConfirmation = false;
+    this.departmentConditionToConfirm = null;
+    this.departmentConditionConfirmationDepartmentName = '';
+  }
+
+  confirmDepartmentConditionAssignment(): void {
+    if (!this.departmentConditionToConfirm) return;
+    const departmentId = Number(this.createForm.get('departmentId')?.value);
+    const department = this.departments.find(item => item.id === departmentId);
+    if (!department) return;
+    if (department.estadoOperativo !== this.departmentConditionToConfirm) {
+      if (department.estadoOperativo === 'MAJOR_DAMAGE') {
+        this.closeDepartmentConditionConfirmation();
+        this.errorMessage = 'El departamento tiene daños mayores y no admite nuevas reservas.';
+        this.showErrorModal = true;
+        return;
+      }
+      this.departmentConditionToConfirm = department.estadoOperativo;
+      this.departmentConditionConfirmationDepartmentName = department.nombre;
+      return;
+    }
+    this.approvedAssignmentCondition = { departmentId, condition: this.departmentConditionToConfirm };
+    this.closeDepartmentConditionConfirmation();
+    this.onCreate();
+  }
+
+  getSelectedDepartmentCondition(): DepartmentCondition | null {
+    const departmentId = Number(this.createForm?.get('departmentId')?.value);
+    return this.departments.find(item => item.id === departmentId)?.estadoOperativo ?? null;
+  }
+
+  isSelectedDepartmentNewAssignment(): boolean {
+    return this.isNewDepartmentAssignment(Number(this.createForm?.get('departmentId')?.value));
+  }
+
+  isDepartmentDisabledForSelection(department: DepartmentResponse): boolean {
+    const sameExistingDepartment = this.editingReservation?.departmentId === department.id;
+    return !sameExistingDepartment && (department.pausado || department.estadoOperativo === 'MAJOR_DAMAGE');
+  }
+
+  getDepartmentConditionLabel(condition: DepartmentCondition | null): string {
+    const labels: Record<DepartmentCondition, string> = {
+      GOOD: 'listo',
+      MINOR_DAMAGE: 'daños menores',
+      MAJOR_DAMAGE: 'daños mayores',
+      CLEANING_REQUIRED: 'requiere limpieza'
+    };
+    return condition ? labels[condition] : '';
   }
 
   canEditReservation(reservation: ReservationResponse): boolean {
@@ -370,10 +451,24 @@ export class ReservationsComponent implements OnInit {
       return;
     }
     const department = this.departments.find(item => item.id === Number(formValue.departmentId));
-    if (department?.pausado && this.editingReservation?.departmentId !== department.id) {
+    const newDepartmentAssignment = department ? this.isNewDepartmentAssignment(department.id) : true;
+    if (department?.pausado && newDepartmentAssignment) {
       this.errorMessage = 'El departamento está pausado y no admite nuevas reservas.';
       this.showErrorModal = true;
       return;
+    }
+    if (department?.estadoOperativo === 'MAJOR_DAMAGE' && newDepartmentAssignment) {
+      this.errorMessage = 'El departamento tiene daños mayores y no admite nuevas reservas.';
+      this.showErrorModal = true;
+      return;
+    }
+    if (department && newDepartmentAssignment && isConditionWithBookingWarning(department.estadoOperativo)) {
+      const approvalMatches = this.approvedAssignmentCondition?.departmentId === department.id
+        && this.approvedAssignmentCondition.condition === department.estadoOperativo;
+      if (!approvalMatches) {
+        this.openDepartmentConditionConfirmation(department.estadoOperativo);
+        return;
+      }
     }
     if (this.checkReservationAvailability()) return;
     if (this.editingReservation && this.editingReservation.departmentId !== Number(formValue.departmentId)
@@ -420,6 +515,13 @@ export class ReservationsComponent implements OnInit {
         && this.approvedEditRefundAmount !== null
         ? { montoSeniaDevueltaAdicional: this.approvedEditRefundAmount }
         : {}),
+      ...(this.approvedAssignmentCondition?.departmentId === Number(formValue.departmentId)
+        && this.isNewDepartmentAssignment(Number(formValue.departmentId))
+        ? {
+          estadoDepartamentoAceptado: this.approvedAssignmentCondition.condition,
+          confirmacionEstadoDepartamento: true
+        }
+        : {}),
       tipoSenia: formValue.tipoSenia as DepositType,
       ...(this.editingReservationId !== null ? { estado: this.editReservationStatus } : {}),
       ...(this.editingReservationId !== null && this.editManualConfirmationApproved
@@ -455,6 +557,8 @@ export class ReservationsComponent implements OnInit {
         });
         this.editingReservationId = null;
         this.editingReservation = null;
+        this.approvedAssignmentCondition = null;
+        this.closeDepartmentConditionConfirmation();
         this.editPriceDecisionConfirmed = false;
         this.editManualConfirmationApproved = false;
         this.manualEditDepositMinimum = null;
@@ -528,6 +632,8 @@ export class ReservationsComponent implements OnInit {
     if (this.editingReservationId === null) return;
     this.editingReservationId = null;
     this.editingReservation = null;
+    this.approvedAssignmentCondition = null;
+    this.closeDepartmentConditionConfirmation();
     this.createForm.enable({ emitEvent: false });
     this.createForm.reset({
       cantidadPersonas: 1,
@@ -1201,7 +1307,8 @@ export class ReservationsComponent implements OnInit {
     this.createForm.patchValue(data);
 
     // Seleccionar un departamento aleatorio si hay departamentos disponibles
-    const bookableDepartments = this.departments.filter(department => !department.pausado);
+    const bookableDepartments = this.departments.filter(department =>
+      !department.pausado && department.estadoOperativo !== 'MAJOR_DAMAGE');
     if (bookableDepartments.length > 0) {
       const randomDept = bookableDepartments[Math.floor(Math.random() * bookableDepartments.length)];
       this.createForm.get('departmentId')?.setValue(randomDept.id, { emitEvent: true });

@@ -1,4 +1,5 @@
 import { TenantRequest } from '../models/tenant.models';
+import { DepartmentCondition } from './department.models';
 
 export interface CheckInRequest {
   reservationId: number;
@@ -6,6 +7,8 @@ export interface CheckInRequest {
   ownerTimeZone: string;
   comentariosCheckIn?: string;
   montoPagadoEnCheckIn?: number;
+  estadoDepartamentoAlIngreso?: DepartmentCondition;
+  confirmacionEstadoDepartamento?: boolean;
   tenants: TenantRequest[];
 }
 
@@ -42,6 +45,9 @@ export interface StayRequest {
   precioTotal?: number;
   montoSenia?: number;
   comentariosCheckIn?: string;
+  estadoDepartamentoAlIngreso?: DepartmentCondition;
+  estadoDepartamentoAceptado?: DepartmentCondition;
+  confirmacionEstadoDepartamento?: boolean;
   tenants: TenantRequest[];
   reservanteFirstName?: string;
   reservanteLastName?: string;
@@ -60,6 +66,7 @@ export interface StayResponse {
   comentariosCheckIn?: string;
   comentariosCheckOut?: string;
   estadoDepartamento?: string;
+  estadoDepartamentoAlIngreso?: DepartmentCondition | null;
   status: string; // 'PENDING', 'IN_PROGRESS', 'REQUIRES_ATTENTION', 'COMPLETED' o 'UNATTENDED'
   reservationId?: number;
   reservanteFirstName?: string;
@@ -81,7 +88,7 @@ export interface StayFinalizationRequest {
   comentariosCheckOut?: string;
   ownerTimeZone: string;
   recalcularPrecioSalidaAnticipada?: boolean;
-  estadoDepartamento: 'GOOD' | 'MINOR_DAMAGE' | 'MAJOR_DAMAGE' | 'CLEANING_REQUIRED';
+  estadoDepartamento: DepartmentCondition;
   montoPagadoEnCheckOut?: number;
   montoSeniaDevueltaAdicional?: number;
   classificationScore?: number;
@@ -106,6 +113,7 @@ export interface RetroactiveStayRequest {
   precioTotal?: number;
   montoSenia?: number;
   comentariosCheckIn?: string;
+  estadoDepartamentoAlIngreso?: DepartmentCondition;
   tenants: TenantRequest[];
   reservanteFirstName?: string;
   reservanteLastName?: string;

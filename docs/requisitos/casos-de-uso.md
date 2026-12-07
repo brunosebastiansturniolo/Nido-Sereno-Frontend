@@ -1,9 +1,9 @@
 # Casos de uso — Nido Sereno
 
 **Estado:** borrador colaborativo; falta revisión del propietario antes de usarlo como contrato de pruebas.  
-**Versión:** 0.3 — 7 de diciembre de 2026
+**Versión:** 0.4 — 7 de diciembre de 2026
 
-**Alcance de esta entrega:** identidad, huéspedes, complejos, departamentos, ciclo parcial de reservas y casos de check-in con diferencia de huéspedes/llegada anticipada, pagos adicionales, atención de check-out vencido y extensión de estadías; los demás flujos de estadías, paneles, administración y tutorial se agregarán en etapas posteriores.
+**Alcance de esta entrega:** identidad, huéspedes, complejos, departamentos —incluida la condición operativa—, ciclo parcial de reservas y casos de check-in con diferencia de huéspedes/llegada anticipada, pagos adicionales, atención de check-out vencido y extensión de estadías; los demás flujos de estadías, paneles, administración y tutorial se agregarán en etapas posteriores.
 
 Los criterios `AC-*` son propuestas verificables derivadas de reglas acordadas y del comportamiento observado. Los marcados como «Por validar» se mantienen fuera del contrato de pruebas hasta su aprobación. Las capacidades no implementadas se identifican como brechas, no como pruebas faltantes que puedan pasar sin funcionalidad.
 
@@ -393,6 +393,43 @@ Los criterios `AC-*` son propuestas verificables derivadas de reglas acordadas y
 | AC-DEP-009 | Solo historial permite archivar; historial queda consultable y el ID archivado no admite nuevas reservas. | Acordado; E2E existente. |
 | AC-DEP-010 | Departamento archivado deja de aparecer en lista/selectores operativos. | Acordado; E2E existente. |
 
+## UC-DEP-04 — Registrar y resolver la condición operativa
+
+**Actor principal:** owner.  
+**Disparador:** registra un check-in o check-out, asigna una reserva a un departamento o prepara una unidad para otra llegada.  
+**Estado:** reglas acordadas e implementadas; regresiones E2E añadidas, pendientes de ejecución.
+
+**Precondiciones**
+- El departamento pertenece al owner y no está archivado.
+- Para el check-in, existe una reserva o se está usando el flujo Express.
+
+**Flujo acordado**
+1. Al check-out, el owner indica la condición resultante (`GOOD`, `MINOR_DAMAGE`, `MAJOR_DAMAGE` o `CLEANING_REQUIRED`). El sistema la guarda en la estadía y como condición operativa actual del departamento.
+2. `GOOD` queda listo automáticamente, sin quitar una pausa manual. Las condiciones `MINOR_DAMAGE` y `CLEANING_REQUIRED` permiten nuevas reservas/asignaciones tras confirmación explícita y guardan la condición aceptada en la reserva. `MAJOR_DAMAGE` bloquea nuevas reservas y asignaciones hacia ese departamento; una reserva ya asignada allí puede seguir editándose mientras permanezca en la misma unidad.
+3. En el check-in normal o Express, el owner especifica la condición en que entrega la unidad. Se guarda como línea base de la estadía y actualiza la condición operativa actual. La condición histórica de check-out no se sobrescribe. En un check-in retroactivo, el dato puede ser desconocido; si se registra, solo se conserva en la estadía y no cambia la condición operativa actual.
+4. Si el departamento está en `MAJOR_DAMAGE`, una reserva existente puede completar el check-in solo tras confirmación explícita. Para `MINOR_DAMAGE` o `CLEANING_REQUIRED`, se muestra un aviso y no se repite la confirmación únicamente si la condición actual coincide con la que se aceptó en la reserva; sin aceptación previa o si cambió la condición, se solicita aceptar el estado actual.
+5. Si la condición es distinta de `GOOD`, Departamentos y Dashboard muestran una alerta roja desde cuatro horas antes del próximo check-in. Cuando falta hora planeada, se usa `13:00` solo como referencia. Se muestra primero la reserva más próxima y, si hay otras, un contador que permite expandirlas. La alerta desaparece al registrar el check-in o al marcar listo.
+6. Una reserva futura de un departamento en `MAJOR_DAMAGE` se resalta en rojo desde las 00:00 locales del día anterior al check-in hasta que se registre ese check-in o se marque listo el departamento.
+7. Al pulsar «Marcar listo», el sistema cambia solo la condición actual a `GOOD`; conserva el estado histórico de la estadía y la pausa manual. Si la unidad sigue pausada, informa que debe reactivarse por separado.
+
+**Alternativas y errores**
+- A1. No se confirma una asignación a `MINOR_DAMAGE` o `CLEANING_REQUIRED`: no se crea ni cambia la reserva.
+- A2. Se intenta crear o mover una reserva a `MAJOR_DAMAGE`: se bloquea la operación; la edición de una reserva que ya permanece en esa unidad sigue permitida.
+- A3. La condición cambió o no coincide con la aceptación guardada al llegar: solicitar confirmación del estado actual antes de admitir el check-in.
+- A4. El owner marca listo una unidad pausada: resolver la condición, mantener la pausa e informar que sigue sin aceptar nuevas reservas.
+
+**Postcondiciones**
+- La condición operativa representa el estado actual del departamento; las condiciones de entrega y salida permanecen como datos históricos separados de cada estadía.
+- Una condición `GOOD` no reactiva por sí sola una pausa manual.
+
+| Criterio | Resultado verificable | Estado / evidencia actual |
+|---|---|---|
+| AC-DEP-023 | El check-out actualiza la condición operativa y conserva separadamente la condición de entrada/salida de la estadía. «Marcar listo» cambia solo el estado actual a `GOOD`, no altera el historial ni la pausa manual, y avisa si sigue pausado. | `DepartmentServiceTest`, `StayServiceWorkflowTest` y unitarias frontend incluidas en ejecuciones focales de backend 104/104 y frontend 99/99. La regresión E2E de esta transición está listada, aún no ejecutada. La migración manual añade las columnas necesarias y no se ha aplicado. |
+| AC-DEP-024 | Crear o mover una reserva hacia `MINOR_DAMAGE`/`CLEANING_REQUIRED` requiere aceptación y la guarda; `MAJOR_DAMAGE` bloquea reservas nuevas y movimientos hacia la unidad, pero permite editar una reserva ya asignada allí. Express aplica la misma política. | Pruebas focales frontend/backend incluidas en 99/99 y 104/104. Los recorridos E2E nuevos están listados; no se ejecutaron. |
+| AC-DEP-025 | El check-in normal/Express requiere registrar la condición de entrega y actualiza el estado actual; solo una carga retroactiva puede dejarla nula o guardarla únicamente como historial. En una reserva existente bajo `MAJOR_DAMAGE` se confirma; daños menores/limpieza solo vuelven a pedir aceptación si no coincide la condición aceptada y vigente. | Pruebas focales frontend/backend incluidas en 99/99 y 104/104. El E2E de daño mayor comprueba el historial de entrada/salida y la aceptación, pero está pendiente de ejecución. |
+| AC-DEP-026 | Para toda condición no `GOOD`, la alerta aparece en Departamentos y Dashboard dentro de las cuatro horas anteriores al próximo check-in, con `13:00` como referencia si no hay hora; prioriza la llegada más próxima, permite expandir las demás y termina al check-in o al marcar listo. | Unitarias frontend incluidas en 99/99. El E2E añadido recorre ambas pantallas, el fallback y la retirada al marcar listo; está pendiente de ejecución. La retirada al check-in sigue sin aserción E2E específica. |
+| AC-DEP-027 | Solo reservas de departamentos en `MAJOR_DAMAGE` se resaltan en rojo desde la medianoche local del día anterior hasta check-in o «Marcar listo». | Unitarias frontend incluidas en 99/99. E2E añadido para el resaltado y su fin tras check-in; pendiente de ejecución. |
+
 ## UC-RES-01 — Crear una reserva con fecha válida
 
 **Actor principal:** owner.  
@@ -431,7 +468,7 @@ Los criterios `AC-*` son propuestas verificables derivadas de reglas acordadas y
 | AC-RES-007 | Los importes de seña se acumulan entre pagos parciales; mientras el neto sea inferior al mínimo la reserva sigue pendiente, y cuando lo alcanza queda confirmada, salvo que el owner la confirme manualmente antes. | El E2E de abonos parciales verifica que la reserva cambia a confirmada al alcanzar `$64.000`; pasó dentro de la suite integrada. |
 | AC-RES-008 | Al registrar un pago nuevo, el sistema rechaza el importe que elevaría el neto recibido (recibido menos devuelto) por encima del total vigente; el formulario explica el saldo máximo. Un excedente posterior a una edición se maneja por `AC-RES-012` sin reducir lo recibido automáticamente. | E2E de edición, devolución y pago posterior 1/1; comprueba el máximo de `$10.000`, el neto y el pago adicional. `ReservationServiceTest` 37/37. |
 | AC-RES-010 | Sin superposición real, la UI muestra rojo para un margen de cero a dos horas, amarillo para más de dos y menos de cuatro, y verde para cuatro o más; todos esos márgenes permiten continuar. | Unitarias `reservations.spec.ts` 28/28 (6-dic) y E2E dirigido de exactamente dos horas 1/1; suite global histórica 57/74. |
-| AC-RES-011 | Cuando las fechas de salida y llegada coinciden, el sistema solicita solo las horas que falten entre las dos reservas; no habilita confirmar hasta que conoce ambas horas y puede calcular el margen. | `reservations.spec.ts` comprueba una respuesta histórica con check-in `13:00` y salida ausente; conserva la primera hora y deja pendiente solo la segunda. El E2E cubre horarios incompletos y cancelación. |
+| AC-RES-011 | Cuando las fechas de salida y llegada coinciden, el sistema solicita completar las horas ausentes y no permite confirmar hasta conocer ambas horas y calcular el margen. Las horas ya guardadas se precargan y el owner puede ajustarlas; al confirmar se actualiza el horario final de la reserva existente y se crea la nueva, mientras que cancelar no cambia ninguna reserva. | `reservations.spec.ts` 28/28 comprueba una respuesta histórica con check-in `13:00` y salida ausente; el E2E fue actualizado para cambiar el check-in guardado a `12:00`, comprobar el `PUT`/`GET` y crear la nueva reserva, pero no se pudo ejecutar porque el puerto `4201` ya estaba ocupado. Los escenarios anteriores de horarios incompletos/cancelación pasaron en `workflow.local.spec.ts` 74/74 (7-dic). La API sigue exigiendo ambas horas juntas en cada request. |
 | AC-RES-015 | Si el check-in solicitado ocurre antes del check-out de una ocupación existente, la UI informa el solapamiento e impide crear la reserva; si coincide exactamente con el check-out, permite continuar con margen cero. | `reservations.spec.ts` (28/28) comprueba bloqueo por intervalo superpuesto y que la fecha contigua exacta puede continuar con margen cero. |
 | AC-RES-016 | Una reserva el mismo día se acepta si el horario de check-out es posterior al check-in y se rechaza si es igual o anterior, con explicación visible del error. | Implementado; `reservations.spec.ts` 28/28 (6-dic) y E2E local de creación válida/límites 2/2. |
 | AC-RES-017 | Una reserva válida de uso diurno tiene como precio total una noche completa al precio del departamento. | Implementado y verificado por E2E dirigido 1/1: una noche, precio completo y request de creación. |
@@ -605,7 +642,7 @@ Los criterios `AC-*` son propuestas verificables derivadas de reglas acordadas y
 
 | Criterio | Resultado verificable | Estado / evidencia actual |
 |---|---|---|
-| AC-EST-004 | La alerta inmediata bloquea una estadía activa, una reserva horaria solapada o datos horarios incompletos; muestra primero la llegada programada más próxima y permite expandir los demás bloqueos. Cancelar una reserva usa el flujo contable, revalida y no ejecuta el check-in hasta una nueva confirmación. Sin conflictos, el check-in anticipado genera la nota automática; cancelar conserva el formulario. | `stays.spec.ts` 37/37; `StayServiceWorkflowTest` 37/37; E2E de unidad libre 1/1, estadía activa 1/1 y reserva horaria/cancelación/devolución/reintento 1/1. El archivo `workflow.local.spec.ts` lista 76 casos; la última ejecución completa previa fue 74/74 y no se ha repetido completa. |
+| AC-EST-004 | La alerta inmediata bloquea una estadía activa, una reserva horaria solapada o datos horarios incompletos; muestra primero la llegada programada más próxima y permite expandir los demás bloqueos. Cancelar una reserva usa el flujo contable, revalida y no ejecuta el check-in hasta una nueva confirmación. Sin conflictos, el check-in anticipado genera la nota automática; cancelar conserva el formulario. | `stays.spec.ts` 37/37; `StayServiceWorkflowTest` 37/37; E2E de unidad libre 1/1, estadía activa 1/1 y reserva horaria/cancelación/devolución/reintento 1/1. El archivo `workflow.local.spec.ts` lista 78 casos; la última ejecución completa previa fue 74/74 y no se ha repetido completa. |
 
 ## UC-EST-05 — Atender y cerrar una estadía fuera de fecha
 
@@ -651,11 +688,11 @@ Los criterios `AC-*` son propuestas verificables derivadas de reglas acordadas y
 |---|---|---|
 | AC-EST-006 | Extender una estadía en curso o que requiere atención actualiza la reserva asociada con el nuevo check-out y el total incremental, conserva hora, pagos y devoluciones, recalcula mínimo/estado de pago, recuerda la fecha anterior y bloquea sin cambios si otra reserva no cancelada ocupa las noches añadidas. Si reemplaza un checkout preparado, usa el total base y conserva pagos/devoluciones ya registrados, sin conservar el ajuste pendiente. | `StayServiceWorkflowTest` 37/37, `stays.spec.ts` 37/37 y `workflow.local.spec.ts` 74/74 en ejecución completa previa. |
 
-## Pendientes antes de crear pruebas de contrato
+## Pendientes de especificación y cobertura
 
-1. Los criterios de reservas acordados en `REQ-RES-001`–`REQ-RES-032` se pueden convertir en contrato de pruebas; los detalles aún abiertos y las brechas están identificados en los casos de uso.
+1. Los criterios de reservas `REQ-RES-001`–`REQ-RES-032` y de condición operativa `REQ-DEP-012`–`REQ-DEP-016` están acordados; queda ejecutar el nuevo E2E de ajuste horario y los dos nuevos E2E de condición.
 2. Verificar que el backend asigne solo rol Owner en el registro y aplique autorización por owner a cada recurso.
 3. Alinear los estados exactos de reservas/estadías que bloquean movimientos y archivos con los casos de uso de esos dominios.
 4. Registrar como brechas técnicas la edición/archivo de complejos, la validación de departamentos y el movimiento de departamentos con preservación de su complejo histórico; no alterar código funcional fuera de las correcciones expresamente autorizadas.
 5. Mantener el flujo de suplantación de identidad para la etapa de check-in, como indicó el propietario.
-6. Completar la matriz `REQ/UC/AC → componente/API → TC` para los dominios restantes.
+6. Completar la matriz `REQ/UC/AC → componente/API → TC` para los dominios restantes y ejecutar las suites globales cuando se cierren las brechas.

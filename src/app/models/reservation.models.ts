@@ -1,3 +1,5 @@
+import { DepartmentCondition } from './department.models';
+
 export type DepositType = 'PERCENTAGE' | 'FIXED_AMOUNT';
 
 export interface ReservationRequest {
@@ -20,6 +22,8 @@ export interface ReservationRequest {
   tipoSenia: DepositType;
   estado?: 'PENDING' | 'CONFIRMED';
   confirmacionManual?: boolean;
+  estadoDepartamentoAceptado?: DepartmentCondition | null;
+  confirmacionEstadoDepartamento?: boolean;
 }
 
 export interface ReservationResponse {
@@ -48,4 +52,5 @@ export interface ReservationResponse {
   departmentName: string;
   checkInRealizado: boolean;
   enEstadia: boolean;
+  estadoDepartamentoAceptado?: DepartmentCondition | null;
 }

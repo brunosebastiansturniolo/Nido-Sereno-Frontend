@@ -1,17 +1,18 @@
-import { Component, ElementRef, inject, OnInit, ViewChild } from '@angular/core';
+import { Component, ElementRef, inject, OnDestroy, OnInit, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormBuilder, Validators, AbstractControl, ValidationErrors } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { DepartmentService } from '../../services/department.service';
 import { ComplexService } from '../../services/complex.service';
 import { AutoFillService } from '../../services/auto-fill.service';
-import { DepartmentRequest, DepartmentResponse, DepositCalculationBase } from '../../models/department.models';
+import { DepartmentCondition, DepartmentRequest, DepartmentResponse, DepositCalculationBase } from '../../models/department.models';
 import { ComplexResponse } from '../../models/complex.models';
 import { ReservationResponse } from '../../models/reservation.models';
 import { ErrorModalComponent } from '../../shared/error-modal/error-modal';
 import { ReservationService } from '../../services/reservation.service';
 import { StayService } from '../../services/stay.service';
 import { getCurrentLocalDateString } from '../../shared/pricing.utils';
+import { DepartmentConditionAlert, getDepartmentConditionAlerts } from '../../shared/department-condition.utils';
 
 type DepartmentFilter = 'AVAILABLE' | 'KITCHEN' | 'PAUSED';
 
@@ -22,7 +23,7 @@ type DepartmentFilter = 'AVAILABLE' | 'KITCHEN' | 'PAUSED';
   templateUrl: './departments.html',
   styleUrl: './departments.css'
 })
-export class DepartmentsComponent implements OnInit {
+export class DepartmentsComponent implements OnInit, OnDestroy {
   @ViewChild('departmentForm') private departmentFormElement?: ElementRef<HTMLElement>;
 
   private fb = inject(FormBuilder);
@@ -50,6 +51,9 @@ export class DepartmentsComponent implements OnInit {
   pauseTarget: DepartmentResponse | null = null;
   upcomingReservations: ReservationResponse[] = [];
   departmentActionInProgressId: number | null = null;
+  now = new Date();
+  expandedConditionAlerts = new Set<number>();
+  private alertClock: ReturnType<typeof setInterval> | null = null;
 
   get noComplexes(): boolean {
     return this.complexes.length === 0;
@@ -59,7 +63,7 @@ export class DepartmentsComponent implements OnInit {
     return this.departments.filter(department => {
       const matchesComplex = this.selectedComplexIds.size === 0 || this.selectedComplexIds.has(department.complexId);
       const matchesFilter = this.selectedDepartmentFilter === 'AVAILABLE'
-        ? department.disponible && !department.pausado
+        ? department.disponible && !department.pausado && department.estadoOperativo !== 'MAJOR_DAMAGE'
         : this.selectedDepartmentFilter === 'KITCHEN'
           ? department.tieneCocina
           : this.selectedDepartmentFilter === 'PAUSED'
@@ -120,6 +124,7 @@ export class DepartmentsComponent implements OnInit {
     this.loadComplexes();
     this.loadReservations();
     this.loadActiveStays();
+    this.alertClock = setInterval(() => { this.now = new Date(); }, 60_000);
     this.createForm.get('montoSeniaRequerida')?.valueChanges.subscribe(() => {
       this.createForm.updateValueAndValidity({ emitEvent: false });
     });
@@ -129,6 +134,43 @@ export class DepartmentsComponent implements OnInit {
     this.createForm.get('precioPorNoche')?.valueChanges.subscribe(() => {
       this.createForm.updateValueAndValidity({ emitEvent: false });
     });
+  }
+
+  ngOnDestroy(): void {
+    if (this.alertClock !== null) clearInterval(this.alertClock);
+  }
+
+  get conditionAttentionAlerts(): DepartmentConditionAlert[] {
+    return getDepartmentConditionAlerts(this.departments, this.reservations, this.now);
+  }
+
+  getDepartmentConditionAlert(department: DepartmentResponse): DepartmentConditionAlert | null {
+    return this.conditionAttentionAlerts.find(alert => alert.department.id === department.id) ?? null;
+  }
+
+  isConditionAlertExpanded(departmentId: number): boolean {
+    return this.expandedConditionAlerts.has(departmentId);
+  }
+
+  toggleConditionAlert(departmentId: number): void {
+    const expanded = new Set(this.expandedConditionAlerts);
+    if (expanded.has(departmentId)) expanded.delete(departmentId);
+    else expanded.add(departmentId);
+    this.expandedConditionAlerts = expanded;
+  }
+
+  getConditionLabel(condition: DepartmentCondition): string {
+    const labels: Record<DepartmentCondition, string> = {
+      GOOD: 'Listo',
+      MINOR_DAMAGE: 'Daños menores',
+      MAJOR_DAMAGE: 'Daños mayores',
+      CLEANING_REQUIRED: 'Requiere limpieza'
+    };
+    return labels[condition] || condition;
+  }
+
+  getReservationArrivalTime(reservation: ReservationResponse): string {
+    return reservation.horaCheckInPlaneada?.slice(0, 5) || '13:00';
   }
 
   loadDepartments(): void {
@@ -241,6 +283,25 @@ export class DepartmentsComponent implements OnInit {
       next: updatedDepartment => {
         this.departments = this.departments.map(item => item.id === updatedDepartment.id ? updatedDepartment : item);
         this.success = `Departamento "${department.nombre}" reactivado.`;
+        this.departmentActionInProgressId = null;
+      },
+      error: err => {
+        this.errorMessage = this.extractErrorMessage(err);
+        this.showErrorModal = true;
+        this.departmentActionInProgressId = null;
+      }
+    });
+  }
+
+  markDepartmentReady(department: DepartmentResponse): void {
+    if (department.estadoOperativo === 'GOOD' || this.departmentActionInProgressId !== null) return;
+    this.departmentActionInProgressId = department.id;
+    this.deptService.markReady(department.id).subscribe({
+      next: updatedDepartment => {
+        this.departments = this.departments.map(item => item.id === updatedDepartment.id ? updatedDepartment : item);
+        this.success = updatedDepartment.pausado
+          ? `Departamento "${department.nombre}" marcado como listo. Sigue pausado; reactivá la unidad si querés aceptar nuevas reservas.`
+          : `Departamento "${department.nombre}" marcado como listo y disponible para nuevas reservas.`;
         this.departmentActionInProgressId = null;
       },
       error: err => {

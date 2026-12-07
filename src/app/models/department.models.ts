@@ -1,4 +1,5 @@
 export type DepositCalculationBase = 'RESERVATION_TOTAL' | 'NIGHT_PRICE';
+export type DepartmentCondition = 'GOOD' | 'MINOR_DAMAGE' | 'MAJOR_DAMAGE' | 'CLEANING_REQUIRED';
 
 export interface DepartmentRequest {
   nombre: string;
@@ -32,6 +33,7 @@ export interface DepartmentResponse {
   tienePileta: boolean;
   disponible: boolean;
   pausado: boolean;
+  estadoOperativo: DepartmentCondition;
   complexId: number;
   complexNombre: string;
 }

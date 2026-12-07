@@ -1,4 +1,4 @@
-import { Component, inject, OnInit } from '@angular/core';
+import { Component, inject, OnDestroy, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { AuthService } from '../../services/auth.service';
 import { ComplexService } from '../../services/complex.service';
@@ -10,6 +10,7 @@ import { DepartmentResponse } from '../../models/department.models';
 import { ReservationResponse } from '../../models/reservation.models';
 import { StayResponse } from '../../models/stay.models';
 import { getCurrentLocalDateString } from '../../shared/pricing.utils';
+import { DepartmentConditionAlert, getDepartmentConditionAlerts } from '../../shared/department-condition.utils';
 
 interface AvailabilityPeriod {
   start: string;
@@ -53,7 +54,7 @@ export interface StaySummary {
   templateUrl: './dashboard.html',
   styleUrl: './dashboard.css'
 })
-export class DashboardComponent implements OnInit {
+export class DashboardComponent implements OnInit, OnDestroy {
   private auth = inject(AuthService);
   private complexService = inject(ComplexService);
   private reservationService = inject(ReservationService);
@@ -72,10 +73,47 @@ export class DashboardComponent implements OnInit {
   private departments: DepartmentResponse[] = [];
   private reservations: ReservationResponse[] = [];
   private stays: StayResponse[] = [];
+  now = new Date();
+  expandedConditionAlerts = new Set<number>();
+  private alertClock: ReturnType<typeof setInterval> | null = null;
 
 
   ngOnInit(): void {
     this.loadDashboardData();
+    this.alertClock = setInterval(() => { this.now = new Date(); }, 60_000);
+  }
+
+  ngOnDestroy(): void {
+    if (this.alertClock !== null) clearInterval(this.alertClock);
+  }
+
+  get departmentConditionAlerts(): DepartmentConditionAlert[] {
+    return getDepartmentConditionAlerts(this.departments, this.reservations, this.now);
+  }
+
+  toggleConditionAlert(departmentId: number): void {
+    const expanded = new Set(this.expandedConditionAlerts);
+    if (expanded.has(departmentId)) expanded.delete(departmentId);
+    else expanded.add(departmentId);
+    this.expandedConditionAlerts = expanded;
+  }
+
+  isConditionAlertExpanded(departmentId: number): boolean {
+    return this.expandedConditionAlerts.has(departmentId);
+  }
+
+  getConditionLabel(condition: DepartmentResponse['estadoOperativo']): string {
+    const labels: Record<DepartmentResponse['estadoOperativo'], string> = {
+      GOOD: 'Listo',
+      MINOR_DAMAGE: 'Daños menores',
+      MAJOR_DAMAGE: 'Daños mayores',
+      CLEANING_REQUIRED: 'Requiere limpieza'
+    };
+    return labels[condition] || condition;
+  }
+
+  getReservationArrivalTime(reservation: ReservationResponse): string {
+    return reservation.horaCheckInPlaneada?.slice(0, 5) || '13:00';
   }
 
   loadDashboardData(): void {

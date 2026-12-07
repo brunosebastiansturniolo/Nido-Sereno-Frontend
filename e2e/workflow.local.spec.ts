@@ -168,6 +168,11 @@ async function createReservation(
     response.request().method() === 'POST' && response.url().endsWith('/reservations')
   );
   await page.getByRole('button', { name: 'Crear reserva' }).click();
+  const conditionConfirmation = page.getByTestId('reservation-condition-confirmation');
+  if (await conditionConfirmation.isVisible()) {
+    await expect(conditionConfirmation).toContainText('Confirmá que aceptás esta condición');
+    await conditionConfirmation.getByRole('button', { name: 'Aceptar condición y continuar' }).click();
+  }
   const response = await responsePromise;
   expect(response.status()).toBe(201);
   const created = await response.json();
@@ -288,11 +293,14 @@ async function checkInFromReservation(
   booking: Booking,
   tenants: Tenant[],
   payment: number,
-  actualDate = booking.checkInDate
+  actualDate = booking.checkInDate,
+  entryCondition: 'GOOD' | 'MINOR_DAMAGE' | 'MAJOR_DAMAGE' | 'CLEANING_REQUIRED' = 'GOOD',
+  expectConditionConfirmation = false
 ): Promise<any> {
   await page.goto('/#/dashboard/check-in');
   await page.getByRole('button', { name: 'Desde Reserva' }).click();
   await selectReservationInCheckIn(page, booking);
+  await page.locator('select[formcontrolname="estadoDepartamentoAlIngreso"]').selectOption(entryCondition);
   const cards = page.locator('div[formArrayName="tenants"] > div.border.rounded-lg');
   await expect(cards).toHaveCount(booking.people);
   for (let index = 0; index < tenants.length; index++) {
@@ -322,6 +330,19 @@ async function checkInFromReservation(
     await expect(dateDialog).toBeVisible();
     await dateDialog.getByPlaceholder('Escribí el motivo de la diferencia de fecha...').fill('El huésped llegó en otra fecha, según lo acordado.');
     await dateDialog.getByRole('button', { name: 'Confirmar' }).click();
+  }
+  const conditionDialog = page.getByTestId('check-in-condition-confirmation');
+  if (expectConditionConfirmation) {
+    await expect(conditionDialog).toBeVisible();
+    await expect(conditionDialog).toContainText('Confirmá explícitamente');
+  }
+  if (await conditionDialog.isVisible()) {
+    await conditionDialog.getByRole('button', { name: 'Confirmar y continuar' }).click();
+  }
+  const earlyArrivalWarning = page.getByRole('dialog', { name: 'Llegada anticipada el mismo día' });
+  if (await earlyArrivalWarning.isVisible()) {
+    await expect(earlyArrivalWarning).toContainText('Llegada anticipada');
+    await earlyArrivalWarning.getByRole('button', { name: 'Continuar con llegada anticipada' }).click();
   }
   const response = await responsePromise;
   expect(response.status(), 'El check-in debe responder correctamente').toBe(201);
@@ -356,13 +377,15 @@ async function startCheckout(
   page: Page,
   tenantName: string,
   checkoutDate: string,
-  time = '10:00'
+  time = '10:00',
+  condition: 'GOOD' | 'MINOR_DAMAGE' | 'MAJOR_DAMAGE' | 'CLEANING_REQUIRED' = 'GOOD'
 ): Promise<ReturnType<Page['getByRole']>> {
   await page.goto('/#/dashboard/stays');
   const row = page.getByRole('row').filter({ hasText: tenantName });
   await row.getByRole('button', { name: 'Check-out' }).click();
+  await expect(page.getByTestId('checkout-entry-condition')).toContainText('listo');
   await page.locator('input[formcontrolname="fechaHoraCheckOutReal"]').fill(`${checkoutDate}T${time}`);
-  await page.locator('select[formcontrolname="estadoDepartamento"]').selectOption('GOOD');
+  await page.locator('select[formcontrolname="estadoDepartamento"]').selectOption(condition);
   await page.locator('select[formcontrolname="classificationScore"]').selectOption({ label: '5 - Excelente' });
   await page.locator('input[formcontrolname="classificationReviewComment"]').fill('Buena estadía de prueba.');
   await page.getByRole('button', { name: 'Confirmar Check-out' }).click();
@@ -2412,6 +2435,7 @@ test.describe('Flujos E2E de reservas y estadías', () => {
     await fillTenantCard(page, 0, { firstName: 'Huésped', lastName: reservationLastName }, 'early-arrival');
     const actualCheckIn = `${booking.checkInDate}T14:00`;
     await page.locator('input[formcontrolname="fechaHoraCheckInReal"]').fill(actualCheckIn);
+    await page.locator('select[formcontrolname="estadoDepartamentoAlIngreso"]').selectOption('GOOD');
     await page.locator('input[formcontrolname="montoPagadoEnCheckIn"]').fill('0');
     let checkInRequestCount = 0;
     page.on('request', currentRequest => {
@@ -2502,6 +2526,7 @@ test.describe('Flujos E2E de reservas y estadías', () => {
       await selectReservationInCheckIn(page, targetBooking);
       await fillTenantCard(page, 0, { firstName: 'Huésped', lastName: targetLastName }, 'occupied-early-arrival');
       await page.locator('input[formcontrolname="fechaHoraCheckInReal"]').fill(`${booking.checkInDate}T14:00`);
+      await page.locator('select[formcontrolname="estadoDepartamentoAlIngreso"]').selectOption('GOOD');
       await page.locator('input[formcontrolname="montoPagadoEnCheckIn"]').fill('0');
       const conflictNotice = page.getByTestId('checkin-schedule-conflict');
       await expect(conflictNotice).toContainText(activeLastName);
@@ -2566,6 +2591,7 @@ test.describe('Flujos E2E de reservas y estadías', () => {
         fechaHoraCheckInReal: `${booking.checkInDate}T14:00:00`,
         ownerTimeZone: 'America/Montevideo',
         montoPagadoEnCheckIn: 0,
+        estadoDepartamentoAlIngreso: 'GOOD',
         tenants: [{
           documentNumber: nextDocumentNumber(),
           firstName: 'Huésped',
@@ -2581,6 +2607,7 @@ test.describe('Flujos E2E de reservas y estadías', () => {
     await selectReservationInCheckIn(page, targetBooking);
     await fillTenantCard(page, 0, { firstName: 'Huésped', lastName: targetLastName }, 'scheduled-conflict');
     await page.locator('input[formcontrolname="fechaHoraCheckInReal"]').fill(`${booking.checkInDate}T14:00`);
+    await page.locator('select[formcontrolname="estadoDepartamentoAlIngreso"]').selectOption('GOOD');
     await page.locator('input[formcontrolname="montoPagadoEnCheckIn"]').fill('0');
 
     const conflictNotice = page.getByTestId('checkin-schedule-conflict');
@@ -2597,6 +2624,7 @@ test.describe('Flujos E2E de reservas y estadías', () => {
     await selectReservationInCheckIn(page, targetBooking);
     await fillTenantCard(page, 0, { firstName: 'Huésped', lastName: targetLastName }, 'scheduled-conflict-retry');
     await page.locator('input[formcontrolname="fechaHoraCheckInReal"]').fill(`${booking.checkInDate}T14:00`);
+    await page.locator('select[formcontrolname="estadoDepartamentoAlIngreso"]').selectOption('GOOD');
     await page.locator('input[formcontrolname="montoPagadoEnCheckIn"]').fill('0');
     const retryNotice = page.getByTestId('checkin-schedule-conflict');
     await expect(retryNotice).toContainText(blockingLastName);
@@ -2666,6 +2694,7 @@ test.describe('Flujos E2E de reservas y estadías', () => {
     });
     await expect(page.getByTestId('paused-department-checkin-warning')).toContainText('Esta reserva existente se conserva');
     await fillTenantCard(page, 0, { firstName: 'Huésped', lastName: reservationLastName }, 'paused-booking');
+    await page.locator('select[formcontrolname="estadoDepartamentoAlIngreso"]').selectOption('GOOD');
     await page.locator('input[formcontrolname="montoPagadoEnCheckIn"]').fill('0');
 
     let checkInRequestCount = 0;
@@ -2714,6 +2743,7 @@ test.describe('Flujos E2E de reservas y estadías', () => {
     });
     await fillTenantCard(page, 0, { firstName: 'Huésped', lastName: 'SinEmail' }, 'sin-email');
     await page.locator('input[formcontrolname="email"]').fill('');
+    await page.locator('select[formcontrolname="estadoDepartamentoAlIngreso"]').selectOption('GOOD');
     await page.locator('input[formcontrolname="montoPagadoEnCheckIn"]').fill('0');
 
     const submitButton = page.getByRole('button', { name: 'Realizar Check-In' });
@@ -2910,6 +2940,7 @@ test.describe('Flujos E2E de reservas y estadías', () => {
     await fillTenantCard(page, 0, { firstName: 'Huésped', lastName: 'FechaAyer' }, 'fecha-ayer');
     const checkInDate = page.locator('input[formcontrolname="fechaHoraCheckInReal"]');
     await checkInDate.fill(`${booking.checkInDate}T23:00`);
+    await page.locator('select[formcontrolname="estadoDepartamentoAlIngreso"]').selectOption('GOOD');
     const responsePromise = page.waitForResponse(response =>
       response.request().method() === 'POST' && response.url().endsWith('/stays/checkin')
     );
@@ -2932,6 +2963,7 @@ test.describe('Flujos E2E de reservas y estadías', () => {
     });
     await fillTenantCard(page, 0, { firstName: 'Huésped', lastName: 'Anticipado' }, 'anticipado');
     await page.locator('input[formcontrolname="montoPagadoEnCheckIn"]').fill('0');
+    await page.locator('select[formcontrolname="estadoDepartamentoAlIngreso"]').selectOption('GOOD');
     await page.getByRole('button', { name: 'Realizar Check-In' }).click();
 
     const dialog = page.getByRole('dialog', { name: 'Fecha de check-in no coincide' });
@@ -2964,6 +2996,7 @@ test.describe('Flujos E2E de reservas y estadías', () => {
     await fillTenantCard(page, 0, { firstName: 'Huésped', lastName: 'MismoDia' }, 'mismo-dia');
     const arrival = page.locator('input[formcontrolname="fechaHoraCheckInReal"]');
     const [arrivalDate] = (await arrival.inputValue()).split('T');
+    await page.locator('select[formcontrolname="estadoDepartamentoAlIngreso"]').selectOption('GOOD');
     const earlierArrivalTime = addMinutesToTime(await currentLocalTime(page), -1);
     test.skip(!earlierArrivalTime, 'El test necesita al menos un minuto transcurrido desde medianoche.');
     await arrival.fill(`${arrivalDate}T${earlierArrivalTime}`);
@@ -3051,6 +3084,7 @@ test.describe('Flujos E2E de reservas y estadías', () => {
     const secondTenant = { firstName: 'Nora', lastName: `Express${Date.now()}` };
     await fillTenantCard(page, 0, firstTenant, 'express-eva');
     await fillTenantCard(page, 1, secondTenant, 'express-nora');
+    await page.locator('select[formcontrolname="estadoDepartamentoAlIngreso"]').selectOption('GOOD');
     const sharedEmail = `express-shared-${Date.now()}@example.com`;
     await cards.nth(0).locator('input[formcontrolname="email"]').fill(sharedEmail);
     await cards.nth(1).locator('input[formcontrolname="email"]').fill(sharedEmail);
@@ -3299,9 +3333,18 @@ test.describe('Flujos E2E de reservas y estadías', () => {
     await expect(row).not.toContainText('10:00');
   });
 
-  test('pide completar horarios al coincidir fechas y crea la reserva mostrando el margen de limpieza', async ({ page }) => {
+  test('permite ajustar un horario ya guardado al coincidir fechas y crea la reserva con el margen correspondiente', async ({ page, request }) => {
     const previousBooking = createBooking('HorariosPrevios', 3, 2, 1, 0);
-    await createReservation(page, previousBooking);
+    const previousReservationId = await createTimedReservation(
+      page,
+      request,
+      ownerToken,
+      previousBooking.lastName,
+      previousBooking.checkInDate,
+      addDays(previousBooking.checkInDate, previousBooking.nights),
+      '13:00',
+      '10:00'
+    );
     const nextCheckIn = addDays(previousBooking.checkInDate, previousBooking.nights);
     const newBooking = createBooking('HorariosNuevos', 5, 1, 1, 0);
 
@@ -3327,11 +3370,15 @@ test.describe('Flujos E2E de reservas y estadías', () => {
     await expect(dialog).toContainText('Teléfono: 1123456789');
     const dialogTimes = dialog.locator('input[type="time"]');
     await expect(dialogTimes).toHaveCount(4);
-    await dialogTimes.nth(2).fill('13:00');
+    await expect(dialogTimes.nth(2)).toHaveValue('13:00');
+    await dialogTimes.nth(2).fill('12:00');
     await dialogTimes.nth(3).fill('10:00');
     await expect(dialog.getByText('Tiempo entre huéspedes:')).toContainText('4 h');
     await expect(dialog.locator('.border-emerald-300')).toBeVisible();
 
+    const updateResponsePromise = page.waitForResponse(response =>
+      response.request().method() === 'PUT' && response.url().endsWith(`/reservations/${previousReservationId}`)
+    );
     const updateRequestPromise = page.waitForRequest(request =>
       request.method() === 'PUT' && request.url().includes('/reservations/')
     );
@@ -3340,9 +3387,19 @@ test.describe('Flujos E2E de reservas y estadías', () => {
     );
     await dialog.getByRole('button', { name: 'Confirmar y crear reserva' }).click();
     const updateRequest = await updateRequestPromise;
+    const updateResponse = await updateResponsePromise;
     const createRequest = await createRequestPromise;
-    expect(updateRequest.postDataJSON().horaCheckInPlaneada).toBe('13:00');
+    expect(updateRequest.postDataJSON().horaCheckInPlaneada).toBe('12:00');
     expect(updateRequest.postDataJSON().horaCheckOutPlaneada).toBe('10:00');
+    expect(updateResponse.status()).toBe(200);
+    const persistedReservationResponse = await request.get(
+      `http://localhost:8081/api/v1/reservations/${previousReservationId}`,
+      { headers: { Authorization: `Bearer ${ownerToken}` } }
+    );
+    expect(persistedReservationResponse.status()).toBe(200);
+    const persistedReservation = await persistedReservationResponse.json();
+    expect(String(persistedReservation.horaCheckInPlaneada).slice(0, 5)).toBe('12:00');
+    expect(String(persistedReservation.horaCheckOutPlaneada).slice(0, 5)).toBe('10:00');
     expect(createRequest.postDataJSON().horaCheckInPlaneada).toBe('14:00');
     expect(createRequest.postDataJSON().horaCheckOutPlaneada).toBe('10:00');
     await expect(page.getByText('Reserva creada exitosamente.')).toBeVisible();
@@ -3665,6 +3722,168 @@ test.describe('Flujos E2E de reservas y estadías', () => {
     await page.getByRole('row').filter({ hasText: 'Bruno Acosta' })
       .getByRole('button', { name: 'Ver clasificaciones' }).click();
     await expect(page.getByText('Este inquilino aún no tiene clasificaciones.')).toBeVisible();
+  });
+
+  test('marca en rojo la reserva ante daños mayores y permite confirmar el check-in existente', async ({ page, request }) => {
+    test.setTimeout(90_000);
+    const scenarioDepartment = await createDepartmentForScenario(
+      request,
+      ownerToken,
+      `Unidad con daños mayores ${Date.now()}`,
+      pricePerNight
+    );
+    const firstBooking = createBooking('DanoMayorSalida', 0, 1, 1, 0);
+    await createTimedReservation(
+      page,
+      request,
+      ownerToken,
+      firstBooking.lastName,
+      firstBooking.checkInDate,
+      addDays(firstBooking.checkInDate, 1),
+      '13:00',
+      '10:00',
+      scenarioDepartment.id
+    );
+    const nextBooking = createBooking('ReservaDañoMayor', 2, 1, 1, 0);
+    const nextReservationId = await createTimedReservation(
+      page,
+      request,
+      ownerToken,
+      nextBooking.lastName,
+      nextBooking.checkInDate,
+      addDays(nextBooking.checkInDate, 1),
+      '13:00',
+      '10:00',
+      scenarioDepartment.id
+    );
+    await setLocalTestDate(page, request, firstBooking.checkInDate);
+    const firstTenant = { firstName: 'Huésped', lastName: `Primero${Date.now()}` };
+    const firstStay = await checkInFromReservation(page, firstBooking, [firstTenant], pricePerNight);
+    await page.getByRole('dialog', { name: 'Check-in realizado' }).getByRole('button', { name: 'Seguir haciendo check-in' }).click();
+
+    const firstCheckoutDate = addDays(firstBooking.checkInDate, 1);
+    await setLocalTestDate(page, request, firstCheckoutDate);
+    const firstCheckoutResponsePromise = page.waitForResponse(response =>
+      response.request().method() === 'PATCH' && response.url().endsWith(`/stays/${firstStay.id}/checkout`)
+    );
+    await startCheckout(page, `${firstTenant.firstName} ${firstTenant.lastName}`, firstCheckoutDate, '10:00', 'MAJOR_DAMAGE');
+    const firstCheckoutResponse = await firstCheckoutResponsePromise;
+    expect(firstCheckoutResponse.status()).toBe(200);
+    const completedStay = await firstCheckoutResponse.json();
+    expect(completedStay.estadoDepartamentoAlIngreso).toBe('GOOD');
+    expect(completedStay.estadoDepartamento).toBe('MAJOR_DAMAGE');
+    await page.getByRole('dialog', { name: 'Check-out finalizado' }).getByRole('button', { name: 'Volver a Estadías' }).click();
+
+    await page.goto('/#/dashboard/reservations');
+    const upcomingReservationRow = page.getByRole('row').filter({ hasText: nextBooking.name });
+    await expect(upcomingReservationRow).toHaveClass(/reservation-attention/);
+    await expect(upcomingReservationRow).toContainText('Atención · daños mayores');
+    const departmentSelect = page.locator('select[formcontrolname="departmentId"]');
+    const blockedDepartmentOption = departmentSelect.locator('option').filter({ hasText: scenarioDepartment.nombre });
+    await expect(blockedDepartmentOption).toBeDisabled();
+
+    await setLocalTestDate(page, request, nextBooking.checkInDate);
+    const nextTenant = { firstName: 'Huésped', lastName: `Siguiente${Date.now()}` };
+    const nextStay = await checkInFromReservation(
+      page,
+      nextBooking,
+      [nextTenant],
+      pricePerNight,
+      nextBooking.checkInDate,
+      'MAJOR_DAMAGE',
+      true
+    );
+    expect(nextStay.estadoDepartamentoAlIngreso).toBe('MAJOR_DAMAGE');
+    const nextReservationResponse = await request.get(`http://localhost:8081/api/v1/reservations/${nextReservationId}`, {
+      headers: { Authorization: `Bearer ${ownerToken}` }
+    });
+    expect(nextReservationResponse.status()).toBe(200);
+    expect((await nextReservationResponse.json()).checkInRealizado).toBe(true);
+    await page.goto('/#/dashboard/reservations');
+    const checkedInReservationRow = page.getByRole('row').filter({ hasText: nextBooking.name });
+    await expect(checkedInReservationRow).not.toHaveClass(/reservation-attention/);
+  });
+
+  test('advierte reservas con limpieza, alerta en ambas pantallas y marca listo sin quitar pausa', async ({ page, request }) => {
+    test.setTimeout(90_000);
+    const scenarioDepartment = await createDepartmentForScenario(
+      request,
+      ownerToken,
+      `Unidad para limpieza y alerta ${Date.now()}`,
+      pricePerNight
+    );
+    const firstBooking = createBooking('LimpiezaCheckout', 0, 1, 1, 0);
+    await createTimedReservation(
+      page,
+      request,
+      ownerToken,
+      firstBooking.lastName,
+      firstBooking.checkInDate,
+      addDays(firstBooking.checkInDate, 1),
+      '13:00',
+      '10:00',
+      scenarioDepartment.id
+    );
+    await setLocalTestDate(page, request, firstBooking.checkInDate);
+    const firstTenant = { firstName: 'Huésped', lastName: `Entrega${Date.now()}` };
+    await checkInFromReservation(page, firstBooking, [firstTenant], pricePerNight);
+    await page.getByRole('dialog', { name: 'Check-in realizado' }).getByRole('button', { name: 'Seguir haciendo check-in' }).click();
+
+    const checkoutDate = addDays(firstBooking.checkInDate, 1);
+    await setLocalTestDate(page, request, checkoutDate);
+    const checkoutResponsePromise = page.waitForResponse(response =>
+      response.request().method() === 'PATCH' && response.url().endsWith('/checkout')
+    );
+    await startCheckout(page, `${firstTenant.firstName} ${firstTenant.lastName}`, checkoutDate, '10:00', 'CLEANING_REQUIRED');
+    const checkoutResponse = await checkoutResponsePromise;
+    expect(checkoutResponse.status()).toBe(200);
+    const completedStay = await checkoutResponse.json();
+    expect(completedStay.estadoDepartamentoAlIngreso).toBe('GOOD');
+    expect(completedStay.estadoDepartamento).toBe('CLEANING_REQUIRED');
+    await page.getByRole('dialog', { name: 'Check-out finalizado' }).getByRole('button', { name: 'Volver a Estadías' }).click();
+
+    const nextBooking = createBooking('ReservaLimpieza', 4, 1, 1, 0);
+    const nextReservationId = await createReservation(page, nextBooking, scenarioDepartment.nombre);
+    const reservationResponse = await request.get(`http://localhost:8081/api/v1/reservations/${nextReservationId}`, {
+      headers: { Authorization: `Bearer ${ownerToken}` }
+    });
+    expect(reservationResponse.status()).toBe(200);
+    expect((await reservationResponse.json()).estadoDepartamentoAceptado).toBe('CLEANING_REQUIRED');
+
+    const alertInstant = await page.evaluate(date => {
+      const [year, month, day] = date.split('-').map(Number);
+      return new Date(year, month - 1, day, 9, 0).toISOString();
+    }, nextBooking.checkInDate);
+    await setSimulatedTime(page, request, ownerToken, alertInstant);
+    const pauseResponse = await request.post(`http://localhost:8081/api/v1/departments/${scenarioDepartment.id}/pause`, {
+      headers: { Authorization: `Bearer ${ownerToken}` }
+    });
+    expect(pauseResponse.status()).toBe(200);
+
+    await page.goto('/#/dashboard/departments');
+    const departmentAlert = page.locator('[data-testid="department-condition-alert"]:visible');
+    await expect(departmentAlert).toContainText('Requiere limpieza');
+    await expect(departmentAlert).toContainText(nextBooking.name);
+    await page.goto('/#/dashboard');
+    const dashboardAlert = page.getByTestId('dashboard-condition-alert');
+    await expect(dashboardAlert).toContainText(scenarioDepartment.nombre);
+    await expect(dashboardAlert).toContainText(nextBooking.name);
+    await expect(dashboardAlert).toContainText('13:00');
+
+    await page.goto('/#/dashboard/departments');
+    const departmentRow = page.getByRole('row').filter({ hasText: scenarioDepartment.nombre });
+    await departmentRow.getByRole('button', { name: 'Marcar listo' }).click();
+    await expect(page.getByText(/marcado como listo\. Sigue pausado/)).toBeVisible();
+    await expect(page.locator('[data-testid="department-condition-alert"]:visible')).toHaveCount(0);
+    const departmentsResponse = await request.get('http://localhost:8081/api/v1/departments', {
+      headers: { Authorization: `Bearer ${ownerToken}` }
+    });
+    expect(departmentsResponse.status()).toBe(200);
+    const updatedDepartment = (await departmentsResponse.json()).find(
+      (department: { id: number }) => department.id === scenarioDepartment.id
+    );
+    expect(updatedDepartment.estadoOperativo).toBe('GOOD');
+    expect(updatedDepartment.pausado).toBe(true);
   });
 
   test('incluye en el historial del owner huéspedes de estadías retroactivas sin reserva', async ({ page, request }) => {

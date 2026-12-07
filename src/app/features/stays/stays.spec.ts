@@ -77,6 +77,53 @@ describe('StaysComponent pricing', () => {
     expect(component.expressForm.get('precioTotal')?.value).toBe(24000);
   });
 
+  it('requires delivery condition for live check-ins and leaves it optional for retroactive records', () => {
+    expect(component.expressForm.get('estadoDepartamentoAlIngreso')?.hasError('required')).toBeTrue();
+    expect(component.existingForm.get('estadoDepartamentoAlIngreso')?.hasError('required')).toBeTrue();
+
+    const today = getCurrentLocalDateString();
+    const retroactiveDate = new Date(`${today}T00:00:00`);
+    retroactiveDate.setDate(retroactiveDate.getDate() - 2);
+    const retroactiveDateString = `${retroactiveDate.getFullYear()}-${String(retroactiveDate.getMonth() + 1).padStart(2, '0')}-${String(retroactiveDate.getDate()).padStart(2, '0')}`;
+    component.existingForm.get('fechaHoraCheckInReal')?.setValue(`${retroactiveDateString}T15:00`);
+    component.onExistingCheckInDateChange();
+    expect(component.existingForm.get('estadoDepartamentoAlIngreso')?.hasError('required')).toBeFalse();
+
+    component.existingForm.get('fechaHoraCheckInReal')?.setValue(`${today}T15:00`);
+    component.onExistingCheckInDateChange();
+    expect(component.existingForm.get('estadoDepartamentoAlIngreso')?.hasError('required')).toBeTrue();
+  });
+
+  it('does not select a major-damage department in the Express autofill', () => {
+    component.departments = [
+      { id: 8, pausado: false, estadoOperativo: 'MAJOR_DAMAGE' } as DepartmentResponse,
+      { id: 9, pausado: false, estadoOperativo: 'MINOR_DAMAGE' } as DepartmentResponse
+    ];
+
+    component.onAutoFillExpressDetails();
+
+    expect(component.expressForm.get('departmentId')?.value).toBe(9);
+  });
+
+  it('shows the recorded delivery condition beside the checkout condition selector', () => {
+    component.stays = [{
+      id: 44,
+      status: 'IN_PROGRESS',
+      estadoDepartamentoAlIngreso: 'MINOR_DAMAGE'
+    } as StayResponse];
+    component.isCheckInView = false;
+    component.checkoutStayId = 44;
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('[data-testid="checkout-entry-condition"]')?.textContent)
+      .toContain('daños menores');
+
+    component.stays[0].estadoDepartamentoAlIngreso = null;
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[data-testid="checkout-entry-condition-unknown"]')?.textContent)
+      .toContain('No se registró la condición al ingreso');
+  });
+
   it('only offers additional payments for an in-progress reserved stay with an outstanding balance', () => {
     const stay = {
       id: 44,

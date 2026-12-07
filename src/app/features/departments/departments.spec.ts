@@ -15,13 +15,20 @@ import { addNightsToDate, getCurrentLocalDateString } from '../../shared/pricing
 describe('DepartmentsComponent filters and pause confirmation', () => {
   let component: DepartmentsComponent;
 
-  const department = (id: number, complexId: number, tieneCocina: boolean, pausado = false) => ({
+  const department = (
+    id: number,
+    complexId: number,
+    tieneCocina: boolean,
+    pausado = false,
+    estadoOperativo: DepartmentResponse['estadoOperativo'] = 'GOOD'
+  ) => ({
     id,
     nombre: `Departamento ${id}`,
     complexId,
     tieneCocina,
     pausado,
-    disponible: true
+    disponible: true,
+    estadoOperativo
   } as DepartmentResponse);
 
   const reservation = (id: number, fechaCheckIn: string, estado = 'PENDING', enEstadia = false) => ({
@@ -46,7 +53,8 @@ describe('DepartmentsComponent filters and pause confirmation', () => {
           updateDepartment: () => of({}),
           deleteDepartment: () => of({}),
           pauseDepartment: (id: number) => of(department(id, 1, false, true)),
-          resumeDepartment: (id: number) => of(department(id, 1, false, false))
+          resumeDepartment: (id: number) => of(department(id, 1, false, false)),
+          markReady: (id: number) => of(department(id, 1, false, false, 'GOOD'))
         } },
         { provide: ComplexService, useValue: { getMyComplexs: () => of([]) } },
         { provide: ReservationService, useValue: { getMyReservations: () => of([]) } },
@@ -56,6 +64,37 @@ describe('DepartmentsComponent filters and pause confirmation', () => {
     });
     component = TestBed.runInInjectionContext(() => new DepartmentsComponent());
     component.ngOnInit();
+  });
+
+  afterEach(() => component.ngOnDestroy());
+
+  it('marks a department ready without removing its manual pause and reminds the owner', () => {
+    const pausedDepartment = department(1, 1, false, true, 'CLEANING_REQUIRED');
+    const readyDepartment = { ...pausedDepartment, estadoOperativo: 'GOOD' as const };
+    component.departments = [pausedDepartment];
+    const markReadySpy = spyOn(TestBed.inject(DepartmentService), 'markReady').and.returnValue(of(readyDepartment));
+
+    component.markDepartmentReady(pausedDepartment);
+
+    expect(markReadySpy).toHaveBeenCalledWith(1);
+    expect(component.departments[0].estadoOperativo).toBe('GOOD');
+    expect(component.departments[0].pausado).toBeTrue();
+    expect(component.success).toContain('Sigue pausado');
+  });
+
+  it('shows a department alert within four hours and hides it after marking the department ready', () => {
+    const checkInDate = getCurrentLocalDateString();
+    const [year, month, day] = checkInDate.split('-').map(Number);
+    const needsAttention = department(1, 1, false, false, 'MAJOR_DAMAGE');
+    component.departments = [needsAttention];
+    component.reservations = [reservation(1, checkInDate, 'CONFIRMED')];
+    component.now = new Date(year, month - 1, day, 9, 0);
+
+    expect(component.getDepartmentConditionAlert(needsAttention)?.reservations[0].id).toBe(1);
+
+    component.departments = [department(1, 1, false, false, 'GOOD')];
+
+    expect(component.getDepartmentConditionAlert(component.departments[0])).toBeNull();
   });
 
   it('unites selected complexes while intersecting them with the active department filter', () => {

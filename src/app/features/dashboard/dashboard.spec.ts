@@ -97,6 +97,55 @@ describe('DashboardComponent department availability', () => {
     expect(fixture.nativeElement.textContent).toContain('D4 Ocupado · salida sin fecha prevista');
   });
 
+  it('shows the next reservation and expandable count for non-ready departments within four hours', () => {
+    const component = fixture.componentInstance as unknown as {
+      departments: DepartmentResponse[];
+      reservations: ReservationResponse[];
+      now: Date;
+    };
+    component.departments = [{
+      id: 8,
+      nombre: 'Cabaña norte',
+      estadoOperativo: 'CLEANING_REQUIRED'
+    } as DepartmentResponse];
+    component.reservations = [
+      {
+        id: 1,
+        departmentId: 8,
+        firstName: 'Ana',
+        lastName: 'Primera',
+        fechaCheckIn: '2025-01-10',
+        horaCheckInPlaneada: null,
+        estado: 'CONFIRMED',
+        checkInRealizado: false,
+        enEstadia: false
+      } as ReservationResponse,
+      {
+        id: 2,
+        departmentId: 8,
+        firstName: 'Luis',
+        lastName: 'Segunda',
+        fechaCheckIn: '2025-01-10',
+        horaCheckInPlaneada: '12:30:00',
+        estado: 'PENDING',
+        checkInRealizado: false,
+        enEstadia: false
+      } as ReservationResponse
+    ];
+    component.now = new Date('2025-01-10T09:00:00');
+    fixture.detectChanges();
+
+    const alert = fixture.nativeElement.querySelector('[data-testid="dashboard-condition-alert"]') as HTMLElement;
+    expect(alert.textContent).toContain('Cabaña norte');
+    expect(alert.textContent).toContain('Luis Segunda');
+    expect(alert.textContent).toContain('y 1 más');
+    expect(alert.textContent).toContain('12:30');
+
+    (alert.querySelector('button') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(alert.textContent).toContain('Ana Primera');
+  });
+
   it('gives complex summary cards a clearly visible hover treatment', () => {
     const complexCard = fixture.nativeElement.querySelector(
       'button[aria-label="Ver detalle de El Mirador"]'

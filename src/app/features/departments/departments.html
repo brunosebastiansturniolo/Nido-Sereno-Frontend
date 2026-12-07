@@ -165,11 +165,24 @@
                 <svg *ngIf="!d.pausado && !d.disponible" class="mr-1 inline-block size-[1em] align-[-0.125em]" aria-hidden="true"><use href="nido-sereno-icons.svg#icon-x"></use></svg>
                 {{ d.pausado ? 'Pausado' : d.disponible ? 'Disponible' : 'Ocupado' }}
               </span>
+              <span class="px-2 py-1 rounded bg-gray-100 text-gray-700">Condición: {{ getConditionLabel(d.estadoOperativo) }}</span>
             </div>
           </div>
         </div>
+        <div *ngIf="getDepartmentConditionAlert(d) as alert" data-testid="department-condition-alert" role="alert" class="mt-3 rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-900">
+          <p class="font-semibold">Atención de condición · check-in próximo</p>
+          <p class="mt-1">{{ alert.reservations[0].firstName }} {{ alert.reservations[0].lastName }} · {{ alert.reservations[0].fechaCheckIn }} a las {{ getReservationArrivalTime(alert.reservations[0]) }}</p>
+          <button *ngIf="alert.reservations.length > 1" type="button" (click)="toggleConditionAlert(d.id)" class="mt-1 font-semibold underline">
+            {{ isConditionAlertExpanded(d.id) ? 'Ocultar las demás' : 'y ' + (alert.reservations.length - 1) + ' más' }}
+          </button>
+          <ul *ngIf="isConditionAlertExpanded(d.id)" class="mt-2 list-inside list-disc">
+            <li *ngFor="let upcoming of alert.reservations.slice(1)">{{ upcoming.firstName }} {{ upcoming.lastName }} · {{ upcoming.fechaCheckIn }} a las {{ getReservationArrivalTime(upcoming) }}</li>
+          </ul>
+        </div>
+        <p *ngIf="d.pausado && d.estadoOperativo === 'GOOD'" role="status" class="mt-2 text-xs text-amber-800">La unidad está lista, pero sigue pausada; reactivala por separado para aceptar nuevas reservas.</p>
         <div class="flex gap-2 mt-3">
           <button type="button" (click)="onEdit(d)" class="flex-1 text-sm text-emerald-700 border border-emerald-200 rounded-lg py-2 hover:bg-emerald-50">Editar</button>
+          <button *ngIf="d.estadoOperativo !== 'GOOD'" type="button" (click)="markDepartmentReady(d)" [disabled]="departmentActionInProgressId === d.id" class="flex-1 text-sm text-emerald-700 border border-emerald-200 rounded-lg py-2 hover:bg-emerald-50 disabled:opacity-50">Marcar listo</button>
           <button *ngIf="!d.pausado" type="button" (click)="openPauseConfirmation(d)" [disabled]="isDepartmentOccupied(d) || departmentActionInProgressId === d.id" [title]="isDepartmentOccupied(d) ? 'No se puede pausar: hay inquilinos en estadía.' : 'Pausar departamento'" class="flex-1 text-sm text-amber-700 border border-amber-200 rounded-lg py-2 hover:bg-amber-50 disabled:opacity-50">Pausar</button>
           <button *ngIf="d.pausado" type="button" (click)="resumeDepartment(d)" [disabled]="departmentActionInProgressId === d.id" class="flex-1 text-sm text-blue-700 border border-blue-200 rounded-lg py-2 hover:bg-blue-50 disabled:opacity-50">Reactivar</button>
           <button type="button" (click)="onDelete(d)" class="flex-1 text-sm text-red-700 border border-red-200 rounded-lg py-2 hover:bg-red-50">Eliminar</button>
@@ -180,7 +193,7 @@
     <!-- Vista desktop: tabla -->
     <div *ngIf="!loading && departments.length > 0" class="hidden md:block overflow-x-auto">
       <table class="w-full text-left">
-        <thead><tr class="border-b"><th class="py-2 px-3 text-sm text-gray-500">Nombre</th><th class="py-2 px-3 text-sm text-gray-500">Complejo</th><th class="py-2 px-3 text-sm text-gray-500">Habitaciones</th><th class="py-2 px-3 text-sm text-gray-500">Precio/noche</th><th class="py-2 px-3 text-sm text-gray-500">Seña mínima</th><th class="py-2 px-3 text-sm text-gray-500">Cocina</th><th class="py-2 px-3 text-sm text-gray-500">Servicios</th><th class="py-2 px-3 text-sm text-gray-500">Estado</th><th class="py-2 px-3 text-sm text-gray-500">Acciones</th></tr></thead>
+        <thead><tr class="border-b"><th class="py-2 px-3 text-sm text-gray-500">Nombre</th><th class="py-2 px-3 text-sm text-gray-500">Complejo</th><th class="py-2 px-3 text-sm text-gray-500">Habitaciones</th><th class="py-2 px-3 text-sm text-gray-500">Precio/noche</th><th class="py-2 px-3 text-sm text-gray-500">Seña mínima</th><th class="py-2 px-3 text-sm text-gray-500">Cocina</th><th class="py-2 px-3 text-sm text-gray-500">Servicios</th><th class="py-2 px-3 text-sm text-gray-500">Estado</th><th class="py-2 px-3 text-sm text-gray-500">Condición operativa</th><th class="py-2 px-3 text-sm text-gray-500">Acciones</th></tr></thead>
         <tbody>
           <tr *ngFor="let d of filteredDepartments" class="border-b hover:bg-gray-50">
             <td class="py-2 px-3 text-sm">{{ d.nombre }}</td>
@@ -204,8 +217,23 @@
               {{ d.pausado ? 'Pausado' : d.disponible ? 'Disponible' : 'Ocupado' }}
             </td>
             <td class="py-2 px-3 text-sm">
+              <p>{{ getConditionLabel(d.estadoOperativo) }}</p>
+              <p *ngIf="d.pausado && d.estadoOperativo === 'GOOD'" class="mt-1 text-xs text-amber-800">Sigue pausado; reactivá por separado.</p>
+              <div *ngIf="getDepartmentConditionAlert(d) as alert" data-testid="department-condition-alert" role="alert" class="mt-2 min-w-64 rounded-lg border border-red-300 bg-red-50 p-2 text-xs text-red-900">
+                <p class="font-semibold">Atención · próximo check-in</p>
+                <p class="mt-1">{{ alert.reservations[0].firstName }} {{ alert.reservations[0].lastName }} · {{ alert.reservations[0].fechaCheckIn }} {{ getReservationArrivalTime(alert.reservations[0]) }}</p>
+                <button *ngIf="alert.reservations.length > 1" type="button" (click)="toggleConditionAlert(d.id)" class="mt-1 font-semibold underline">
+                  {{ isConditionAlertExpanded(d.id) ? 'Ocultar las demás' : 'y ' + (alert.reservations.length - 1) + ' más' }}
+                </button>
+                <ul *ngIf="isConditionAlertExpanded(d.id)" class="mt-1 list-inside list-disc">
+                  <li *ngFor="let upcoming of alert.reservations.slice(1)">{{ upcoming.firstName }} {{ upcoming.lastName }} · {{ upcoming.fechaCheckIn }} {{ getReservationArrivalTime(upcoming) }}</li>
+                </ul>
+              </div>
+            </td>
+            <td class="py-2 px-3 text-sm">
               <div class="flex gap-2">
                 <button type="button" (click)="onEdit(d)" class="text-emerald-700 hover:underline">Editar</button>
+                <button *ngIf="d.estadoOperativo !== 'GOOD'" type="button" (click)="markDepartmentReady(d)" [disabled]="departmentActionInProgressId === d.id" class="text-emerald-700 hover:underline disabled:opacity-50">Marcar listo</button>
                 <button *ngIf="!d.pausado" type="button" (click)="openPauseConfirmation(d)" [disabled]="isDepartmentOccupied(d) || departmentActionInProgressId === d.id" [title]="isDepartmentOccupied(d) ? 'No se puede pausar: hay inquilinos en estadía.' : 'Pausar departamento'" class="text-amber-700 hover:underline disabled:opacity-50">Pausar</button>
                 <button *ngIf="d.pausado" type="button" (click)="resumeDepartment(d)" [disabled]="departmentActionInProgressId === d.id" class="text-blue-700 hover:underline disabled:opacity-50">Reactivar</button>
                 <button type="button" (click)="onDelete(d)" class="text-red-700 hover:underline">Eliminar</button>

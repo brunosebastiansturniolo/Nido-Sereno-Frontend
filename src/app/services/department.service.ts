@@ -31,6 +31,10 @@ export class DepartmentService {
     return this.http.delete<DepartmentResponse>(`${this.baseUrl}/${id}/pause`);
   }
 
+  markReady(id: number): Observable<DepartmentResponse> {
+    return this.http.post<DepartmentResponse>(`${this.baseUrl}/${id}/ready`, null);
+  }
+
   deleteDepartment(id: number): Observable<void> {
     return this.http.delete<void>(`${this.baseUrl}/${id}`);
   }

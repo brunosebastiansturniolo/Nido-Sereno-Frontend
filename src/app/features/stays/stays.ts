@@ -9,13 +9,14 @@ import { TenantRequest, TenantSearchResponse } from '../../models/tenant.models'
 import { ReservationService } from '../../services/reservation.service';
 import { ReservationResponse } from '../../models/reservation.models';
 import { DepartmentService } from '../../services/department.service';
-import { DepartmentResponse } from '../../models/department.models';
+import { DepartmentCondition, DepartmentResponse } from '../../models/department.models';
 import { TenantService } from '../../services/tenant.service';
 import { AutoFillService } from '../../services/auto-fill.service';
 import { ErrorModalComponent } from '../../shared/error-modal/error-modal';
 import { addNightsToDate, calculateNightCount, getCurrentLocalDateString, getCurrentLocalDateTimeString } from '../../shared/pricing.utils';
 import { debounceTime, distinctUntilChanged, switchMap, tap, catchError } from 'rxjs/operators';
 import { of } from 'rxjs';
+import { requiresCheckInConditionConfirmation } from '../../shared/department-condition.utils';
 
 type StayFilter = 'PROGRAMMED' | 'IN_PROGRESS' | 'COMPLETED';
 
@@ -50,6 +51,12 @@ export class StaysComponent implements OnInit {
   scheduleConflictCancelError = '';
   cancellingScheduleConflict = false;
   departments: DepartmentResponse[] = [];
+  departmentConditionOptions: { value: DepartmentCondition; label: string }[] = [
+    { value: 'GOOD', label: 'Bueno, listo para recibir huéspedes' },
+    { value: 'MINOR_DAMAGE', label: 'Daños menores' },
+    { value: 'MAJOR_DAMAGE', label: 'Daños mayores' },
+    { value: 'CLEANING_REQUIRED', label: 'Requiere limpieza' }
+  ];
   loading = false;
   error = '';
   success = '';
@@ -67,13 +74,20 @@ export class StaysComponent implements OnInit {
   showCheckoutSuccessModal = false;
   showRetroactiveCheckInModal = false;
   retroactiveCheckInAcknowledged = false;
+  showDepartmentConditionConfirmation = false;
+  departmentConditionConfirmationMessage = '';
+  private pendingConditionCheckIn: {
+    type: 'express' | 'existing';
+    request: StayRequest | CheckInRequest;
+    retroactive: boolean;
+  } | null = null;
 
   get noDepartments(): boolean {
     return this.departments.length === 0;
   }
 
   get noAvailableDepartments(): boolean {
-    return !this.departments.some(department => !department.pausado);
+    return !this.departments.some(department => !department.pausado && department.estadoOperativo !== 'MAJOR_DAMAGE');
   }
 
   get noReservations(): boolean {
@@ -115,11 +129,13 @@ export class StaysComponent implements OnInit {
   onExistingCheckInDateChange(): void {
     this.checkInDateBusinessError = '';
     this.retroactiveCheckInAcknowledged = false;
+    const value = this.existingForm.get('fechaHoraCheckInReal')?.value;
+    const retroactive = this.isBeforeYesterday(value);
+    this.updateEntryConditionValidator(retroactive);
     this.updateCheckInPaymentValidator();
     this.updateEarlyCheckInScheduleConflicts();
 
-    const value = this.existingForm.get('fechaHoraCheckInReal')?.value;
-    if (this.isBeforeYesterday(value)) {
+    if (retroactive) {
       this.showRetroactiveCheckInModal = true;
     } else {
       this.showRetroactiveCheckInModal = false;
@@ -143,6 +159,10 @@ export class StaysComponent implements OnInit {
 
   get checkoutPlannedDate(): string | null {
     return this.stays.find(stay => stay.id === this.checkoutStayId)?.fechaCheckOutPlaneada ?? null;
+  }
+
+  getCheckoutStay(stayId: number | null): StayResponse | undefined {
+    return this.stays.find(stay => stay.id === stayId);
   }
 
   get checkoutDateMismatch(): boolean {
@@ -495,6 +515,7 @@ export class StaysComponent implements OnInit {
       cantidadVehiculos: [0, [Validators.min(0)]],
       precioTotal: [null, [Validators.required, Validators.min(0.01)]],
       comentariosCheckIn: [''],
+      estadoDepartamentoAlIngreso: ['', [Validators.required]],
       tenants: this.fb.array([this.createTenant()])
     }, { validators: this.expressSameDayCheckOutValidator() });
 
@@ -519,6 +540,7 @@ export class StaysComponent implements OnInit {
       reservationId: [null, [Validators.required]],
       fechaHoraCheckInReal: [getCurrentLocalDateTimeString(), [Validators.required]],
       comentariosCheckIn: [''],
+      estadoDepartamentoAlIngreso: ['', [Validators.required]],
       montoPagadoEnCheckIn: [0, [Validators.min(0)]],
       tenants: this.fb.array([this.createTenant()])
     });
@@ -542,6 +564,7 @@ export class StaysComponent implements OnInit {
       precioTotal: [null],
       montoSenia: [null],
       comentariosCheckIn: [''],
+      estadoDepartamentoAlIngreso: [''],
       classificationScore: [null, [Validators.min(1), Validators.max(5)]],
       classificationReviewComment: [''],
       tenants: this.fb.array([this.createTenant()])
@@ -1048,6 +1071,11 @@ export class StaysComponent implements OnInit {
       this.showErrorModal = true;
       return;
     }
+    if (department?.estadoOperativo === 'MAJOR_DAMAGE') {
+      this.errorMessage = 'El departamento tiene daños mayores y no admite nuevas reservas ni check-in Express.';
+      this.showErrorModal = true;
+      return;
+    }
 
     const request: StayRequest = {
       departmentId: formValue.departmentId,
@@ -1062,8 +1090,42 @@ export class StaysComponent implements OnInit {
       precioTotal: formValue.precioTotal,
       montoSenia: formValue.precioTotal,
       comentariosCheckIn: formValue.comentariosCheckIn,
+      estadoDepartamentoAlIngreso: formValue.estadoDepartamentoAlIngreso,
       tenants: formValue.tenants as TenantRequest[]
     };
+    this.submitExpressCheckIn(request);
+  }
+
+  private submitExpressCheckIn(request: StayRequest): void {
+    const department = this.departments.find(item => item.id === Number(request.departmentId));
+    if (!department) return;
+    const currentCondition = this.getDepartmentCondition(department.id);
+    if (currentCondition === 'MAJOR_DAMAGE') {
+      this.errorMessage = 'El departamento tiene daños mayores y no admite nuevas reservas ni check-in Express.';
+      this.showErrorModal = true;
+      return;
+    }
+    const acceptedCondition = currentCondition === 'MINOR_DAMAGE' || currentCondition === 'CLEANING_REQUIRED'
+      ? currentCondition
+      : undefined;
+    request.estadoDepartamentoAceptado = acceptedCondition;
+    const deliveredCondition = request.estadoDepartamentoAlIngreso;
+    const requiresConfirmation = currentCondition === 'MINOR_DAMAGE'
+      || currentCondition === 'CLEANING_REQUIRED'
+      || requiresCheckInConditionConfirmation(currentCondition, acceptedCondition, deliveredCondition);
+    if (requiresConfirmation && !request.confirmacionEstadoDepartamento) {
+      this.openDepartmentConditionConfirmation(
+        'express',
+        request,
+        currentCondition,
+        deliveredCondition || currentCondition
+      );
+      return;
+    }
+    this.persistExpressCheckIn(request);
+  }
+
+  private persistExpressCheckIn(request: StayRequest): void {
     this.error = '';
     this.success = '';
     this.stayService.createStay(request).subscribe({
@@ -1109,6 +1171,7 @@ export class StaysComponent implements OnInit {
     if (!reservationId) {
       this.selectedReservation = null;
       this.useReservanteAsTenant = false;
+      this.existingForm.get('estadoDepartamentoAlIngreso')?.setValue('', { emitEvent: false });
       this.setExistingTenantCount(1);
       this.existingForm.get('montoPagadoEnCheckIn')?.setValue(0, { emitEvent: false });
       this.existingForm.get('montoPagadoEnCheckIn')?.setValidators([Validators.min(0), Validators.max(0)]);
@@ -1126,6 +1189,7 @@ export class StaysComponent implements OnInit {
     if (!reservation) {
       this.selectedReservation = null;
       this.useReservanteAsTenant = false;
+      this.existingForm.get('estadoDepartamentoAlIngreso')?.setValue('', { emitEvent: false });
       this.setExistingTenantCount(1);
       this.existingForm.get('montoPagadoEnCheckIn')?.setValue(0, { emitEvent: false });
       this.updateEarlyCheckInScheduleConflicts();
@@ -1134,6 +1198,7 @@ export class StaysComponent implements OnInit {
 
     this.selectedReservation = reservation;
     this.useReservanteAsTenant = false;
+    this.existingForm.get('estadoDepartamentoAlIngreso')?.setValue('', { emitEvent: false });
     this.setExistingTenantCount(reservation.cantidadPersonas);
     const paymentControl = this.existingForm.get('montoPagadoEnCheckIn');
     paymentControl?.setValue(0, { emitEvent: false });
@@ -1197,6 +1262,7 @@ export class StaysComponent implements OnInit {
     }
 
     const isRetroactive = this.isBeforeYesterday(checkInDateTime);
+    this.updateEntryConditionValidator(isRetroactive);
     if (!isRetroactive && new Date(checkInDateTime).getTime() > Date.now()) {
       this.checkInDateBusinessError = 'La fecha y hora del check-in no puede estar en el futuro.';
       checkInDateControl?.markAsTouched();
@@ -1235,6 +1301,7 @@ export class StaysComponent implements OnInit {
       ownerTimeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
       comentariosCheckIn: formValue.comentariosCheckIn,
       montoPagadoEnCheckIn: paymentAmount,
+      estadoDepartamentoAlIngreso: formValue.estadoDepartamentoAlIngreso || undefined,
       tenants: formValue.tenants as TenantRequest[]
     };
 
@@ -1257,19 +1324,39 @@ export class StaysComponent implements OnInit {
         return;
       }
 
-      const plannedCheckInTime = this.selectedReservation.horaCheckInPlaneada?.slice(0, 5);
-      const actualCheckInTime = checkInDateTime.slice(11, 16);
-      if (!isRetroactive
-          && plannedCheckInTime
-          && actualCheckInDate === this.selectedReservation.fechaCheckIn
-          && actualCheckInTime < plannedCheckInTime) {
+    }
+
+    this.processExistingCheckIn(request, isRetroactive);
+  }
+
+  private processExistingCheckIn(request: CheckInRequest, retroactive = false): void {
+    if (!retroactive && this.selectedReservation) {
+      const currentCondition = this.getDepartmentCondition(this.selectedReservation.departmentId);
+      const deliveredCondition = request.estadoDepartamentoAlIngreso;
+      if (requiresCheckInConditionConfirmation(
+        currentCondition,
+        this.selectedReservation.estadoDepartamentoAceptado,
+        deliveredCondition
+      ) && !request.confirmacionEstadoDepartamento) {
+        this.openDepartmentConditionConfirmation(
+          'existing',
+          request,
+          currentCondition,
+          deliveredCondition || currentCondition
+        );
+        return;
+      }
+
+      const actualDate = request.fechaHoraCheckInReal.slice(0, 10);
+      const plannedTime = this.selectedReservation.horaCheckInPlaneada?.slice(0, 5);
+      const actualTime = request.fechaHoraCheckInReal.slice(11, 16);
+      if (plannedTime && actualDate === this.selectedReservation.fechaCheckIn && actualTime < plannedTime) {
         this.pendingEarlyCheckInRequest = request;
         this.showEarlyCheckInWarningModal = true;
         return;
       }
     }
-
-    this.executeCheckInFromReservation(request, isRetroactive);
+    this.executeCheckInFromReservation(request, retroactive);
   }
 
   confirmEarlyCheckInWarning(): void {
@@ -1300,6 +1387,62 @@ export class StaysComponent implements OnInit {
       && this.departments.some(department => department.id === departmentId && department.pausado);
   }
 
+  getDepartmentCondition(departmentId: number | null | undefined): DepartmentCondition {
+    return this.departments.find(department => department.id === departmentId)?.estadoOperativo || 'GOOD';
+  }
+
+  getExpressSelectedDepartment(): DepartmentResponse | undefined {
+    const departmentId = Number(this.expressForm.get('departmentId')?.value);
+    return this.departments.find(department => department.id === departmentId);
+  }
+
+  getDepartmentConditionLabel(condition: DepartmentCondition | null | undefined): string {
+    const labels: Record<DepartmentCondition, string> = {
+      GOOD: 'listo',
+      MINOR_DAMAGE: 'daños menores',
+      MAJOR_DAMAGE: 'daños mayores',
+      CLEANING_REQUIRED: 'requiere limpieza'
+    };
+    return condition ? labels[condition] : '';
+  }
+
+  private openDepartmentConditionConfirmation(
+    type: 'express' | 'existing',
+    request: StayRequest | CheckInRequest,
+    currentCondition: DepartmentCondition,
+    deliveredCondition: DepartmentCondition,
+    retroactive = false
+  ): void {
+    this.pendingConditionCheckIn = { type, request, retroactive };
+    this.departmentConditionConfirmationMessage = currentCondition === 'MAJOR_DAMAGE'
+      || deliveredCondition === 'MAJOR_DAMAGE'
+      ? `El departamento está en condición de daños mayores. Confirmá explícitamente que autorizás el ingreso de los huéspedes.`
+      : currentCondition === deliveredCondition
+        ? `El departamento está en condición de ${this.getDepartmentConditionLabel(currentCondition)}. Confirmá explícitamente que aceptás esta condición.`
+        : `El estado actual es ${this.getDepartmentConditionLabel(currentCondition)} y se entregará en condición de ${this.getDepartmentConditionLabel(deliveredCondition)}. Confirmá explícitamente antes de que ingresen los huéspedes.`;
+    this.showDepartmentConditionConfirmation = true;
+  }
+
+  cancelDepartmentConditionConfirmation(): void {
+    this.showDepartmentConditionConfirmation = false;
+    this.departmentConditionConfirmationMessage = '';
+    this.pendingConditionCheckIn = null;
+  }
+
+  confirmDepartmentConditionCheckIn(): void {
+    const pending = this.pendingConditionCheckIn;
+    if (!pending) return;
+    pending.request.confirmacionEstadoDepartamento = true;
+    this.showDepartmentConditionConfirmation = false;
+    this.departmentConditionConfirmationMessage = '';
+    this.pendingConditionCheckIn = null;
+    if (pending.type === 'express') {
+      this.persistExpressCheckIn(pending.request as StayRequest);
+      return;
+    }
+    this.processExistingCheckIn(pending.request as CheckInRequest, pending.retroactive);
+  }
+
   getCheckInOriginalTotalAmount(): number {
     return this.selectedReservation?.precioTotal || 0;
   }
@@ -1327,6 +1470,13 @@ export class StaysComponent implements OnInit {
     if (!paymentControl) return;
     paymentControl.setValidators([Validators.min(0), Validators.max(this.getCheckInOutstandingAmount())]);
     paymentControl.updateValueAndValidity({ emitEvent: false });
+  }
+
+  private updateEntryConditionValidator(retroactive: boolean): void {
+    const conditionControl = this.existingForm.get('estadoDepartamentoAlIngreso');
+    if (!conditionControl) return;
+    conditionControl.setValidators(retroactive ? [] : [Validators.required]);
+    conditionControl.updateValueAndValidity({ emitEvent: false });
   }
 
   getCheckInOutstandingAfterPayment(): number {
@@ -1503,6 +1653,7 @@ export class StaysComponent implements OnInit {
       precioTotal: formValue.precioTotal,
       montoSenia: formValue.montoSenia,
       comentariosCheckIn: formValue.comentariosCheckIn,
+      estadoDepartamentoAlIngreso: formValue.estadoDepartamentoAlIngreso || undefined,
       tenants: formValue.tenants as TenantRequest[],
       classificationScore: formValue.classificationScore,
       classificationReviewComment: formValue.classificationReviewComment
@@ -1891,7 +2042,7 @@ export class StaysComponent implements OnInit {
       this.pendingCheckInRequest.comentariosCheckIn = existingComment && existingComment.trim()
         ? existingComment + ' ' + justificationNote
         : justificationNote;
-      this.executeCheckInFromReservation(this.pendingCheckInRequest, this.pendingCheckInIsRetroactive);
+      this.processExistingCheckIn(this.pendingCheckInRequest, this.pendingCheckInIsRetroactive);
     } else if (this.justificationContext === 'checkout' && this.pendingCheckoutRequest && this.pendingCheckoutStayId) {
       const justificationNote = '[FECHA JUSTIFICADA] Motivo: ' + reason;
       // Agregar la nota a los comentarios de check-out
@@ -1930,7 +2081,8 @@ export class StaysComponent implements OnInit {
   // ----------------------------------------------------------------------
 
   onAutoFillExpressDetails(): void {
-    const availableDepartments = this.departments.filter(department => !department.pausado);
+    const availableDepartments = this.departments.filter(department =>
+      !department.pausado && department.estadoOperativo !== 'MAJOR_DAMAGE');
     if (availableDepartments.length === 0) return;
 
     const reservationDetails = this.autoFill.autoFillReservation();
