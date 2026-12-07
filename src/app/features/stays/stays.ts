@@ -4,7 +4,7 @@ import { FormBuilder, FormGroup, FormArray, ReactiveFormsModule, Validators, Abs
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { StayService } from '../../services/stay.service';
-import { StayResponse, StayRequest, StayFinalizationRequest, StayCheckoutPreparationRequest, CheckInRequest, RetroactiveCheckInRequest, RetroactiveStayRequest } from '../../models/stay.models';
+import { StayResponse, StayRequest, StayFinalizationRequest, StayCheckoutPreparationRequest, StayExtensionRequest, CheckInRequest, RetroactiveCheckInRequest, RetroactiveStayRequest } from '../../models/stay.models';
 import { TenantRequest, TenantSearchResponse } from '../../models/tenant.models';
 import { ReservationService } from '../../services/reservation.service';
 import { ReservationResponse } from '../../models/reservation.models';
@@ -45,6 +45,11 @@ export class StaysComponent implements OnInit {
   error = '';
   success = '';
   checkoutStayId: number | null = null;
+  showExtendStayModal = false;
+  extendStayId: number | null = null;
+  extendingStay: StayResponse | null = null;
+  extendStayError = '';
+  isSubmittingStayExtension = false;
   showErrorModal = false;
   errorMessage = '';
   checkInDateBusinessError = '';
@@ -137,8 +142,8 @@ export class StaysComponent implements OnInit {
   }
 
   getStayFilter(stay: StayResponse): StayFilter {
-    if (stay.status === 'COMPLETED') return 'COMPLETED';
-    if (stay.status === 'IN_PROGRESS' || stay.status === 'ACTIVE') return 'IN_PROGRESS';
+    if (stay.status === 'COMPLETED' || stay.status === 'UNATTENDED') return 'COMPLETED';
+    if (stay.status === 'IN_PROGRESS' || stay.status === 'REQUIRES_ATTENTION' || stay.status === 'ACTIVE') return 'IN_PROGRESS';
     if (stay.status === 'PENDING') return 'PROGRAMMED';
     return stay.fechaHoraCheckInReal ? 'IN_PROGRESS' : 'PROGRAMMED';
   }
@@ -156,10 +161,137 @@ export class StaysComponent implements OnInit {
   }
 
   getStayStatusLabel(stay: StayResponse): string {
+    if (stay.status === 'REQUIRES_ATTENTION') return 'Requiere atención';
+    if (stay.status === 'UNATTENDED') return 'Desatendida';
     const status = this.getStayFilter(stay);
     if (status === 'COMPLETED') return 'Completada';
     if (status === 'IN_PROGRESS') return 'En curso';
     return 'Programada';
+  }
+
+  getStayStatusBadgeClass(stay: StayResponse): string {
+    if (stay.status === 'REQUIRES_ATTENTION') return 'bg-amber-100 text-amber-900';
+    if (stay.status === 'UNATTENDED') return 'bg-gray-200 text-gray-800';
+    const status = this.getStayFilter(stay);
+    if (status === 'COMPLETED') return 'bg-blue-100 text-blue-800';
+    if (status === 'IN_PROGRESS') return 'bg-green-100 text-green-800';
+    return 'bg-yellow-100 text-yellow-800';
+  }
+
+  canCheckoutStay(stay: StayResponse): boolean {
+    return Boolean(stay.fechaHoraCheckInReal && !stay.fechaHoraCheckOutReal
+      && ['IN_PROGRESS', 'REQUIRES_ATTENTION', 'ACTIVE'].includes(stay.status));
+  }
+
+  canExtendStay(stay: StayResponse): boolean {
+    const checkoutFlowInProgress = this.checkoutStayId === stay.id || this.pendingCheckoutStayId === stay.id;
+    return Boolean(stay.reservationId && stay.fechaCheckOutPlaneada && (stay.precioTotalReserva ?? 0) > 0
+      && !stay.fechaHoraCheckOutReal
+      && ['IN_PROGRESS', 'REQUIRES_ATTENTION'].includes(stay.status)
+      && (!checkoutFlowInProgress || stay.checkoutPendingDate));
+  }
+
+  openExtendStay(stay: StayResponse): void {
+    if (!this.canExtendStay(stay)) return;
+    this.extendingStay = stay;
+    this.extendStayId = stay.id;
+    this.extendStayError = '';
+    this.isSubmittingStayExtension = false;
+    this.extendStayForm.reset({ fechaCheckOut: addNightsToDate(stay.fechaCheckOutPlaneada!, 1) });
+    this.showExtendStayModal = true;
+  }
+
+  closeExtendStayModal(): void {
+    if (this.isSubmittingStayExtension) return;
+    this.showExtendStayModal = false;
+    this.extendStayId = null;
+    this.extendingStay = null;
+    this.extendStayError = '';
+    this.extendStayForm?.reset({ fechaCheckOut: '' });
+  }
+
+  getExtensionMinimumDate(): string {
+    return this.extendingStay?.fechaCheckOutPlaneada
+      ? addNightsToDate(this.extendingStay.fechaCheckOutPlaneada, 1)
+      : '';
+  }
+
+  isExtensionDateValid(): boolean {
+    const currentDate = this.extendingStay?.fechaCheckOutPlaneada;
+    const requestedDate = this.extendStayForm?.get('fechaCheckOut')?.value;
+    return Boolean(currentDate && requestedDate && requestedDate > currentDate);
+  }
+
+  getExtensionAdditionalNights(): number {
+    if (!this.extendingStay?.fechaCheckOutPlaneada) return 0;
+    const requestedDate = this.extendStayForm?.get('fechaCheckOut')?.value;
+    if (!requestedDate) return 0;
+    const current = Date.parse(`${this.extendingStay.fechaCheckOutPlaneada}T00:00:00Z`);
+    const requested = Date.parse(`${requestedDate}T00:00:00Z`);
+    return Math.max(0, Math.round((requested - current) / 86_400_000));
+  }
+
+  getExtensionTotal(): number {
+    if (!this.extendingStay) return 0;
+    const baseTotal = this.extendingStay.checkoutPendingBaseTotal
+      ?? this.extendingStay.precioTotalReserva
+      ?? 0;
+    const departmentPrice = this.departments.find(department => department.id === this.extendingStay?.departmentId)?.precioPorNoche ?? 0;
+    return Math.round((baseTotal + departmentPrice * this.getExtensionAdditionalNights()) * 100) / 100;
+  }
+
+  confirmStayExtension(): void {
+    if (this.extendStayId === null || !this.extendingStay || this.isSubmittingStayExtension) return;
+    const dateControl = this.extendStayForm.get('fechaCheckOut');
+    dateControl?.markAsTouched();
+    if (this.extendStayForm.invalid || !this.isExtensionDateValid()) {
+      this.extendStayError = 'La nueva fecha de check-out debe ser posterior a la fecha planeada actual.';
+      return;
+    }
+
+    this.extendStayError = '';
+    this.isSubmittingStayExtension = true;
+    this.stayService.extendStay(this.extendStayId, {
+      fechaCheckOut: dateControl?.value,
+      ownerTimeZone: this.getOwnerTimeZone()
+    }).subscribe({
+      next: updatedStay => {
+        this.stays = this.stays.map(stay => stay.id === updatedStay.id ? updatedStay : stay);
+        this.clearCheckoutWorkflowAfterExtension(updatedStay.id);
+        this.success = `Estadía extendida. Nueva salida planeada: ${this.formatCalendarDate(updatedStay.fechaCheckOutPlaneada || '')}.`;
+        this.loadReservations();
+        this.isSubmittingStayExtension = false;
+        this.showExtendStayModal = false;
+        this.extendStayId = null;
+        this.extendingStay = null;
+        this.extendStayForm.reset({ fechaCheckOut: '' });
+      },
+      error: err => {
+        this.extendStayError = this.extractErrorMessage(err);
+        this.isSubmittingStayExtension = false;
+      }
+    });
+  }
+
+  private clearCheckoutWorkflowAfterExtension(stayId: number): void {
+    if (this.checkoutStayId === stayId) {
+      this.checkoutStayId = null;
+      this.checkoutForm.reset({
+        fechaHoraCheckOutReal: getCurrentLocalDateTimeString(),
+        estadoDepartamento: ''
+      });
+    }
+    if (this.pendingCheckoutStayId === stayId) {
+      this.pendingCheckoutStayId = null;
+      this.pendingCheckoutRequest = null;
+      this.pendingCheckoutPrepared = false;
+      this.isPreparingCheckout = false;
+      this.showCheckoutPaymentReminder = false;
+      this.showCheckoutClassificationReminder = false;
+      this.showCheckoutEarlyDepartureModal = false;
+      this.showCheckoutRefundModal = false;
+      if (this.justificationContext === 'checkout') this.closeJustificationModal();
+    }
   }
 
   getStayDepartmentName(stay: StayResponse): string {
@@ -194,7 +326,7 @@ export class StaysComponent implements OnInit {
     const outstanding = stay.precioTotalReserva === null || stay.precioTotalReserva === undefined
       ? 0
       : Math.max(0, stay.precioTotalReserva - this.getStayPaymentNetAmount(stay));
-    return stay.status === 'IN_PROGRESS'
+    return (stay.status === 'IN_PROGRESS' || stay.status === 'REQUIRES_ATTENTION')
       && !stay.fechaHoraCheckOutReal
       && stay.reservationId != null
       && stay.precioTotalReserva !== null
@@ -239,7 +371,10 @@ export class StaysComponent implements OnInit {
 
     this.stayPaymentError = '';
     this.isSubmittingStayPayment = true;
-    this.stayService.registerPayment(this.stayPaymentStayId, { monto: amountInCents / 100 }).subscribe({
+    this.stayService.registerPayment(this.stayPaymentStayId, {
+      monto: amountInCents / 100,
+      ownerTimeZone: this.getOwnerTimeZone()
+    }).subscribe({
       next: updatedStay => {
         this.stays = this.stays.map(stay => stay.id === updatedStay.id ? updatedStay : stay);
         this.success = `Pago registrado. Recibido hasta ahora: $ ${this.formatCheckoutAmount(updatedStay.montoPagadoReserva || 0)}.`;
@@ -295,6 +430,7 @@ export class StaysComponent implements OnInit {
   existingForm!: FormGroup;
   retroactiveForm!: FormGroup;
   checkoutForm!: FormGroup;
+  extendStayForm!: FormGroup;
 
   // Reserva seleccionada para check-in desde reserva existente
   selectedReservation: ReservationResponse | null = null;
@@ -414,6 +550,7 @@ export class StaysComponent implements OnInit {
       classificationScore: [null, [Validators.min(1), Validators.max(5)]],
       classificationReviewComment: ['']
     });
+    this.extendStayForm = this.fb.group({ fechaCheckOut: ['', [Validators.required]] });
 
     // Suscribir a la búsqueda por DNI para los tenants iniciales (una sola vez)
     this.subscribeToDocumentSearch(this.expressTenants, 0);
@@ -607,10 +744,14 @@ export class StaysComponent implements OnInit {
 
   loadStays(): void {
     this.loading = true;
-    this.stayService.getMyStays().subscribe({
+    this.stayService.getMyStays(undefined, undefined, undefined, this.getOwnerTimeZone()).subscribe({
       next: (data) => { this.stays = data; this.loading = false; },
       error: (err) => { console.error(err); this.loading = false; }
     });
+  }
+
+  private getOwnerTimeZone(): string {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || 'America/Montevideo';
   }
 
   loadReservations(): void {
@@ -1761,6 +1902,17 @@ export class StaysComponent implements OnInit {
     if (!dateStr) return '—';
     const date = new Date(dateStr);
     return date.toLocaleString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  }
+
+  formatCalendarDate(dateStr: string): string {
+    if (!dateStr) return '—';
+    const [year, month, day] = dateStr.slice(0, 10).split('-').map(Number);
+    if (!year || !month || !day) return '—';
+    return new Date(year, month - 1, day).toLocaleDateString('es-AR', {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric'
+    });
   }
 
   // ----------------------------------------------------------------------

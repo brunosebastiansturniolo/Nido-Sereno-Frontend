@@ -31,6 +31,7 @@ describe('StaysComponent pricing', () => {
             retroactiveCheckInFromReservation: () => of({}),
             finalizeStay: () => of({}),
             registerPayment: () => of({}),
+            extendStay: () => of({}),
             prepareCheckout: () => of({})
           }
         },
@@ -89,6 +90,7 @@ describe('StaysComponent pricing', () => {
 
     expect(component.getStayPaymentOutstandingAmount(stay.id)).toBe(50_000);
     expect(component.canRegisterStayPayment(stay)).toBeTrue();
+    expect(component.canRegisterStayPayment({ ...stay, status: 'REQUIRES_ATTENTION' })).toBeTrue();
     expect(component.canRegisterStayPayment({ ...stay, status: 'COMPLETED' })).toBeFalse();
     expect(component.canRegisterStayPayment({ ...stay, reservationId: undefined })).toBeFalse();
     expect(component.canRegisterStayPayment({ ...stay, precioTotalReserva: null })).toBeFalse();
@@ -119,7 +121,10 @@ describe('StaysComponent pricing', () => {
     component.stayPaymentAmount = 50_000;
     component.confirmStayPayment();
 
-    expect(registerPayment).toHaveBeenCalledOnceWith(stay.id, { monto: 50_000 });
+    expect(registerPayment).toHaveBeenCalledWith(stay.id, jasmine.objectContaining({
+      monto: 50_000,
+      ownerTimeZone: jasmine.any(String)
+    }));
     expect(component.stays[0].montoPagadoReserva).toBe(110_000);
     expect(component.stays[0].status).toBe('IN_PROGRESS');
     expect(component.showStayPaymentModal).toBeFalse();
@@ -757,5 +762,74 @@ describe('StaysComponent pricing', () => {
     expect(component.retroactiveForm.get('fechaCheckOut')?.value).toBe('2025-01-13');
     expect(component.retroactiveCalculatedTotal).toBe(36000);
     expect(priceControl.value).toBe(12345);
+  });
+
+  it('distinguishes attention and unattended labels while keeping their lifecycle filters', () => {
+    const attention = { id: 21, status: 'REQUIRES_ATTENTION', fechaHoraCheckInReal: '2025-01-10T15:00' } as StayResponse;
+    const unattended = { id: 22, status: 'UNATTENDED', fechaHoraCheckInReal: '2025-01-10T15:00' } as StayResponse;
+
+    expect(component.getStayFilter(attention)).toBe('IN_PROGRESS');
+    expect(component.getStayStatusLabel(attention)).toBe('Requiere atención');
+    expect(component.getStayFilter(unattended)).toBe('COMPLETED');
+    expect(component.getStayStatusLabel(unattended)).toBe('Desatendida');
+  });
+
+  it('renders the extension action for a stay requiring attention', () => {
+    component.isCheckInView = false;
+    component.stays = [{
+      id: 23,
+      status: 'REQUIRES_ATTENTION',
+      reservationId: 12,
+      fechaHoraCheckInReal: '2025-01-10T15:00',
+      fechaCheckOutPlaneada: '2025-01-13',
+      precioTotalReserva: 36_000,
+      montoPagadoReserva: 0
+    } as StayResponse];
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('Requiere atención');
+    expect(fixture.nativeElement.textContent).toContain('Extender');
+  });
+
+  it('previews and submits the incremental extension while preserving the planned hour', () => {
+    const stay = {
+      id: 23,
+      status: 'REQUIRES_ATTENTION',
+      reservationId: 12,
+      departmentId: 9,
+      fechaHoraCheckInReal: '2025-01-10T15:00',
+      fechaCheckOutPlaneada: '2025-01-13',
+      fechaHoraCheckOutPlaneada: '2025-01-13T10:00',
+      precioTotalReserva: 36_000,
+      montoPagadoReserva: 10_000,
+      montoSeniaDevueltaReserva: 0
+    } as StayResponse;
+    const updatedStay = {
+      ...stay,
+      status: 'IN_PROGRESS',
+      fechaCheckOutPlaneada: '2025-01-15',
+      fechaHoraCheckOutPlaneada: '2025-01-15T10:00',
+      precioTotalReserva: 60_000
+    };
+    component.isCheckInView = false;
+    component.stays = [stay];
+    const extendStay = spyOn(TestBed.inject(StayService), 'extendStay').and.returnValue(of(updatedStay));
+
+    component.openExtendStay(stay);
+    expect(component.extendStayForm.get('fechaCheckOut')?.value).toBe('2025-01-14');
+    expect(component.getExtensionTotal()).toBe(48_000);
+    component.extendStayForm.patchValue({ fechaCheckOut: '2025-01-15' });
+    expect(component.getExtensionAdditionalNights()).toBe(2);
+    expect(component.getExtensionTotal()).toBe(60_000);
+
+    component.confirmStayExtension();
+
+    expect(extendStay).toHaveBeenCalledWith(stay.id, jasmine.objectContaining({
+      fechaCheckOut: '2025-01-15',
+      ownerTimeZone: jasmine.any(String)
+    }));
+    expect(component.stays[0].fechaCheckOutPlaneada).toBe('2025-01-15');
+    expect(component.stays[0].fechaHoraCheckOutPlaneada).toBe('2025-01-15T10:00');
+    expect(component.showExtendStayModal).toBeFalse();
   });
 });

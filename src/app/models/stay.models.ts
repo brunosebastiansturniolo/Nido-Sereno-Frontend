@@ -11,6 +11,12 @@ export interface CheckInRequest {
 
 export interface StayPaymentRequest {
   monto: number;
+  ownerTimeZone: string;
+}
+
+export interface StayExtensionRequest {
+  fechaCheckOut: string;
+  ownerTimeZone: string;
 }
 
 export interface StayCheckoutPreparationRequest {
@@ -54,7 +60,7 @@ export interface StayResponse {
   comentariosCheckIn?: string;
   comentariosCheckOut?: string;
   estadoDepartamento?: string;
-  status: string; // 'PENDING', 'IN_PROGRESS' o 'COMPLETED'
+  status: string; // 'PENDING', 'IN_PROGRESS', 'REQUIRES_ATTENTION', 'COMPLETED' o 'UNATTENDED'
   reservationId?: number;
   reservanteFirstName?: string;
   reservanteLastName?: string;

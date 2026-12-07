@@ -1,12 +1,14 @@
 # Estado de cobertura de pruebas E2E
 
-**Revisión:** 6 de diciembre de 2026
+**Revisión:** 7 de diciembre de 2026
 
 **Alcance:** pruebas de navegador Playwright del frontend y comparación con los casos de uso conversados.
 
+**Criterios de estadías implementados y verificados el 7 de diciembre:** `REQ-EST-005` (atención y cierre desatendido) y `REQ-EST-006` (extensión con recálculo de precio y validación de disponibilidad). La suite E2E global de 96 casos aún no se ejecutó completa.
+
 ## Resumen
 
-No están automatizados todos los casos que definimos. El listado local `PLAYWRIGHT_LOCAL_STACK=true npx playwright test --list` confirma **93 pruebas en 9 archivos**: 12 de autenticación, 2 de marca, 2 de iconos, 71 de complejos, departamentos, reservas, estadías y huéspedes, 3 del tutorial avanzado, 2 del selector de ubicación del tutorial y 1 de jerarquía. El listado sin `PLAYWRIGHT_LOCAL_STACK` excluye los specs `*.local.spec.ts` y muestra 17 pruebas en 6 archivos. La última ejecución completa de `workflow.local.spec.ts` terminó **71/71 sin fallas ni skips**. Las verificaciones dirigidas de ubicación pasaron 5/5 y las de historial retroactivo 1/1; la suite global de 93 casos no se ejecutó completa. Siguen pendientes funciones como cambios auditados de perfiles de inquilinos y alertas operativas.
+No están automatizados todos los casos que definimos. El listado local `PLAYWRIGHT_LOCAL_STACK=true npx playwright test --list` confirma **96 pruebas en 9 archivos**: 12 de autenticación, 2 de marca, 2 de iconos, 74 de complejos, departamentos, reservas, estadías y huéspedes, 3 del tutorial avanzado, 2 del selector de ubicación del tutorial y 1 de jerarquía. El listado sin `PLAYWRIGHT_LOCAL_STACK` excluye los specs `*.local.spec.ts` y muestra 17 pruebas en 6 archivos. La última ejecución completa de `workflow.local.spec.ts` terminó **74/74 sin fallas ni skips** el 7-dic. La suite global de 96 casos no se ejecutó completa. Siguen pendientes funciones como cambios auditados de perfiles de inquilinos y alertas operativas.
 
 La línea base previa registrada es: frontend **98/98** con `npm test -- --watch=false --browsers=ChromeHeadless --code-coverage` (47,30% de sentencias, 41,00% de ramas, 45,78% de funciones y 49,73% de líneas); E2E **60/60** con `npm run test:e2e:local` en el stack efímero de Docker; backend Maven **59 aprobadas, 9 fallidas y 13 con error (81 en total)** con `mvn test`. Maven terminó en `BUILD FAILURE`: además de la conexión rechazada a PostgreSQL de prueba en `localhost:5433`, varios tests de reservas/estadías no preparan departamentos y reciben `EntityNotFoundException`; también hay expectativas por revisar en actualización de departamento y check-in de reservas desatendidas. Son hallazgos de tests/entorno pendientes de clasificación, no defectos de producto confirmados. `pom.xml` no configura JaCoCo, por lo que todavía no hay una medición de cobertura backend. El frontend reportó una advertencia de deprecación de Node y Maven una advertencia de Commons Logging; no impidieron esas suites verdes. No se conectó ni escribió en Neon y no se desplegó.
 
@@ -14,17 +16,17 @@ La línea base previa registrada es: frontend **98/98** con `npm test -- --watch
 
 **Verificación focal repetida el 6 de diciembre de 2026:** `departments.spec.ts` **20/20**, `reservations.spec.ts` **28/28** (frontend **48/48**); `DepartmentServiceTest` **21/21**, `DepartmentRequestValidationTest` **6/6**, `ReservationServiceTest` **37/37** y `ReservationDepositTypeTest` **3/3** (backend **67/67**). Son suites focalizadas; no equivalen a ejecuciones globales.
 
-**Verificación dirigida de check-in/check-out/pagos (6 de diciembre de 2026):** `stays.spec.ts` **32/32**, `StayServiceWorkflowTest` **26/26**, `StayPaymentRequestValidationTest` **2/2**, E2E de check-out **3/3**, discrepancia de huéspedes **1/1**, llegada anticipada por hora **1/1**, check-in en departamento pausado **1/1** y pagos/preparación del checkout **2/2**. Se validó el piso de una noche, preservar pago/precio al cancelar clasificación, reintento sin doble recálculo, anotación de llegada anticipada y cumplimiento de una reserva en unidad pausada.
+**Verificación focal de check-in/check-out/pagos (7 de diciembre de 2026):** `stays.spec.ts` **35/35**, `StayServiceWorkflowTest` **33/33**, `StayPaymentRequestValidationTest` **2/2** y `workflow.local.spec.ts` **74/74**. Incluye la transición desde una hora antes, fallback 10:00, cierre normal/desatendido, pago durante atención, extensión incremental, mínimo actualizado, reemplazo de checkout preparado y bloqueo por reserva solapada, además de los flujos anteriores de pago, llegada anticipada y unidad pausada.
 
 **Última ejecución global E2E local registrada:** **57/74 aprobadas y 17 fallidas** (`npm run test:e2e:local`, stack efímero; 4 de diciembre de 2026). Las fallas se agruparon en 10 de autenticación, 2 de validación de ubicación de complejos, 4 de check-in y 1 del historial de huéspedes retroactivos. En los cuatro casos de check-in, los snapshots muestran que el propio test intenta crear una reserva con check-in anterior a hoy; `AC-RES-001` la marca inválida y deshabilita «Crear reserva», por eso no se envía el POST que el fixture espera. Se clasifican como precondiciones E2E desactualizadas frente a una regla acordada, no como fallo de `REQ-RES-001`; se corregirán al trabajar el dominio de check-in/estadías en el Paso 4. Los dos casos de ubicación y el de historial, que fallaron en esa corrida, pasaron después en E2E dirigidos; no se repitió la suite global.
 
-**Última ejecución integrada completa de reservas y dominios relacionados:** `PLAYWRIGHT_LOCAL_STACK=true npx playwright test e2e/workflow.local.spec.ts --workers=1`, **71/71 aprobadas sin skips** (6 de diciembre de 2026). Incluye los fixes de ubicación/historial, pagos, llegada anticipada y check-in en departamento pausado; la suite global de 93 pruebas no se ejecutó completa.
+**Última ejecución integrada completa de reservas y dominios relacionados:** `npm run test:e2e:local -- e2e/workflow.local.spec.ts`, **74/74 aprobadas sin skips** (7 de diciembre de 2026). Incluye ubicación/historial, pagos, llegada anticipada, check-in en departamento pausado, atención de checkout y extensión; la suite global de 96 pruebas no se ejecutó completa.
 
 **Verificación dirigida previa de `REQ-RES-001`:** `ReservationsComponent` **15/15**, backend `ReservationServiceTest` **22/22** y E2E de fecha pasada **1/1**; el E2E de creación/listado de reserva válida junto con el rechazo de fecha pasada pasó **2/2** en su ejecución dirigida específica. La repetición focal del 6-dic se resume arriba; la regla usa la zona IANA del dispositivo enviada por frontend. No se modificó configuración de producción ni se accedió a Neon.
 
 **Reloj simulado E2E:** el perfil `e2e` reemplaza el reloj de negocio por uno controlable mediante una ruta autenticada; el helper fija el mismo instante en backend y Playwright con `America/Montevideo`, y lo restablece al terminar. El test de sincronización pasó **1/1** en el stack efímero. El perfil normal conserva `Clock.systemDefaultZone()` y no registra la ruta.
 
-La suite Playwright contiene **93 pruebas en 9 archivos** (incluye 71 casos integrados de complejos, departamentos, reservas, estadías y huéspedes); el frontend cuenta con **12 archivos `*.spec.ts`**. El detalle de escenarios afirmados y sus límites se inventaría más abajo. El conjunto no se considera aún una puerta de calidad confiable mientras la suite global tenga fallas y los requisitos no estén trazados caso por caso.
+La suite Playwright contiene **96 pruebas en 9 archivos** (incluye 74 casos integrados de complejos, departamentos, reservas, estadías y huéspedes); el frontend cuenta con **12 archivos `*.spec.ts`**. El detalle de escenarios afirmados y sus límites se inventaría más abajo. El conjunto no se considera aún una puerta de calidad confiable mientras la suite global tenga fallas y los requisitos no estén trazados caso por caso.
 
 **Última ejecución global de unitarias/backend informada:** frontend **103/111** (8 fallas en validaciones de complejos/departamentos); backend **74/86** (7 fallas y 5 errores). En Maven se reportaron pruebas de validación de departamentos/coordenadas, expectativas de señas/estadías y fallos de contexto por PostgreSQL de prueba no disponible en `localhost:5433`. No se repitieron estas suites globales en la validación dirigida de `REQ-RES-001`; sus resultados previos no deben confundirse con los pases dirigidos que aparecen arriba.
 
@@ -69,7 +71,7 @@ El borrador de requisitos y casos de uso para identidad, huéspedes, complejos y
 |---|---|
 | `e2e/icons.spec.ts` | Comprueba que la interfaz use iconos SVG locales en vez de emojis y que el sprite se cargue en el tutorial. |
 
-### Complejos, departamentos, reservas, estadías y huéspedes — 70 pruebas
+### Complejos, departamentos, reservas, estadías y huéspedes — 74 pruebas
 
 | Caso E2E | Qué comprueba |
 |---|---|
@@ -207,9 +209,9 @@ Se cubren la edición de duración y las tres ramas de cambio de departamento/pr
 ### Pagos durante la estadía — Implementado para estadías reservadas en curso
 
 - El owner ve recibido y saldo neto, puede cancelar, y registrar pagos positivos de hasta dos decimales sin superar el saldo; la UI muestra el saldo resultante y actualiza la fila.
-- El E2E dirigido de pago adicional **1/1** comprueba cancelación, exceso rechazado en UI/API, dos pagos acumulados y la reserva `COMPLETED` mientras la estadía sigue `IN_PROGRESS`.
+- El E2E dirigido de pago adicional **1/1** comprueba cancelación, exceso rechazado en UI/API, dos pagos acumulados y la reserva `COMPLETED` mientras la estadía sigue abierta; el workflow también registra un pago en `REQUIRES_ATTENTION`.
 - El E2E de checkout preparado **1/1** verifica pago y total tardío guardados antes de clasificar, cancelación sin `PATCH`, fecha planeada original, reintento y ausencia de doble recálculo.
-- `StayServiceWorkflowTest` (26/26) cubre saldo neto, exceso, pagos, preparación pendiente, ocupación en check-in y cierre; `StayPaymentRequestValidationTest` (2/2) valida importes y precisión.
+- `StayServiceWorkflowTest` (33/33) cubre saldo neto, exceso, pagos, preparación pendiente, atención, extensión y cierres; `StayPaymentRequestValidationTest` (2/2) valida importes y precisión.
 - No se permiten pagos posteriores en estadías completadas ni en estadías sin reserva. La entidad `Stay` ahora persiste el total/base/fecha pendientes; `add-checkout-pending-fields.sql` está preparado para aplicación manual y no se ejecutó en Neon.
 
 ### Check-out y clasificación — Parcial / A confirmar
@@ -232,19 +234,19 @@ Se cubren la edición de duración y las tres ramas de cambio de departamento/pr
 - No se prueba la alerta roja persistente cuatro horas antes para departamentos no listos, ni cuándo se elimina.
 - No se prueba “Marcar listo”: poner estado actual en `Bueno`, reactivar nuevas reservas y preservar el historial de la estadía anterior.
 
-### Funciones conversadas que aún no son un E2E de una capacidad disponible — Pendiente
+### Atención del check-out y extensión — Implementado y verificado
 
-- Extender una estadía alojada, recalcular el precio y conservar los pagos existentes.
-- Actualizar la salida prevista de una estadía en curso y verificar conflictos con reservas siguientes.
-
-Estas funciones se conversaron y el alcance actual incluye desarrollarlas junto con sus E2E; todavía no están disponibles en la interfaz, por lo que siguen pendientes y deberán trabajarse por partes.
+- El backend muestra `REQUIRES_ATTENTION` una hora antes de la salida planeada, usando 10:00 local solo como referencia si no hay hora guardada; fechas reales de hoy/ayer cierran `COMPLETED` y anteriores a ayer cierran `UNATTENDED`.
+- La extensión actualiza la reserva con noches adicionales a tarifa actual, recalcula mínimo/estado de pago, conserva hora/pagos/devoluciones y muestra la fecha previa. Un solapamiento devuelve `409` con instrucción de cancelar primero la reserva conflictiva.
+- Si sustituye un checkout preparado, usa el total base, descarta solo la fecha/total pendientes y conserva pagos y devoluciones ya registradas.
+- Verificación local: frontend 35/35, backend `StayServiceWorkflowTest` 33/33 y `workflow.local.spec.ts` 74/74.
 
 ## Orden sugerido para completar la cobertura
 
 1. **Crear/cancelar reservas:** aclarar y cubrir la tabla de opciones de horarios mencionada entre los criterios pendientes.
 2. **Estado operativo del departamento:** condición de check-out, recordatorio, alerta de cuatro horas y “Marcar listo”.
 3. **Huéspedes:** verificar filtros de nombre y clasificaciones contra la API real; el acceso por estadías retroactivas y el aislamiento por owner tienen cobertura backend/E2E dirigida. Mantener el perfil global de solo lectura y la suplantación diferida.
-4. **Extensión de estadías:** implementar y probar el nuevo total, el saldo, la cancelación del cambio y la actualización de fechas.
+4. **Estabilización global:** ejecutar y clasificar las suites completas frontend, backend y los 96 E2E cuando se cierren las brechas de dominio restantes.
 
 ## Comando para ejecutar
 
@@ -254,4 +256,4 @@ Desde la carpeta del frontend, la suite E2E local completa se ejecuta con:
 npm run test:e2e:local
 ```
 
-Última verificación focal (6 de diciembre de 2026): Playwright descubre **93 pruebas en 9 archivos**; `workflow.local.spec.ts` pasó **71/71**. Unitarias frontend: reservas **28/28**, estadías **32/32** y complejos **14/14**; Maven: reservas/departamentos **67/67**, `StayServiceWorkflowTest` **26/26**, `TenantRepositoryTest` **1/1** y DTOs **4/4**. E2E: check-in anticipado **1/1**, check-in en departamento pausado **1/1**, check-out **3/3**, pagos durante estadía/preparación **2/2**, discrepancia de huéspedes **1/1**, historial retroactivo **1/1** y ubicación **5/5**. No se repitieron `npm test`, `mvn test` ni la suite E2E global de 93 casos; la última global histórica sigue siendo frontend **103/111**, backend **74/86** y E2E **57/74** (17 fallas, del 4-dic). La migración `nido-sereno-main/src/main/resources/db/manual/add-checkout-pending-fields.sql` está preparada para aplicación manual; no se ejecutó.
+Última verificación focal (7 de diciembre de 2026): Playwright descubre **96 pruebas en 9 archivos**; `workflow.local.spec.ts` pasó **74/74**. Unitarias frontend: `stays.spec.ts` **35/35**; Maven: `StayServiceWorkflowTest` **33/33**. También se verificaron los cambios anteriores de reservas/departamentos **67/67**, `TenantRepositoryTest` **1/1** y DTOs **4/4** en sus ejecuciones focales previas. No se repitieron `npm test`, `mvn test` ni la suite E2E global de 96 casos; la última global histórica sigue siendo frontend **103/111**, backend **74/86** y E2E **57/74** (17 fallas, del 4-dic). La migración `nido-sereno-main/src/main/resources/db/manual/add-checkout-pending-fields.sql` está preparada para aplicación manual; no se ejecutó.

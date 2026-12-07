@@ -2,7 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { environment } from '../../environments/environment';
 import { Observable } from 'rxjs';
-import { StayRequest, StayResponse, CheckInRequest, RetroactiveCheckInRequest, StayFinalizationRequest, RetroactiveStayRequest, StayPaymentRequest, StayCheckoutPreparationRequest } from '../models/stay.models';
+import { StayRequest, StayResponse, CheckInRequest, RetroactiveCheckInRequest, StayFinalizationRequest, RetroactiveStayRequest, StayPaymentRequest, StayCheckoutPreparationRequest, StayExtensionRequest } from '../models/stay.models';
 
 @Injectable({
   providedIn: 'root'
@@ -14,17 +14,21 @@ export class StayService {
   getMyStays(
     documentNumber?: string,
     name?: string,
-    active?: boolean
+    active?: boolean,
+    ownerTimeZone?: string
   ): Observable<StayResponse[]> {
     const params: any = {};
     if (documentNumber) params.documentNumber = documentNumber;
     if (name) params.name = name;
     if (active !== undefined) params.active = active;
+    if (ownerTimeZone) params['ownerTimeZone'] = ownerTimeZone;
     return this.http.get<StayResponse[]>(this.baseUrl, { params });
   }
 
-  getStayById(id: number): Observable<StayResponse> {
-    return this.http.get<StayResponse>(`${this.baseUrl}/${id}`);
+  getStayById(id: number, ownerTimeZone?: string): Observable<StayResponse> {
+    const params: Record<string, string> = {};
+    if (ownerTimeZone) params['ownerTimeZone'] = ownerTimeZone;
+    return this.http.get<StayResponse>(`${this.baseUrl}/${id}`, { params });
   }
 
   createStay(request: StayRequest): Observable<StayResponse> {
@@ -49,6 +53,10 @@ export class StayService {
 
   registerPayment(id: number, request: StayPaymentRequest): Observable<StayResponse> {
     return this.http.post<StayResponse>(`${this.baseUrl}/${id}/payments`, request);
+  }
+
+  extendStay(id: number, request: StayExtensionRequest): Observable<StayResponse> {
+    return this.http.post<StayResponse>(`${this.baseUrl}/${id}/extension`, request);
   }
 
   prepareCheckout(id: number, request: StayCheckoutPreparationRequest): Observable<StayResponse> {

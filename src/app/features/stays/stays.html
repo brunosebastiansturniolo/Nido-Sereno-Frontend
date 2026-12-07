@@ -57,6 +57,27 @@
     </section>
   </div>
 
+  <div *ngIf="showExtendStayModal && extendingStay" class="fixed inset-0 z-[90] flex items-center justify-center bg-black/60 p-4">
+    <section role="dialog" aria-modal="true" aria-labelledby="extend-stay-title" class="w-full max-w-lg rounded-xl bg-white p-5 shadow-2xl">
+      <h2 id="extend-stay-title" class="mb-3 text-lg font-bold text-gray-800">Extender estadía</h2>
+      <p class="mb-2 text-sm text-gray-700">La salida que estaba planeada era <strong>{{ formatCalendarDate(extendingStay.fechaCheckOutPlaneada || '') }}</strong><span *ngIf="extendingStay.fechaHoraCheckOutPlaneada"> a las {{ extendingStay.fechaHoraCheckOutPlaneada.slice(11, 16) }}</span>.</p>
+      <p class="mb-4 text-sm text-gray-600">La hora planeada se conservará. Si no había una hora guardada, seguirá sin guardarse y se usarán las 10:00 solo para calcular el aviso de atención.</p>
+      <form [formGroup]="extendStayForm" (ngSubmit)="confirmStayExtension()">
+        <label for="extend-stay-checkout-date" class="mb-1 block text-sm font-medium text-gray-700">Nueva fecha de check-out *</label>
+        <input id="extend-stay-checkout-date" data-testid="extend-stay-checkout-date" formControlName="fechaCheckOut" type="date" [min]="getExtensionMinimumDate()" class="mb-2 w-full rounded-lg border px-3 py-2" />
+        <p *ngIf="extendStayForm.get('fechaCheckOut')?.touched && !isExtensionDateValid()" role="alert" class="mb-3 text-xs text-red-600">La nueva fecha debe ser posterior a la salida planeada actual.</p>
+        <p *ngIf="isExtensionDateValid()" class="mb-3 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-900">
+          Se agregan {{ getExtensionAdditionalNights() }} {{ getExtensionAdditionalNights() === 1 ? 'noche' : 'noches' }}. Nuevo total estimado: <strong>$ {{ formatCheckoutAmount(getExtensionTotal()) }}</strong>.
+        </p>
+        <p *ngIf="extendStayError" role="alert" class="mb-3 text-sm text-red-700">{{ extendStayError }}</p>
+        <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <button type="button" (click)="closeExtendStayModal()" [disabled]="isSubmittingStayExtension" class="rounded-lg bg-gray-200 px-4 py-2 font-semibold text-gray-700 disabled:opacity-50">Cancelar</button>
+          <button type="submit" data-testid="confirm-stay-extension" [disabled]="extendStayForm.invalid || !isExtensionDateValid() || isSubmittingStayExtension" class="rounded-lg bg-emerald-600 px-4 py-2 font-semibold text-white disabled:opacity-50">Confirmar extensión</button>
+        </div>
+      </form>
+    </section>
+  </div>
+
   <div *ngIf="showRetroactiveCheckInModal" class="fixed inset-0 z-[80] flex items-center justify-center bg-black/60 p-4">
     <section role="dialog" aria-modal="true" aria-labelledby="retroactive-check-in-title" class="w-full max-w-lg rounded-xl bg-white p-5 shadow-2xl">
       <h2 id="retroactive-check-in-title" class="mb-3 text-lg font-bold text-gray-800">Carga retroactiva</h2>
@@ -975,10 +996,7 @@
               <span *ngIf="s.tenants && s.tenants.length > 1" class="text-xs text-gray-500">(+{{ s.tenants.length - 1 }} más)</span>
             </h3>
           </div>
-          <span class="px-2 py-1 rounded text-xs font-semibold ml-2 flex-shrink-0"
-            [class.bg-yellow-100]="getStayFilter(s)==='PROGRAMMED'"
-            [class.bg-green-100]="getStayFilter(s)==='IN_PROGRESS'"
-            [class.bg-blue-100]="getStayFilter(s)==='COMPLETED'">
+          <span class="px-2 py-1 rounded text-xs font-semibold ml-2 flex-shrink-0" [ngClass]="getStayStatusBadgeClass(s)">
             {{ getStayStatusLabel(s) }}
           </span>
         </div>
@@ -999,7 +1017,8 @@
         </div>
         <div class="mt-2 flex justify-end">
           <button *ngIf="canRegisterStayPayment(s)" type="button" (click)="openStayPaymentModal(s)" class="mr-3 text-emerald-700 hover:underline text-xs font-medium">Registrar pago</button>
-          <button *ngIf="(s.status === 'IN_PROGRESS' || s.status === 'ACTIVE') && s.fechaHoraCheckInReal"
+          <button *ngIf="canExtendStay(s)" type="button" (click)="openExtendStay(s)" data-testid="extend-stay-action" class="mr-3 text-emerald-700 hover:underline text-xs font-medium">Extender</button>
+          <button *ngIf="canCheckoutStay(s)"
             (click)="openCheckout(s)" class="text-blue-600 hover:underline text-xs font-medium">Check-out</button>
         </div>
       </div>
@@ -1024,10 +1043,7 @@
             <td class="py-2 px-3 text-sm">{{ s.fechaHoraCheckInReal ? formatDate(s.fechaHoraCheckInReal) : (s.fechaCheckInPlaneada ? formatDate(s.fechaCheckInPlaneada) : '—') }}</td>
             <td class="py-2 px-3 text-sm">{{ s.fechaHoraCheckOutReal ? formatDate(s.fechaHoraCheckOutReal) : '—' }}</td>
             <td class="py-2 px-3">
-              <span class="px-2 py-1 rounded text-xs font-semibold"
-                [class.bg-yellow-100]="getStayFilter(s)==='PROGRAMMED'"
-                [class.bg-green-100]="getStayFilter(s)==='IN_PROGRESS'"
-                [class.bg-blue-100]="getStayFilter(s)==='COMPLETED'">
+              <span class="px-2 py-1 rounded text-xs font-semibold" [ngClass]="getStayStatusBadgeClass(s)">
                 {{ getStayStatusLabel(s) }}
               </span>
             </td>
@@ -1057,7 +1073,8 @@
             </td>
             <td class="py-2 px-3">
               <button *ngIf="canRegisterStayPayment(s)" type="button" (click)="openStayPaymentModal(s)" class="mr-3 text-emerald-700 hover:underline text-sm">Registrar pago</button>
-              <button *ngIf="(s.status === 'IN_PROGRESS' || s.status === 'ACTIVE') && s.fechaHoraCheckInReal"
+              <button *ngIf="canExtendStay(s)" type="button" (click)="openExtendStay(s)" data-testid="extend-stay-action" class="mr-3 text-emerald-700 hover:underline text-sm">Extender</button>
+              <button *ngIf="canCheckoutStay(s)"
                 (click)="openCheckout(s)" class="text-blue-600 hover:underline text-sm">Check-out</button>
             </td>
           </tr>
