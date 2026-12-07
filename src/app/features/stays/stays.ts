@@ -40,6 +40,15 @@ export class StaysComponent implements OnInit {
   stays: StayResponse[] = [];
   selectedStayFilters = new Set<StayFilter>();
   reservations: ReservationResponse[] = [];
+  allReservations: ReservationResponse[] = [];
+  earlyCheckInScheduleConflicts: ReservationResponse[] = [];
+  earlyCheckInScheduleMissingTimes: ReservationResponse[] = [];
+  showAllEarlyCheckInConflicts = false;
+  earlyCheckInScheduleServerMessage = '';
+  scheduleConflictCancellationReservation: ReservationResponse | null = null;
+  scheduleConflictCancelRefundAmount: number | null = null;
+  scheduleConflictCancelError = '';
+  cancellingScheduleConflict = false;
   departments: DepartmentResponse[] = [];
   loading = false;
   error = '';
@@ -71,6 +80,22 @@ export class StaysComponent implements OnInit {
     return this.reservations.length === 0;
   }
 
+  get hasEarlyCheckInScheduleBlock(): boolean {
+    return this.earlyCheckInScheduleConflicts.length > 0
+      || this.earlyCheckInScheduleMissingTimes.length > 0
+      || Boolean(this.earlyCheckInScheduleServerMessage);
+  }
+
+  get visibleEarlyCheckInScheduleConflicts(): ReservationResponse[] {
+    return this.showAllEarlyCheckInConflicts
+      ? this.earlyCheckInScheduleConflicts
+      : this.earlyCheckInScheduleConflicts.slice(0, 1);
+  }
+
+  get additionalEarlyCheckInConflictCount(): number {
+    return Math.max(0, this.earlyCheckInScheduleConflicts.length - 1);
+  }
+
   getCheckInMinimumDateTime(): string {
     const yesterday = new Date();
     yesterday.setHours(0, 0, 0, 0);
@@ -91,6 +116,7 @@ export class StaysComponent implements OnInit {
     this.checkInDateBusinessError = '';
     this.retroactiveCheckInAcknowledged = false;
     this.updateCheckInPaymentValidator();
+    this.updateEarlyCheckInScheduleConflicts();
 
     const value = this.existingForm.get('fechaHoraCheckInReal')?.value;
     if (this.isBeforeYesterday(value)) {
@@ -499,6 +525,7 @@ export class StaysComponent implements OnInit {
     this.existingForm.get('fechaHoraCheckInReal')?.valueChanges.subscribe(() => {
       this.checkInDateBusinessError = '';
       this.retroactiveCheckInAcknowledged = false;
+      this.updateEarlyCheckInScheduleConflicts();
     });
     // Cuando se selecciona una reserva, prellenar datos
     this.existingForm.get('reservationId')?.valueChanges.subscribe((resId: any) => {
@@ -757,6 +784,7 @@ export class StaysComponent implements OnInit {
   loadReservations(): void {
     this.resService.getMyReservations().subscribe({
       next: (data) => {
+        this.allReservations = data;
         const earliestNormalCheckInDate = this.getCheckInMinimumDateTime().slice(0, 10);
         this.reservations = data.filter(reservation =>
           (reservation.estado === 'PENDING' || reservation.estado === 'CONFIRMED')
@@ -764,9 +792,160 @@ export class StaysComponent implements OnInit {
           && !reservation.checkInRealizado
           && !reservation.enEstadia
         );
+        this.updateEarlyCheckInScheduleConflicts(false);
       },
       error: (err) => console.error(err)
     });
+  }
+
+  private updateEarlyCheckInScheduleConflicts(clearServerMessage = true): void {
+    if (clearServerMessage) this.earlyCheckInScheduleServerMessage = '';
+    this.earlyCheckInScheduleConflicts = [];
+    this.earlyCheckInScheduleMissingTimes = [];
+    this.showAllEarlyCheckInConflicts = false;
+
+    const reservation = this.selectedReservation;
+    const actualCheckIn = this.existingForm?.get('fechaHoraCheckInReal')?.value as string | undefined;
+    const plannedCheckInTime = reservation?.horaCheckInPlaneada?.slice(0, 5);
+    if (!reservation || !actualCheckIn || !plannedCheckInTime) return;
+
+    const actualDate = actualCheckIn.slice(0, 10);
+    const actualTime = actualCheckIn.slice(11, 16);
+    if (actualDate !== reservation.fechaCheckIn || actualTime >= plannedCheckInTime) return;
+
+    const allReservations = this.allReservations.length > 0 ? this.allReservations : this.reservations;
+    const candidates = allReservations.filter(candidate =>
+      candidate.id !== reservation.id
+      && candidate.departmentId === reservation.departmentId
+      && candidate.estado !== 'CANCELED'
+      && candidate.estado !== 'CANCELLED'
+      && candidate.fechaCheckOut >= actualDate
+      && candidate.fechaCheckIn <= reservation.fechaCheckOut
+      && !(candidate.checkInRealizado && !candidate.enEstadia)
+    );
+
+    this.earlyCheckInScheduleConflicts = candidates.filter(candidate => candidate.enEstadia);
+    const scheduledReservations = candidates.filter(candidate => !candidate.enEstadia);
+    const missingTimes = new Set<number>();
+    if (scheduledReservations.length > 0 && !reservation.horaCheckOutPlaneada) {
+      missingTimes.add(reservation.id);
+    }
+
+    const actualCheckInMinutes = this.localDateTimeMinutes(actualDate, actualTime);
+    const plannedCheckOutTime = reservation.horaCheckOutPlaneada?.slice(0, 5);
+    const plannedCheckOutMinutes = plannedCheckOutTime
+      ? this.localDateTimeMinutes(reservation.fechaCheckOut, plannedCheckOutTime)
+      : null;
+
+    scheduledReservations.forEach(candidate => {
+      if (!candidate.horaCheckInPlaneada || !candidate.horaCheckOutPlaneada) {
+        missingTimes.add(candidate.id);
+        return;
+      }
+      if (plannedCheckOutMinutes === null) return;
+
+      const candidateStart = this.localDateTimeMinutes(
+        candidate.fechaCheckIn,
+        candidate.horaCheckInPlaneada.slice(0, 5)
+      );
+      const candidateEnd = this.localDateTimeMinutes(
+        candidate.fechaCheckOut,
+        candidate.horaCheckOutPlaneada.slice(0, 5)
+      );
+      if (actualCheckInMinutes < candidateEnd && plannedCheckOutMinutes > candidateStart) {
+        this.earlyCheckInScheduleConflicts.push(candidate);
+      }
+    });
+
+    this.earlyCheckInScheduleConflicts = this.sortReservationsByPlannedArrival(this.earlyCheckInScheduleConflicts);
+    this.earlyCheckInScheduleMissingTimes = this.sortReservationsByPlannedArrival(
+      allReservations.filter(candidate => missingTimes.has(candidate.id))
+    );
+  }
+
+  private localDateTimeMinutes(date: string, time: string): number {
+    const [year, month, day] = date.split('-').map(Number);
+    const [hours, minutes] = time.split(':').map(Number);
+    return Date.UTC(year, month - 1, day) / 60_000 + hours * 60 + minutes;
+  }
+
+  private sortReservationsByPlannedArrival(reservations: ReservationResponse[]): ReservationResponse[] {
+    return [...reservations].sort((first, second) => {
+      const firstArrival = `${first.fechaCheckIn}T${first.horaCheckInPlaneada?.slice(0, 5) || '00:00'}`;
+      const secondArrival = `${second.fechaCheckIn}T${second.horaCheckInPlaneada?.slice(0, 5) || '00:00'}`;
+      return firstArrival.localeCompare(secondArrival);
+    });
+  }
+
+  canCancelScheduleConflict(reservation: ReservationResponse): boolean {
+    return !reservation.checkInRealizado
+      && !reservation.enEstadia
+      && reservation.estado !== 'CANCELED'
+      && reservation.estado !== 'CANCELLED'
+      && reservation.estado !== 'CHECKED_IN'
+      && reservation.estado !== 'COMPLETED';
+  }
+
+  openScheduleConflictCancellation(reservation: ReservationResponse): void {
+    if (!this.canCancelScheduleConflict(reservation)) return;
+    this.scheduleConflictCancellationReservation = reservation;
+    this.scheduleConflictCancelRefundAmount = null;
+    this.scheduleConflictCancelError = '';
+  }
+
+  closeScheduleConflictCancellation(): void {
+    if (this.cancellingScheduleConflict) return;
+    this.scheduleConflictCancellationReservation = null;
+    this.scheduleConflictCancelRefundAmount = null;
+    this.scheduleConflictCancelError = '';
+  }
+
+  confirmScheduleConflictCancellation(): void {
+    const reservation = this.scheduleConflictCancellationReservation;
+    if (!reservation || this.cancellingScheduleConflict) return;
+
+    const received = Number(reservation.montoSenia || 0);
+    const refunded = Number(reservation.montoSeniaDevuelta || 0);
+    let additionalRefund: number | undefined;
+    if (received > 0) {
+      const enteredAmount = this.scheduleConflictCancelRefundAmount;
+      if (enteredAmount === null || !Number.isFinite(enteredAmount) || enteredAmount < 0
+          || Math.abs(enteredAmount * 100 - Math.round(enteredAmount * 100)) > 1e-8
+          || refunded + enteredAmount > received) {
+        this.scheduleConflictCancelError = 'La devolución adicional debe ser válida y no puede superar el importe recibido aún no devuelto.';
+        return;
+      }
+      additionalRefund = enteredAmount;
+    }
+
+    this.cancellingScheduleConflict = true;
+    this.scheduleConflictCancelError = '';
+    this.resService.cancelReservation(reservation.id, additionalRefund).subscribe({
+      next: () => {
+        this.cancellingScheduleConflict = false;
+        this.scheduleConflictCancellationReservation = null;
+        this.scheduleConflictCancelRefundAmount = null;
+        this.earlyCheckInScheduleServerMessage = '';
+        this.success = `Se canceló la reserva de ${reservation.firstName} ${reservation.lastName}. Revisá nuevamente el check-in antes de continuar.`;
+        this.loadReservations();
+      },
+      error: err => {
+        this.cancellingScheduleConflict = false;
+        this.scheduleConflictCancelError = this.extractErrorMessage(err);
+      }
+    });
+  }
+
+  getScheduleConflictRefundMaximum(): number {
+    const reservation = this.scheduleConflictCancellationReservation;
+    if (!reservation) return 0;
+    return Math.max(0, Number(reservation.montoSenia || 0) - Number(reservation.montoSeniaDevuelta || 0));
+  }
+
+  getScheduleConflictNetReceived(): number {
+    const reservation = this.scheduleConflictCancellationReservation;
+    if (!reservation) return 0;
+    return Math.max(0, Number(reservation.montoSenia || 0) - Number(reservation.montoSeniaDevuelta || 0));
   }
 
   loadDepartments(): void {
@@ -934,6 +1113,7 @@ export class StaysComponent implements OnInit {
       this.existingForm.get('montoPagadoEnCheckIn')?.setValue(0, { emitEvent: false });
       this.existingForm.get('montoPagadoEnCheckIn')?.setValidators([Validators.min(0), Validators.max(0)]);
       this.existingForm.get('montoPagadoEnCheckIn')?.updateValueAndValidity({ emitEvent: false });
+      this.updateEarlyCheckInScheduleConflicts();
       return;
     }
 
@@ -948,6 +1128,7 @@ export class StaysComponent implements OnInit {
       this.useReservanteAsTenant = false;
       this.setExistingTenantCount(1);
       this.existingForm.get('montoPagadoEnCheckIn')?.setValue(0, { emitEvent: false });
+      this.updateEarlyCheckInScheduleConflicts();
       return;
     }
 
@@ -966,7 +1147,7 @@ export class StaysComponent implements OnInit {
       getCurrentLocalDateTimeString(),
       { emitEvent: false }
     );
-
+    this.updateEarlyCheckInScheduleConflicts();
   }
 
   /**
@@ -1004,6 +1185,8 @@ export class StaysComponent implements OnInit {
   }
 
   onCheckInFromReservation(): void {
+    this.updateEarlyCheckInScheduleConflicts();
+    if (this.hasEarlyCheckInScheduleBlock) return;
     this.updateCheckInPaymentValidator();
 
     const checkInDateControl = this.existingForm.get('fechaHoraCheckInReal');
@@ -1264,6 +1447,7 @@ export class StaysComponent implements OnInit {
         this.success = '';
         this.showCheckInSuccessModal = true;
         this.selectedReservation = null;
+        this.earlyCheckInScheduleServerMessage = '';
         this.retroactiveCheckInAcknowledged = false;
         this.existingForm.reset({
           fechaHoraCheckInReal: getCurrentLocalDateTimeString(),
@@ -1275,6 +1459,11 @@ export class StaysComponent implements OnInit {
       },
       error: (err) => {
         this.errorMessage = this.extractErrorMessage(err);
+        if (err?.status === 409 && !retroactive) {
+          this.earlyCheckInScheduleServerMessage = this.errorMessage;
+          this.loadReservations();
+          return;
+        }
         if (/fecha y hora del check-in/i.test(this.errorMessage) && /hoy o ayer|futuro|retroactiva/i.test(this.errorMessage)) {
           this.checkInDateBusinessError = this.errorMessage;
           this.existingForm.get('fechaHoraCheckInReal')?.markAsTouched();
@@ -1913,6 +2102,10 @@ export class StaysComponent implements OnInit {
       month: '2-digit',
       year: 'numeric'
     });
+  }
+
+  formatScheduleConflictDateTime(date: string, time?: string | null): string {
+    return `${this.formatCalendarDate(date)}${time ? ` ${time.slice(0, 5)}` : ' · horario pendiente'}`;
   }
 
   // ----------------------------------------------------------------------

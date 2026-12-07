@@ -545,7 +545,7 @@ Los criterios `AC-*` son propuestas verificables derivadas de reglas acordadas y
 
 | Criterio | Resultado verificable | Estado / evidencia actual |
 |---|---|---|
-| AC-EST-001 | Al recalcular una salida anticipada, el precio final es al menos `min(total reservado, precio por noche)`. «Volver al formulario» descarta la solicitud pendiente sin perder los campos ni enviar el check-out. | `stays.spec.ts` 35/35 y `StayServiceWorkflowTest` 33/33; `workflow.local.spec.ts` 74/74. |
+| AC-EST-001 | Al recalcular una salida anticipada, el precio final es al menos `min(total reservado, precio por noche)`. «Volver al formulario» descarta la solicitud pendiente sin perder los campos ni enviar el check-out. | `stays.spec.ts` 37/37 y `StayServiceWorkflowTest` 37/37; `workflow.local.spec.ts` 74/74 en ejecución completa previa. |
 
 ## UC-EST-02 — Registrar un check-in con cantidad de huéspedes distinta
 
@@ -586,7 +586,7 @@ Los criterios `AC-*` son propuestas verificables derivadas de reglas acordadas y
 
 | Criterio | Resultado verificable | Estado / evidencia actual |
 |---|---|---|
-| AC-EST-003 | Un pago válido se suma al importe recibido; un exceso se rechaza sin modificarlo. Cancelar no persiste; varios pagos pueden completar el saldo. La estadía abierta conserva su estado operativo, incluso si es `REQUIRES_ATTENTION`; las retroactivas sin reserva y las completadas no admiten pagos. Si el checkout recalcula el precio, pago y ajuste pendiente sobreviven a cancelar clasificación y no se recalculan por segunda vez al reintentar. | `StayServiceWorkflowTest` 33/33, `StayPaymentRequestValidationTest` 2/2 y `workflow.local.spec.ts` 74/74, incluido pago durante `REQUIRES_ATTENTION`. La migración SQL manual sigue sin ejecutarse. |
+| AC-EST-003 | Un pago válido se suma al importe recibido; un exceso se rechaza sin modificarlo. Cancelar no persiste; varios pagos pueden completar el saldo. La estadía abierta conserva su estado operativo, incluso si es `REQUIRES_ATTENTION`; las retroactivas sin reserva y las completadas no admiten pagos. Si el checkout recalcula el precio, pago y ajuste pendiente sobreviven a cancelar clasificación y no se recalculan por segunda vez al reintentar. | `StayServiceWorkflowTest` 37/37, `StayPaymentRequestValidationTest` 2/2 y `workflow.local.spec.ts` 74/74 en ejecución completa previa, incluido pago durante `REQUIRES_ATTENTION`. La migración SQL manual sigue sin ejecutarse. |
 
 ## UC-EST-04 — Registrar una llegada anticipada en la misma fecha
 
@@ -597,13 +597,15 @@ Los criterios `AC-*` son propuestas verificables derivadas de reglas acordadas y
 **Estado:** criterio acordado el 6-dic; verificado en frontend/backend/E2E local.
 
 **Flujo acordado**
-1. El sistema advierte la hora real y la hora planeada y permite cancelar o continuar.
-2. Si el owner cancela, se conserva el formulario y no se envía el check-in.
-3. Si continúa, el backend verifica que no haya otra estadía en curso en el departamento. Si sigue ocupado, rechaza la llegada; si está libre, registra el check-in y añade automáticamente una nota que identifica ambas horas.
+1. Al seleccionar la reserva o cambiar la hora real, el sistema comprueba el tramo completo desde la llegada real hasta el check-out planeado. Mientras calcula, muestra una alerta dentro del formulario y bloquea el envío si hay un conflicto o faltan horas necesarias.
+2. Bloquean tanto una estadía activa como una reserva no cancelada cuyo horario se cruce con ese tramo; la hora de salida de la reserva en curso debe ser posterior al check-in real.
+3. La alerta muestra primero la reserva con llegada planeada más próxima y un contador «y N más» que expande la lista. Permite navegar a una reserva específica o cancelarla desde el aviso mediante la confirmación y contabilidad habituales. Si ya tiene check-in real, no se ofrece cancelarla.
+4. Si faltan horas planeadas necesarias, el sistema pide completarlas y no asume valores sugeridos. Después de editar o cancelar, revalida; el owner vuelve al formulario e ingresa nuevamente los datos.
+5. Si el departamento está libre, el sistema advierte la hora real y planeada y permite cancelar o continuar. Cancelar conserva el formulario y no envía el check-in; continuar crea la estadía y añade una nota automática con ambas horas.
 
 | Criterio | Resultado verificable | Estado / evidencia actual |
 |---|---|---|
-| AC-EST-004 | En una llegada anterior a la hora planeada del mismo día, cancelar no envía POST. Continuar con el departamento libre crea la estadía y guarda la nota automática; con otra estadía activa el backend bloquea la operación. | `stays.spec.ts` 35/35; `StayServiceWorkflowTest` 33/33; `workflow.local.spec.ts` 74/74. |
+| AC-EST-004 | La alerta inmediata bloquea una estadía activa, una reserva horaria solapada o datos horarios incompletos; muestra primero la llegada programada más próxima y permite expandir los demás bloqueos. Cancelar una reserva usa el flujo contable, revalida y no ejecuta el check-in hasta una nueva confirmación. Sin conflictos, el check-in anticipado genera la nota automática; cancelar conserva el formulario. | `stays.spec.ts` 37/37; `StayServiceWorkflowTest` 37/37; E2E de unidad libre 1/1, estadía activa 1/1 y reserva horaria/cancelación/devolución/reintento 1/1. El archivo `workflow.local.spec.ts` lista 76 casos; la última ejecución completa previa fue 74/74 y no se ha repetido completa. |
 
 ## UC-EST-05 — Atender y cerrar una estadía fuera de fecha
 
@@ -624,7 +626,7 @@ Los criterios `AC-*` son propuestas verificables derivadas de reglas acordadas y
 
 | Criterio | Resultado verificable | Estado / evidencia actual |
 |---|---|---|
-| AC-EST-005 | Una estadía abierta pasa a `REQUIRES_ATTENTION` al alcanzar la hora planeada menos una hora (o las 09:00 locales cuando no hay hora guardada y se usa la referencia de 10:00). El check-out futuro se rechaza; una fecha real de hoy/ayer cierra como `COMPLETED`, y una fecha anterior a ayer cierra como `UNATTENDED`. | `StayServiceWorkflowTest` 33/33, `stays.spec.ts` 35/35 y `workflow.local.spec.ts` 74/74. |
+| AC-EST-005 | Una estadía abierta pasa a `REQUIRES_ATTENTION` al alcanzar la hora planeada menos una hora (o las 09:00 locales cuando no hay hora guardada y se usa la referencia de 10:00). El check-out futuro se rechaza; una fecha real de hoy/ayer cierra como `COMPLETED`, y una fecha anterior a ayer cierra como `UNATTENDED`. | `StayServiceWorkflowTest` 37/37, `stays.spec.ts` 37/37 y `workflow.local.spec.ts` 74/74 en ejecución completa previa. |
 
 ## UC-EST-06 — Extender una estadía en curso
 
@@ -647,7 +649,7 @@ Los criterios `AC-*` son propuestas verificables derivadas de reglas acordadas y
 
 | Criterio | Resultado verificable | Estado / evidencia actual |
 |---|---|---|
-| AC-EST-006 | Extender una estadía en curso o que requiere atención actualiza la reserva asociada con el nuevo check-out y el total incremental, conserva hora, pagos y devoluciones, recalcula mínimo/estado de pago, recuerda la fecha anterior y bloquea sin cambios si otra reserva no cancelada ocupa las noches añadidas. Si reemplaza un checkout preparado, usa el total base y conserva pagos/devoluciones ya registrados, sin conservar el ajuste pendiente. | `StayServiceWorkflowTest` 33/33, `stays.spec.ts` 35/35 y `workflow.local.spec.ts` 74/74. |
+| AC-EST-006 | Extender una estadía en curso o que requiere atención actualiza la reserva asociada con el nuevo check-out y el total incremental, conserva hora, pagos y devoluciones, recalcula mínimo/estado de pago, recuerda la fecha anterior y bloquea sin cambios si otra reserva no cancelada ocupa las noches añadidas. Si reemplaza un checkout preparado, usa el total base y conserva pagos/devoluciones ya registrados, sin conservar el ajuste pendiente. | `StayServiceWorkflowTest` 37/37, `stays.spec.ts` 37/37 y `workflow.local.spec.ts` 74/74 en ejecución completa previa. |
 
 ## Pendientes antes de crear pruebas de contrato
 

@@ -261,7 +261,7 @@
     
     <!-- Vista móvil: cards -->
     <div *ngIf="!loading && filteredReservations.length > 0" class="space-y-3 md:hidden">
-      <div *ngFor="let r of filteredReservations" [class.reservation-attention]="isPausedFutureReservation(r)" class="border rounded-lg p-3 hover:bg-gray-50 transition">
+      <div *ngFor="let r of filteredReservations" [attr.data-reservation-id]="r.id" [class.reservation-attention]="isPausedFutureReservation(r)" [class.ring-2]="highlightedReservationId === r.id" [class.ring-blue-300]="highlightedReservationId === r.id" class="border rounded-lg p-3 hover:bg-gray-50 transition">
         <div class="flex items-start justify-between mb-2">
           <div class="flex-1 min-w-0">
             <h3 class="font-semibold text-gray-800">{{ r.firstName }} {{ r.lastName }}</h3>
@@ -305,7 +305,7 @@
       <table class="w-full text-left">
         <thead><tr class="border-b"><th class="py-2 px-3 text-sm text-gray-500">Reservante</th><th class="py-2 px-3 text-sm text-gray-500">Departamento</th><th class="py-2 px-3 text-sm text-gray-500">Personas</th><th class="py-2 px-3 text-sm text-gray-500">DNI</th><th class="py-2 px-3 text-sm text-gray-500">Check-in</th><th class="py-2 px-3 text-sm text-gray-500">Check-out</th><th class="py-2 px-3 text-sm text-gray-500">Estado</th><th class="py-2 px-3 text-sm text-gray-500">Total</th><th class="py-2 px-3 text-sm text-gray-500">Pagado</th><th class="py-2 px-3 text-sm text-gray-500">Acciones</th></tr></thead>
         <tbody>
-          <tr *ngFor="let r of filteredReservations" [class.reservation-attention]="isPausedFutureReservation(r)" class="border-b hover:bg-gray-50">
+          <tr *ngFor="let r of filteredReservations" [attr.data-reservation-id]="r.id" [class.reservation-attention]="isPausedFutureReservation(r)" [class.ring-2]="highlightedReservationId === r.id" [class.ring-blue-300]="highlightedReservationId === r.id" class="border-b hover:bg-gray-50">
             <td class="py-2 px-3 text-sm">{{ r.firstName }} {{ r.lastName }}</td>
             <td class="py-2 px-3 text-sm">{{ r.departmentName || 'No disponible' }}</td>
             <td class="py-2 px-3 text-sm">{{ r.cantidadPersonas }} {{ r.cantidadPersonas === 1 ? 'persona' : 'personas' }}</td>

@@ -1,7 +1,7 @@
 import { Component, ElementRef, inject, OnInit, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { AbstractControl, FormBuilder, FormGroup, FormsModule, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { ReservationService } from '../../services/reservation.service';
 import { DepositType, ReservationRequest, ReservationResponse } from '../../models/reservation.models';
 import { DepartmentService } from '../../services/department.service';
@@ -37,11 +37,13 @@ interface AvailabilityAssessment {
 export class ReservationsComponent implements OnInit {
   @ViewChild('reservationForm') private reservationFormElement?: ElementRef<HTMLElement>;
   private resService = inject(ReservationService);
+  private route = inject(ActivatedRoute);
   private deptService = inject(DepartmentService);
   private autoFill = inject(AutoFillService);
   private fb = inject(FormBuilder);
 
   reservations: ReservationResponse[] = [];
+  highlightedReservationId: number | null = null;
   selectedReservationFilters = new Set<ReservationFilter>();
   allReservationsSelected = true;
   departments: DepartmentResponse[] = [];
@@ -318,8 +320,23 @@ export class ReservationsComponent implements OnInit {
   loadReservations(): void {
     this.loading = true;
     this.resService.getMyReservations().subscribe({
-      next: (data) => { this.reservations = data; this.loading = false; },
+      next: (data) => {
+        this.reservations = data;
+        this.loading = false;
+        this.focusReservationFromRoute();
+      },
       error: (err) => { console.error(err); this.loading = false; }
+    });
+  }
+
+  private focusReservationFromRoute(): void {
+    const reservationId = Number(this.route.snapshot.queryParamMap.get('reservationId'));
+    if (!Number.isSafeInteger(reservationId) || reservationId <= 0
+        || !this.reservations.some(reservation => reservation.id === reservationId)) return;
+    this.highlightedReservationId = reservationId;
+    setTimeout(() => {
+      document.querySelectorAll<HTMLElement>(`[data-reservation-id="${reservationId}"]`)
+        .forEach(element => element.scrollIntoView?.({ behavior: 'smooth', block: 'center' }));
     });
   }
 

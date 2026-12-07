@@ -219,8 +219,9 @@ async function createTimedReservation(
   checkOut: string,
   checkInTime: string | null,
   checkOutTime: string | null,
-  targetDepartmentId = departmentId
-): Promise<void> {
+  targetDepartmentId = departmentId,
+  deposit = 0
+): Promise<number> {
   const nightCount = Math.max(1, (Date.parse(checkOut) - Date.parse(checkIn)) / 86_400_000);
   const response = await request.post('http://localhost:8081/api/v1/reservations', {
     headers: { Authorization: `Bearer ${token}` },
@@ -238,10 +239,11 @@ async function createTimedReservation(
       horaCheckOutPlaneada: checkOutTime,
       departmentId: targetDepartmentId,
       precioTotal: pricePerNight * nightCount,
-      montoSenia: 0
+      montoSenia: deposit
     }
   });
   expect(response.status(), await response.text()).toBe(201);
+  return (await response.json()).id;
 }
 
 async function openAvailabilityReview(page: Page, checkIn: string, arrivalTime: string) {
@@ -2381,6 +2383,12 @@ test.describe('Flujos E2E de reservas y estadías', () => {
     const booking = createBooking('LlegadaTemprana', 0, 2, 1, 0);
     const reservationLastName = `LlegadaTemprana${Date.now()}`;
     const reservationName = `Reservante ${reservationLastName}`;
+    const scenarioDepartment = await createDepartmentForScenario(
+      request,
+      ownerToken,
+      `Unidad libre para llegada temprana ${Date.now()}`,
+      pricePerNight
+    );
     await setLocalTestDate(page, request, booking.checkInDate);
     await createTimedReservation(
       page,
@@ -2390,7 +2398,8 @@ test.describe('Flujos E2E de reservas y estadías', () => {
       booking.checkInDate,
       addDays(booking.checkInDate, booking.nights),
       '15:00',
-      '10:00'
+      '10:00',
+      scenarioDepartment.id
     );
     const afternoonInstant = await page.evaluate(date => {
       const [year, month, day] = date.split('-').map(Number);
@@ -2433,6 +2442,195 @@ test.describe('Flujos E2E de reservas y estadías', () => {
     expect(createdStay.comentariosCheckIn).toContain('15:00');
     expect(checkInRequestCount).toBe(1);
     await expect(page.getByRole('dialog', { name: 'Check-in realizado' })).toBeVisible();
+  });
+
+  test('bloquea una llegada anticipada del mismo día si otra estadía sigue activa', async ({ page, request }) => {
+    test.setTimeout(60_000);
+    const booking = createBooking('LlegadaTempranaOcupada', 0, 1, 1, 0);
+    const scenarioDepartment = await createDepartmentForScenario(
+      request,
+      ownerToken,
+      `Unidad ocupada ${Date.now()}`,
+      pricePerNight
+    );
+    let activeStayId: number | null = null;
+
+    try {
+      await setLocalTestDate(page, request, booking.checkInDate);
+      const activeLastName = `OcupanteLlegadaTemprana${Date.now()}`;
+      await createTimedReservation(
+        page,
+        request,
+        ownerToken,
+        activeLastName,
+        booking.checkInDate,
+        booking.checkInDate,
+        '10:00',
+        '15:00',
+        scenarioDepartment.id
+      );
+
+      const targetLastName = `LlegadaTempranaOcupada${Date.now()}`;
+      const targetBooking = { ...booking, lastName: targetLastName, name: `Reservante ${targetLastName}` };
+      await createTimedReservation(
+        page,
+        request,
+        ownerToken,
+        targetLastName,
+        booking.checkInDate,
+        addDays(booking.checkInDate, 1),
+        '17:00',
+        '10:00',
+        scenarioDepartment.id
+      );
+      const activeStay = await checkInFromReservation(
+        page,
+        { ...booking, lastName: activeLastName, name: `Reservante ${activeLastName}` },
+        [{ firstName: 'Huésped', lastName: activeLastName }],
+        0
+      );
+      activeStayId = activeStay.id;
+      await page.getByRole('button', { name: 'Seguir haciendo check-in' }).click();
+
+      const afternoonInstant = await page.evaluate(date => {
+        const [year, month, day] = date.split('-').map(Number);
+        return new Date(year, month - 1, day, 16, 0).toISOString();
+      }, booking.checkInDate);
+      await setSimulatedTime(page, request, ownerToken, afternoonInstant);
+      await page.goto('/#/dashboard/check-in');
+      await page.getByRole('button', { name: 'Desde Reserva' }).click();
+      await selectReservationInCheckIn(page, targetBooking);
+      await fillTenantCard(page, 0, { firstName: 'Huésped', lastName: targetLastName }, 'occupied-early-arrival');
+      await page.locator('input[formcontrolname="fechaHoraCheckInReal"]').fill(`${booking.checkInDate}T14:00`);
+      await page.locator('input[formcontrolname="montoPagadoEnCheckIn"]').fill('0');
+      const conflictNotice = page.getByTestId('checkin-schedule-conflict');
+      await expect(conflictNotice).toContainText(activeLastName);
+      await expect(page.getByRole('button', { name: 'Realizar Check-In' })).toBeDisabled();
+      await expect(conflictNotice.getByRole('button', { name: 'Cancelar reserva' })).toHaveCount(0);
+    } finally {
+      if (activeStayId !== null) {
+        const deleteResponse = await request.delete(`http://localhost:8081/api/v1/stays/${activeStayId}`, {
+          headers: { Authorization: `Bearer ${ownerToken}` }
+        });
+        expect(deleteResponse.status()).toBe(204);
+      }
+    }
+  });
+
+  test('notifica una reserva horaria, permite cancelarla y exige confirmar de nuevo el check-in', async ({ page, request }) => {
+    test.setTimeout(60_000);
+    const booking = createBooking('ConflictoReservaHorario', 0, 1, 1, 0);
+    const scenarioDepartment = await createDepartmentForScenario(
+      request,
+      ownerToken,
+      `Unidad con conflicto horario ${Date.now()}`,
+      pricePerNight
+    );
+    await setLocalTestDate(page, request, booking.checkInDate);
+    const blockingLastName = `BloqueaHorario${Date.now()}`;
+    const blockingReservationId = await createTimedReservation(
+      page,
+      request,
+      ownerToken,
+      blockingLastName,
+      booking.checkInDate,
+      booking.checkInDate,
+      '12:00',
+      '15:00',
+      scenarioDepartment.id,
+      20_000
+    );
+    const targetLastName = `LlegaAnticipado${Date.now()}`;
+    const targetBooking = { ...booking, lastName: targetLastName, name: `Reservante ${targetLastName}` };
+    const targetReservationId = await createTimedReservation(
+      page,
+      request,
+      ownerToken,
+      targetLastName,
+      booking.checkInDate,
+      addDays(booking.checkInDate, 1),
+      '17:00',
+      '10:00',
+      scenarioDepartment.id
+    );
+
+    const afternoonInstant = await page.evaluate(date => {
+      const [year, month, day] = date.split('-').map(Number);
+      return new Date(year, month - 1, day, 16, 0).toISOString();
+    }, booking.checkInDate);
+    await setSimulatedTime(page, request, ownerToken, afternoonInstant);
+    const directCheckInResponse = await request.post('http://localhost:8081/api/v1/stays/checkin', {
+      headers: { Authorization: `Bearer ${ownerToken}` },
+      data: {
+        reservationId: targetReservationId,
+        fechaHoraCheckInReal: `${booking.checkInDate}T14:00:00`,
+        ownerTimeZone: 'America/Montevideo',
+        montoPagadoEnCheckIn: 0,
+        tenants: [{
+          documentNumber: nextDocumentNumber(),
+          firstName: 'Huésped',
+          lastName: 'Intento directo',
+          phoneNumber: '1123456789'
+        }]
+      }
+    });
+    expect(directCheckInResponse.status()).toBe(409);
+    expect(await directCheckInResponse.text()).toContain(blockingLastName);
+    await page.goto('/#/dashboard/check-in');
+    await page.getByRole('button', { name: 'Desde Reserva' }).click();
+    await selectReservationInCheckIn(page, targetBooking);
+    await fillTenantCard(page, 0, { firstName: 'Huésped', lastName: targetLastName }, 'scheduled-conflict');
+    await page.locator('input[formcontrolname="fechaHoraCheckInReal"]').fill(`${booking.checkInDate}T14:00`);
+    await page.locator('input[formcontrolname="montoPagadoEnCheckIn"]').fill('0');
+
+    const conflictNotice = page.getByTestId('checkin-schedule-conflict');
+    await expect(conflictNotice).toContainText(blockingLastName);
+    await expect(page.getByRole('button', { name: 'Realizar Check-In' })).toBeDisabled();
+    await conflictNotice.getByRole('link', { name: 'Ir a la reserva' }).click();
+    await expect(page).toHaveURL(new RegExp(`reservationId=${blockingReservationId}`));
+    const highlightedReservation = page.getByRole('row').filter({ hasText: blockingLastName });
+    await expect(highlightedReservation).toBeVisible();
+    await expect(highlightedReservation).toHaveClass(/ring-2/);
+
+    await page.goto('/#/dashboard/check-in');
+    await page.getByRole('button', { name: 'Desde Reserva' }).click();
+    await selectReservationInCheckIn(page, targetBooking);
+    await fillTenantCard(page, 0, { firstName: 'Huésped', lastName: targetLastName }, 'scheduled-conflict-retry');
+    await page.locator('input[formcontrolname="fechaHoraCheckInReal"]').fill(`${booking.checkInDate}T14:00`);
+    await page.locator('input[formcontrolname="montoPagadoEnCheckIn"]').fill('0');
+    const retryNotice = page.getByTestId('checkin-schedule-conflict');
+    await expect(retryNotice).toContainText(blockingLastName);
+    await retryNotice.getByRole('button', { name: 'Cancelar reserva' }).click();
+
+    const cancelDialog = page.getByRole('dialog', { name: 'Cancelar reserva bloqueante' });
+    await cancelDialog.locator('#schedule-conflict-refund').fill('5000');
+    const cancelResponsePromise = page.waitForResponse(response =>
+      response.request().method() === 'DELETE' && response.url().endsWith(`/api/v1/reservations/${blockingReservationId}`)
+    );
+    await cancelDialog.getByRole('button', { name: 'Confirmar cancelación' }).click();
+    const cancelResponse = await cancelResponsePromise;
+    expect(cancelResponse.status()).toBe(204);
+    const canceledReservationResponse = await request.get(`http://localhost:8081/api/v1/reservations/${blockingReservationId}`, {
+      headers: { Authorization: `Bearer ${ownerToken}` }
+    });
+    expect(canceledReservationResponse.status()).toBe(200);
+    expect((await canceledReservationResponse.json()).montoSeniaDevuelta).toBe(5_000);
+    await expect(retryNotice).toBeHidden();
+
+    const checkInButton = page.getByRole('button', { name: 'Realizar Check-In' });
+    await expect(checkInButton).toBeEnabled();
+    await checkInButton.click();
+    const earlyArrivalWarning = page.getByRole('dialog', { name: 'Llegada anticipada el mismo día' });
+    await expect(earlyArrivalWarning).toContainText('14:00');
+    await expect(earlyArrivalWarning).toContainText('17:00');
+    const checkInResponsePromise = page.waitForResponse(response =>
+      response.request().method() === 'POST' && response.url().endsWith('/api/v1/stays/checkin')
+    );
+    await earlyArrivalWarning.getByRole('button', { name: 'Continuar con llegada anticipada' }).click();
+    const checkInResponse = await checkInResponsePromise;
+    expect(checkInResponse.status()).toBe(201);
+    const createdStay = await checkInResponse.json();
+    expect(createdStay.comentariosCheckIn).toContain('[LLEGADA ANTICIPADA]');
   });
 
   test('advierte pero permite completar una reserva existente en un departamento pausado', async ({ page, request }) => {

@@ -156,6 +156,95 @@ describe('StaysComponent pricing', () => {
     expect(component.pendingEarlyCheckInRequest).toBeNull();
   });
 
+  it('shows the nearest overlapping reservation as soon as the early check-in time is entered', () => {
+    const checkInDate = getCurrentLocalDateString();
+    const nextDate = addNightsToDate(checkInDate, 1);
+    const selectedReservation = {
+      id: 7,
+      departmentId: 9,
+      estado: 'CONFIRMED',
+      firstName: 'Huésped',
+      lastName: 'Nuevo',
+      fechaCheckIn: checkInDate,
+      fechaCheckOut: nextDate,
+      horaCheckInPlaneada: '15:00:00',
+      horaCheckOutPlaneada: '10:00:00'
+    } as unknown as ReservationResponse;
+    const nearestConflict = {
+      id: 8,
+      departmentId: 9,
+      estado: 'PENDING',
+      firstName: 'María',
+      lastName: 'Anterior',
+      fechaCheckIn: checkInDate,
+      fechaCheckOut: checkInDate,
+      horaCheckInPlaneada: '12:00:00',
+      horaCheckOutPlaneada: '15:00:00',
+      fechaCreacion: `${checkInDate}T11:00:00`
+    } as unknown as ReservationResponse;
+    const laterConflict = {
+      ...nearestConflict,
+      id: 9,
+      firstName: 'José',
+      lastName: 'Siguiente',
+      fechaCheckIn: nextDate,
+      fechaCheckOut: nextDate,
+      horaCheckInPlaneada: '09:00:00',
+      horaCheckOutPlaneada: '11:00:00'
+    } as unknown as ReservationResponse;
+    component.checkInMode = 'existing';
+    component.reservations = [selectedReservation, laterConflict, nearestConflict];
+    component.allReservations = component.reservations;
+    component.onReservationSelected(selectedReservation.id);
+    component.existingForm.get('fechaHoraCheckInReal')?.setValue(`${checkInDate}T14:00`);
+    fixture.detectChanges();
+
+    const warning = fixture.nativeElement.querySelector('[data-testid="checkin-schedule-conflict"]') as HTMLElement;
+    expect(warning).not.toBeNull();
+    expect(warning.textContent).toContain('María Anterior');
+    expect(warning.textContent).toContain('y 1 más');
+
+    fixture.nativeElement.querySelector('[data-testid="toggle-checkin-conflicts"]')?.click();
+    fixture.detectChanges();
+    expect(warning.textContent).toContain('José Siguiente');
+  });
+
+  it('requires missing reservation hours instead of assuming suggested times', () => {
+    const checkInDate = getCurrentLocalDateString();
+    const selectedReservation = {
+      id: 7,
+      departmentId: 9,
+      estado: 'CONFIRMED',
+      firstName: 'Huésped',
+      lastName: 'Nuevo',
+      fechaCheckIn: checkInDate,
+      fechaCheckOut: addNightsToDate(checkInDate, 1),
+      horaCheckInPlaneada: '15:00:00',
+      horaCheckOutPlaneada: '10:00:00'
+    } as unknown as ReservationResponse;
+    const reservationMissingHours = {
+      id: 8,
+      departmentId: 9,
+      estado: 'PENDING',
+      firstName: 'María',
+      lastName: 'SinHorario',
+      fechaCheckIn: checkInDate,
+      fechaCheckOut: checkInDate,
+      horaCheckInPlaneada: null,
+      horaCheckOutPlaneada: null
+    } as unknown as ReservationResponse;
+    component.checkInMode = 'existing';
+    component.reservations = [selectedReservation, reservationMissingHours];
+    component.allReservations = component.reservations;
+    component.onReservationSelected(selectedReservation.id);
+    component.existingForm.get('fechaHoraCheckInReal')?.setValue(`${checkInDate}T14:00`);
+    fixture.detectChanges();
+
+    const warning = fixture.nativeElement.querySelector('[data-testid="checkin-schedule-conflict"]') as HTMLElement;
+    expect(warning.textContent).toContain('No se puede confirmar el solapamiento sin las horas planeadas necesarias');
+    expect(warning.textContent).toContain('Completar horarios de María SinHorario');
+  });
+
   it('warns when the selected reservation belongs to a paused department', () => {
     component.selectedReservation = { departmentId: 9 } as ReservationResponse;
     component.departments = [{ id: 9, pausado: true } as DepartmentResponse];
