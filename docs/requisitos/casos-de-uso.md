@@ -603,7 +603,7 @@ Los criterios `AC-*` son propuestas verificables derivadas de reglas acordadas y
 
 | Criterio | Resultado verificable | Estado / evidencia actual |
 |---|---|---|
-| AC-EST-004 | En una llegada anterior a la hora planeada del mismo día, cancelar no envía POST. Continuar con el departamento libre crea la estadía y guarda la nota automática; con otra estadía activa el backend bloquea la operación. | `stays.spec.ts` 31/31; `StayServiceWorkflowTest` 26/26; E2E local dirigido 1/1 verifica cancelar/continuar y nota automática. |
+| AC-EST-004 | En una llegada anterior a la hora planeada del mismo día, cancelar no envía POST. Continuar con el departamento libre crea la estadía y guarda la nota automática; con otra estadía activa el backend bloquea la operación. | `stays.spec.ts` 32/32; `StayServiceWorkflowTest` 26/26; E2E local dirigido 1/1 verifica cancelar/continuar y nota automática. |
 
 ## Pendientes antes de crear pruebas de contrato
 

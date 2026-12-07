@@ -218,7 +218,8 @@ async function createTimedReservation(
   checkIn: string,
   checkOut: string,
   checkInTime: string | null,
-  checkOutTime: string | null
+  checkOutTime: string | null,
+  targetDepartmentId = departmentId
 ): Promise<void> {
   const nightCount = Math.max(1, (Date.parse(checkOut) - Date.parse(checkIn)) / 86_400_000);
   const response = await request.post('http://localhost:8081/api/v1/reservations', {
@@ -235,7 +236,7 @@ async function createTimedReservation(
       ownerTimeZone: await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone),
       horaCheckInPlaneada: checkInTime,
       horaCheckOutPlaneada: checkOutTime,
-      departmentId,
+      departmentId: targetDepartmentId,
       precioTotal: pricePerNight * nightCount,
       montoSenia: 0
     }
@@ -2306,6 +2307,58 @@ test.describe('Flujos E2E de reservas y estadías', () => {
     expect(createdStay.comentariosCheckIn).toContain('[LLEGADA ANTICIPADA]');
     expect(createdStay.comentariosCheckIn).toContain('14:00');
     expect(createdStay.comentariosCheckIn).toContain('15:00');
+    expect(checkInRequestCount).toBe(1);
+    await expect(page.getByRole('dialog', { name: 'Check-in realizado' })).toBeVisible();
+  });
+
+  test('advierte pero permite completar una reserva existente en un departamento pausado', async ({ page, request }) => {
+    const booking = createBooking('CheckInDepartamentoPausado', 0, 2, 1, 0);
+    const pausedDepartment = await createDepartmentForScenario(
+      request,
+      ownerToken,
+      `Departamento pausado ${Date.now()}`,
+      pricePerNight
+    );
+    const reservationLastName = `CheckInPausado${Date.now()}`;
+    await createTimedReservation(
+      page,
+      request,
+      ownerToken,
+      reservationLastName,
+      booking.checkInDate,
+      addDays(booking.checkInDate, booking.nights),
+      null,
+      null,
+      pausedDepartment.id
+    );
+    const pauseResponse = await request.post(`http://localhost:8081/api/v1/departments/${pausedDepartment.id}/pause`, {
+      headers: { Authorization: `Bearer ${ownerToken}` }
+    });
+    expect(pauseResponse.status()).toBe(200);
+
+    await page.goto('/#/dashboard/check-in');
+    await page.getByRole('button', { name: 'Desde Reserva' }).click();
+    await selectReservationInCheckIn(page, {
+      ...booking,
+      name: `Reservante ${reservationLastName}`
+    });
+    await expect(page.getByTestId('paused-department-checkin-warning')).toContainText('Esta reserva existente se conserva');
+    await fillTenantCard(page, 0, { firstName: 'Huésped', lastName: reservationLastName }, 'paused-booking');
+    await page.locator('input[formcontrolname="montoPagadoEnCheckIn"]').fill('0');
+
+    let checkInRequestCount = 0;
+    page.on('request', currentRequest => {
+      if (currentRequest.method() === 'POST' && currentRequest.url().endsWith('/api/v1/stays/checkin')) {
+        checkInRequestCount++;
+      }
+    });
+    const checkInResponsePromise = page.waitForResponse(response =>
+      response.request().method() === 'POST' && response.url().endsWith('/api/v1/stays/checkin')
+    );
+    await page.getByRole('button', { name: 'Realizar Check-In' }).click();
+    const checkInResponse = await checkInResponsePromise;
+
+    expect(checkInResponse.status()).toBe(201);
     expect(checkInRequestCount).toBe(1);
     await expect(page.getByRole('dialog', { name: 'Check-in realizado' })).toBeVisible();
   });

@@ -970,6 +970,12 @@ export class StaysComponent implements OnInit {
     return Math.max(0, this.getCheckInTotalAmount() - (this.selectedReservation.montoSenia || 0));
   }
 
+  isSelectedReservationPaused(): boolean {
+    const departmentId = this.selectedReservation?.departmentId;
+    return departmentId !== undefined
+      && this.departments.some(department => department.id === departmentId && department.pausado);
+  }
+
   getCheckInOriginalTotalAmount(): number {
     return this.selectedReservation?.precioTotal || 0;
   }

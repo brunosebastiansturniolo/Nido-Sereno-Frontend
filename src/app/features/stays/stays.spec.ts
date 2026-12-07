@@ -151,6 +151,16 @@ describe('StaysComponent pricing', () => {
     expect(component.pendingEarlyCheckInRequest).toBeNull();
   });
 
+  it('warns when the selected reservation belongs to a paused department', () => {
+    component.selectedReservation = { departmentId: 9 } as ReservationResponse;
+    component.departments = [{ id: 9, pausado: true } as DepartmentResponse];
+
+    expect(component.isSelectedReservationPaused()).toBeTrue();
+
+    component.departments = [{ id: 9, pausado: false } as DepartmentResponse];
+    expect(component.isSelectedReservationPaused()).toBeFalse();
+  });
+
   it('uses the route view to identify the check-in screen', () => {
     expect(component.isCheckInView).toBeTrue();
   });

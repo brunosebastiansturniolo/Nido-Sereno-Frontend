@@ -459,6 +459,9 @@
         <!-- Resumen de la reserva seleccionada -->
         <div *ngIf="selectedReservation" class="bg-blue-50 border border-blue-200 rounded-lg p-4">
           <h3 class="text-sm font-semibold text-blue-800 mb-2"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-clipboard"></use></svg> Reserva seleccionada</h3>
+          <p *ngIf="isSelectedReservationPaused()" role="status" data-testid="paused-department-checkin-warning" class="mb-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+            El departamento está pausado. Esta reserva existente se conserva y podés completar el check-in; no se aceptan nuevas reservas ni check-in Express.
+          </p>
           <p *ngIf="selectedReservation.estadoOperativo === 'UNATTENDED'" role="status" class="mb-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
             Reserva desatendida · {{ selectedReservation.estadoCarga === 'LOADED' ? 'cargada' : 'no cargada' }}. El check-in normal solo permite continuar si el huésped llegó después de la fecha reservada; una llegada puntual omitida debe cargarse como retroactiva.
           </p>
