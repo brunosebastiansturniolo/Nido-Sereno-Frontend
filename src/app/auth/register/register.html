@@ -38,7 +38,12 @@
       </div>
 
       <p *ngIf="error" role="alert" class="text-red-500 text-sm text-center bg-red-50 p-2 rounded">{{ error }}</p>
-      <p *ngIf="duplicateEmail" role="alert" class="text-red-500 text-sm text-center bg-red-50 p-2 rounded">
+      <p *ngIf="registrationConflict === 'pending-activation'" role="alert" class="text-red-500 text-sm text-center bg-red-50 p-2 rounded">
+        Ya existe una cuenta pendiente de activación con este correo. Revisá tu bandeja de entrada y spam; no se creó otra cuenta.
+        <a routerLink="/activate-account" class="font-semibold underline">Ingresar el código de activación</a> o
+        <a routerLink="/login" class="font-semibold underline">volver al inicio de sesión</a>.
+      </p>
+      <p *ngIf="registrationConflict === 'already-registered'" role="alert" class="text-red-500 text-sm text-center bg-red-50 p-2 rounded">
         El email ya está registrado. <a routerLink="/login" class="font-semibold underline">Iniciá sesión</a> o
         <a routerLink="/forgot-password" class="font-semibold underline">recuperá tu contraseña</a>.
       </p>

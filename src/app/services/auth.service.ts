@@ -29,6 +29,35 @@ export class AuthService {
     return this.http.post<{ message: string }>(`${this.baseUrl}/forgot-password`, { email });
   }
 
+  getAuthErrorCode(error: unknown): string | null {
+    const body = (error as { error?: unknown })?.error;
+    const response = typeof body === 'object' && body !== null
+      ? body as {
+          businessErrorCode?: number;
+          detail?: string;
+          error?: string;
+          message?: string;
+        }
+      : undefined;
+
+    if (response?.businessErrorCode === 303) return 'ACCOUNT_DISABLED';
+    if (response?.businessErrorCode === 302) return 'ACCOUNT_LOCKED';
+    if (response?.businessErrorCode === 304) return 'INVALID_PASSWORD';
+
+    const message = [
+      typeof body === 'string' ? body : undefined,
+      response?.detail,
+      response?.error,
+      response?.message
+    ]
+      .filter((value): value is string => typeof value === 'string')
+      .join(' ');
+    const code = message.match(
+      /\b(ACCOUNT_PENDING_ACTIVATION|EMAIL_ALREADY_REGISTERED|EMAIL_NOT_FOUND|INVALID_PASSWORD)\b/
+    );
+    return code?.[1] ?? null;
+  }
+
   resetPassword(token: string, password: string): Observable<void> {
     return this.http.post<void>(`${this.baseUrl}/reset-password`, { token, password });
   }

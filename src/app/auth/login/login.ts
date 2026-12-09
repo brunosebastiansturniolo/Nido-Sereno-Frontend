@@ -25,6 +25,7 @@ export class LoginComponent {
   });
 
   error = '';
+  errorAction: 'register' | 'forgot-password' | 'activate-account' | null = null;
   loading = false;
 
   onSubmit(): void {
@@ -32,6 +33,7 @@ export class LoginComponent {
 
     this.loading = true;
     this.error = '';
+    this.errorAction = null;
 
     const request: AuthenticationRequest = this.loginForm.value;
     this.auth.login(request).subscribe({
@@ -41,11 +43,18 @@ export class LoginComponent {
         this.router.navigate(['/dashboard']);
       },
       error: (err) => {
-        const businessErrorCode = err?.error?.businessErrorCode;
-        if (businessErrorCode === 303) {
+        const errorCode = this.auth.getAuthErrorCode(err);
+        if (errorCode === 'ACCOUNT_DISABLED') {
           this.error = 'Tu cuenta aún no está activada. Activala antes de iniciar sesión.';
-        } else if (businessErrorCode === 304) {
-          this.error = 'El email o la contraseña son incorrectos.';
+          this.errorAction = 'activate-account';
+        } else if (errorCode === 'EMAIL_NOT_FOUND' || err?.status === 404) {
+          this.error = 'No encontramos una cuenta registrada con ese email. Verificá la dirección o registrate.';
+          this.errorAction = 'register';
+        } else if (errorCode === 'INVALID_PASSWORD' || err?.status === 401) {
+          this.error = 'La contraseña ingresada es incorrecta.';
+          this.errorAction = 'forgot-password';
+        } else if (errorCode === 'ACCOUNT_LOCKED') {
+          this.error = 'La cuenta está bloqueada. Contactá al equipo de soporte.';
         } else {
           this.error = 'No se pudo iniciar sesión. Intentá nuevamente más tarde.';
         }

@@ -44,7 +44,12 @@
         </p>
       </div>
 
-      <p *ngIf="error" class="text-red-500 text-sm text-center bg-red-50 p-2 rounded">{{ error }}</p>
+      <div *ngIf="error" role="alert" class="text-red-500 text-sm text-center bg-red-50 p-2 rounded">
+        <p>{{ error }}</p>
+        <a *ngIf="errorAction === 'register'" routerLink="/register" class="font-semibold underline">Crear una cuenta</a>
+        <a *ngIf="errorAction === 'forgot-password'" routerLink="/forgot-password" class="font-semibold underline">Recuperar contraseña</a>
+        <a *ngIf="errorAction === 'activate-account'" routerLink="/activate-account" class="font-semibold underline">Ingresar código de activación</a>
+      </div>
 
       <button
         type="submit"

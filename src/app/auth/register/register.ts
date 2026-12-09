@@ -36,7 +36,7 @@ export class RegisterComponent {
 
   error = '';
   success = '';
-  duplicateEmail = false;
+  registrationConflict: 'pending-activation' | 'already-registered' | null = null;
   loading = false;
 
   onSubmit(): void {
@@ -53,7 +53,7 @@ export class RegisterComponent {
     this.loading = true;
     this.error = '';
     this.success = '';
-    this.duplicateEmail = false;
+    this.registrationConflict = null;
 
     const request: RegistrationRequest = {
       firstName: this.registerForm.get('firstName')?.value!,
@@ -71,7 +71,9 @@ export class RegisterComponent {
       },
       error: (err) => {
         if (err.status === 409) {
-          this.duplicateEmail = true;
+          this.registrationConflict = this.auth.getAuthErrorCode(err) === 'ACCOUNT_PENDING_ACTIVATION'
+            ? 'pending-activation'
+            : 'already-registered';
         } else {
           this.error = 'Error al registrar. Intentá de nuevo.';
         }

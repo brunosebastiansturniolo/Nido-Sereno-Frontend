@@ -107,7 +107,7 @@ test('registra, activa y recupera la contraseña de una cuenta', async ({ page, 
   await page.goto('/#/forgot-password');
   await page.getByPlaceholder('tu@email.com').fill(email);
   await page.getByRole('button', { name: 'Enviar enlace' }).click();
-  await expect.soft(page.getByText(/enviamos|se envió|te llegará un enlace/i)).toBeVisible();
+  await expect.soft(page.getByText(/recibirás instrucciones para recuperar tu contraseña/i)).toBeVisible();
   await expect.soft(page.getByText(/5 minutos/i)).toBeVisible();
 
   const resetEmail = await getEmail(request, email, String(activationMessageId));
@@ -165,14 +165,14 @@ test('registra, activa y recupera la contraseña de una cuenta', async ({ page, 
   );
   await page.getByRole('button', { name: 'Iniciar sesión' }).click();
   expect((await oldPasswordResponsePromise).status()).toBe(401);
-  await expect.soft(page.getByText(/el email o la contraseña son incorrectos/i)).toBeVisible();
+  await expect.soft(page.getByText(/la contraseña ingresada es incorrecta/i)).toBeVisible();
 
   await page.getByPlaceholder('••••••••').fill(newPassword);
   await page.getByRole('button', { name: 'Iniciar sesión' }).click();
   await expect(page).toHaveURL(/#\/dashboard/);
 });
 
-test('rechaza un email inexistente con un mensaje genérico en login', async ({ page }) => {
+test('indica cuando un email no está registrado en login', async ({ page }) => {
   await page.goto('/#/login');
   await page.getByPlaceholder('tu@email.com').fill(`no-existe-${Date.now()}@nido-sereno.local`);
   await page.getByPlaceholder('••••••••').fill('E2e-local-Password-123!');
@@ -182,8 +182,9 @@ test('rechaza un email inexistente con un mensaje genérico en login', async ({ 
 
   await page.getByRole('button', { name: 'Iniciar sesión' }).click();
 
-  expect((await responsePromise).status()).toBe(401);
-  await expect(page.getByText(/el email o la contraseña son incorrectos/i)).toBeVisible();
+  expect((await responsePromise).status()).toBe(404);
+  await expect(page.getByText(/no encontramos una cuenta registrada/i)).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Crear una cuenta' })).toBeVisible();
 });
 
 test('avisa que la cuenta está pendiente sin reenviar ni redirigir', async ({ page }) => {
@@ -200,6 +201,22 @@ test('avisa que la cuenta está pendiente sin reenviar ni redirigir', async ({ p
   await page.getByRole('button', { name: 'Registrarse' }).click();
   await expect(page.getByText('¡Registro exitoso! Revisá tu email para activar tu cuenta.')).toBeVisible();
 
+  await page.goto('/#/register');
+  await page.getByPlaceholder('Juan').fill('Pending');
+  await page.getByPlaceholder('Pérez').fill(`E2E${unique}`);
+  await page.getByPlaceholder('tu@email.com').fill(email);
+  await page.getByPlaceholder('Mínimo 8 caracteres').fill(password);
+  await page.getByPlaceholder('Repetí la contraseña').fill(password);
+  const pendingRegistrationResponsePromise = page.waitForResponse(response =>
+    response.url().endsWith('/auth/register') && response.request().method() === 'POST'
+  );
+  await page.getByRole('button', { name: 'Registrarse' }).click();
+  expect((await pendingRegistrationResponsePromise).status()).toBe(409);
+  const pendingRegistrationAlert = page.getByRole('alert');
+  await expect(pendingRegistrationAlert).toContainText(/pendiente de activación/i);
+  await expect(pendingRegistrationAlert).toContainText(/spam/i);
+  await expect(pendingRegistrationAlert.getByRole('link', { name: 'Ingresar el código de activación' })).toBeVisible();
+
   await page.goto('/#/login');
   await page.getByPlaceholder('tu@email.com').fill(email);
   await page.getByPlaceholder('••••••••').fill(password);
@@ -209,7 +226,7 @@ test('avisa que la cuenta está pendiente sin reenviar ni redirigir', async ({ p
   await page.getByRole('button', { name: 'Iniciar sesión' }).click();
   expect((await responsePromise).status()).toBe(401);
 
-  await expect(page.getByText(/cuenta.*(desactivada|no está activada)/i)).toBeVisible();
+  await expect(page.getByText(/cuenta aún no está activada/i)).toBeVisible();
   await expect(page).toHaveURL(/#\/login$/);
   await expect(page.getByRole('link', { name: 'Activar cuenta' })).toBeVisible();
   await expect(page.getByRole('button', { name: /reenviar|nuevo código/i })).toHaveCount(0);
@@ -224,7 +241,8 @@ test('informa cuando el email no existe al pedir recuperación', async ({ page }
 
   await page.getByRole('button', { name: 'Enviar enlace' }).click();
 
-  await responsePromise;
-  await expect(page.getByText(/si el email está asociado a una cuenta, te llegará un enlace/i)).toBeVisible();
-  await expect(page.getByText(/5 minutos/i)).toBeVisible();
+  expect((await responsePromise).status()).toBe(404);
+  await expect(page.getByText(/no encontramos una cuenta registrada/i)).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Crear una cuenta' })).toBeVisible();
+  await expect(page.getByText(/5 minutos/i)).toHaveCount(0);
 });

@@ -59,4 +59,21 @@ describe('AuthService', () => {
     expect(localStorage.getItem('refreshToken')).toBe('refresh-token');
     expect(localStorage.getItem('user')).toBe('{"id":1}');
   });
+
+  it('extracts authentication codes from standard problem details and legacy responses', () => {
+    expect(service.getAuthErrorCode({ error: { detail: 'EMAIL_NOT_FOUND: account missing' } }))
+      .toBe('EMAIL_NOT_FOUND');
+    expect(service.getAuthErrorCode({ error: { error: 'INVALID_PASSWORD: wrong password' } }))
+      .toBe('INVALID_PASSWORD');
+    expect(service.getAuthErrorCode({ error: { detail: 'ACCOUNT_PENDING_ACTIVATION: pending' } }))
+      .toBe('ACCOUNT_PENDING_ACTIVATION');
+    expect(service.getAuthErrorCode({ error: { error: 'EMAIL_ALREADY_REGISTERED: existing' } }))
+      .toBe('EMAIL_ALREADY_REGISTERED');
+    expect(service.getAuthErrorCode({ error: '{"error":"ACCOUNT_PENDING_ACTIVATION: pending"}' }))
+      .toBe('ACCOUNT_PENDING_ACTIVATION');
+    expect(service.getAuthErrorCode({ error: { businessErrorCode: 303 } }))
+      .toBe('ACCOUNT_DISABLED');
+    expect(service.getAuthErrorCode({ error: { businessErrorCode: 302 } }))
+      .toBe('ACCOUNT_LOCKED');
+  });
 });
