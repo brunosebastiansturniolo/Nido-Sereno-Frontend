@@ -1,4 +1,8 @@
 <div class="flex h-screen bg-gray-100 overflow-hidden">
+  <div *ngIf="logoutError" role="alert" aria-live="assertive" class="fixed top-4 right-4 z-50 rounded-lg bg-red-50 px-4 py-3 text-red-800 shadow-lg">
+    {{ logoutError }}
+  </div>
+
   <!-- Overlay para móvil cuando el sidebar está abierto -->
   <div *ngIf="mobileSidebarOpen && isMobile" class="fixed inset-0 bg-black/50 z-20 lg:hidden" (click)="mobileSidebarOpen = false"></div>
 

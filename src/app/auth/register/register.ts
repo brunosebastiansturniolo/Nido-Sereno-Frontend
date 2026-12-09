@@ -36,6 +36,7 @@ export class RegisterComponent {
 
   error = '';
   success = '';
+  duplicateEmail = false;
   loading = false;
 
   onSubmit(): void {
@@ -52,6 +53,7 @@ export class RegisterComponent {
     this.loading = true;
     this.error = '';
     this.success = '';
+    this.duplicateEmail = false;
 
     const request: RegistrationRequest = {
       firstName: this.registerForm.get('firstName')?.value!,
@@ -68,7 +70,11 @@ export class RegisterComponent {
         setTimeout(() => this.router.navigate(['/activate-account']), 3000);
       },
       error: (err) => {
-        this.error = 'Error al registrar. Intentá de nuevo.';
+        if (err.status === 409) {
+          this.duplicateEmail = true;
+        } else {
+          this.error = 'Error al registrar. Intentá de nuevo.';
+        }
         console.error(err);
         this.loading = false;
       }

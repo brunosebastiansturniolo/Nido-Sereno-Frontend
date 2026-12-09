@@ -21,6 +21,7 @@ export class ResetPasswordComponent implements OnInit {
   loading = false;
   completed = false;
   error = '';
+  passwordsMismatch = false;
 
   ngOnInit(): void {
     this.token = this.route.snapshot.queryParamMap.get('token') || '';
@@ -42,10 +43,12 @@ export class ResetPasswordComponent implements OnInit {
       return;
     }
     if (this.password !== this.confirmPassword) {
-      this.error = 'Las contraseñas no coinciden.';
+      this.error = '';
+      this.passwordsMismatch = true;
       return;
     }
 
+    this.passwordsMismatch = false;
     this.loading = true;
     this.error = '';
     this.auth.resetPassword(this.token, this.password).subscribe({

@@ -14,6 +14,7 @@ export class LayoutComponent implements OnInit {
   private auth = inject(AuthService);
   private router = inject(Router);
   user = this.auth.getUser();
+  logoutError: string | null = null;
   sidebarExpanded = true;
   mobileSidebarOpen = false;
   isMobile = false;
@@ -33,8 +34,15 @@ export class LayoutComponent implements OnInit {
   }
 
   logout(): void {
-    this.auth.logout();
-    this.router.navigate(['/login']);
+    this.logoutError = null;
+    this.auth.logout().subscribe({
+      next: () => {
+        this.router.navigate(['/login']);
+      },
+      error: () => {
+        this.logoutError = 'No se pudo cerrar la sesión. Intentá nuevamente.';
+      }
+    });
   }
 
   hasRole(role: string): boolean {

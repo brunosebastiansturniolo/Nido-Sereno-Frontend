@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { environment } from '../../environments/environment';
-import { Observable, throwError } from 'rxjs';
+import { Observable, of, throwError } from 'rxjs';
 import { tap, catchError } from 'rxjs/operators';
 import { RegistrationRequest } from '../models/auth.models';
 import { AuthenticationRequest, AuthenticationResponse } from '../models/auth-response.models';
@@ -42,7 +42,7 @@ export class AuthService {
     ).pipe(
       tap(response => this.saveAuthResponse(response)),
       catchError(() => {
-        this.logout();
+        this.clearLocalSession();
         return throwError(() => new Error('Sesión expirada'));
       })
     );
@@ -54,7 +54,21 @@ export class AuthService {
     localStorage.setItem('user', JSON.stringify(response.user));
   }
 
-  logout(): void {
+  logout(): Observable<void> {
+    const refreshToken = localStorage.getItem('refreshToken');
+    if (!refreshToken) {
+      this.clearLocalSession();
+      return of(void 0);
+    }
+
+    return this.http.post<void>(`${this.baseUrl}/logout`, {}, {
+      headers: { Authorization: `Bearer ${refreshToken}` }
+    }).pipe(
+      tap(() => this.clearLocalSession())
+    );
+  }
+
+  clearLocalSession(): void {
     localStorage.removeItem('token');
     localStorage.removeItem('refreshToken');
     localStorage.removeItem('user');

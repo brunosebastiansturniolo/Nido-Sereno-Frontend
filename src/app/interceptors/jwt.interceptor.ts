@@ -14,7 +14,8 @@ export const jwtInterceptor: HttpInterceptorFn = (req, next) => {
 
   // No procesar rutas de autenticación: login, registro, activación, refresh
   if (req.url.includes('/authenticate') || req.url.includes('/register') ||
-      req.url.includes('/activate-account') || req.url.includes('/refresh-token')) {
+      req.url.includes('/activate-account') || req.url.includes('/refresh-token') ||
+      req.url.includes('/logout')) {
     return next(req);
   }
 
@@ -58,7 +59,7 @@ function handle401Error(
         error: (err) => {
           isRefreshing = false;
           refreshTokenPromise = null;
-          authService.logout();
+          authService.clearLocalSession();
           const router = inject(Router);
           router.navigate(['/login']);
           reject(err);

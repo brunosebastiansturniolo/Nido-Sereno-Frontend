@@ -99,8 +99,10 @@ test('registra, activa y recupera la contraseña de una cuenta', async ({ page, 
   );
   await page.getByRole('button', { name: 'Registrarse' }).click();
   expect((await duplicateRegistrationResponsePromise).status()).toBe(409);
-  await expect.soft(page.getByText(/email.*ya está registrado/i)).toBeVisible();
-  await expect.soft(page.getByRole('link', { name: 'Iniciá sesión' })).toBeVisible();
+  const duplicateEmailAlert = page.getByRole('alert');
+  await expect.soft(duplicateEmailAlert).toContainText(/email.*ya está registrado/i);
+  await expect.soft(duplicateEmailAlert.getByRole('link', { name: 'Iniciá sesión' })).toBeVisible();
+  await expect.soft(duplicateEmailAlert.getByRole('link', { name: /recuperá tu contraseña/i })).toBeVisible();
 
   await page.goto('/#/forgot-password');
   await page.getByPlaceholder('tu@email.com').fill(email);
@@ -163,14 +165,14 @@ test('registra, activa y recupera la contraseña de una cuenta', async ({ page, 
   );
   await page.getByRole('button', { name: 'Iniciar sesión' }).click();
   expect((await oldPasswordResponsePromise).status()).toBe(401);
-  await expect.soft(page.getByText(/contraseña.*incorrecta/i)).toBeVisible();
+  await expect.soft(page.getByText(/el email o la contraseña son incorrectos/i)).toBeVisible();
 
   await page.getByPlaceholder('••••••••').fill(newPassword);
   await page.getByRole('button', { name: 'Iniciar sesión' }).click();
   await expect(page).toHaveURL(/#\/dashboard/);
 });
 
-test('distingue un email inexistente de una contraseña incorrecta en login', async ({ page }) => {
+test('rechaza un email inexistente con un mensaje genérico en login', async ({ page }) => {
   await page.goto('/#/login');
   await page.getByPlaceholder('tu@email.com').fill(`no-existe-${Date.now()}@nido-sereno.local`);
   await page.getByPlaceholder('••••••••').fill('E2e-local-Password-123!');
@@ -181,10 +183,10 @@ test('distingue un email inexistente de una contraseña incorrecta en login', as
   await page.getByRole('button', { name: 'Iniciar sesión' }).click();
 
   expect((await responsePromise).status()).toBe(401);
-  await expect(page.getByText(/email.*(no existe|no está registrado)/i)).toBeVisible();
+  await expect(page.getByText(/el email o la contraseña son incorrectos/i)).toBeVisible();
 });
 
-test('informa que la cuenta está pendiente y ofrece solicitar otro código', async ({ page }) => {
+test('avisa que la cuenta está pendiente sin reenviar ni redirigir', async ({ page }) => {
   const unique = Date.now();
   const email = `pending-e2e-${unique}@nido-sereno.local`;
   const password = 'E2e-local-Password-123!';
@@ -208,7 +210,9 @@ test('informa que la cuenta está pendiente y ofrece solicitar otro código', as
   expect((await responsePromise).status()).toBe(401);
 
   await expect(page.getByText(/cuenta.*(desactivada|no está activada)/i)).toBeVisible();
-  await expect(page.getByRole('button', { name: /reenviar|nuevo código/i })).toBeVisible();
+  await expect(page).toHaveURL(/#\/login$/);
+  await expect(page.getByRole('link', { name: 'Activar cuenta' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /reenviar|nuevo código/i })).toHaveCount(0);
 });
 
 test('informa cuando el email no existe al pedir recuperación', async ({ page }) => {
@@ -221,5 +225,6 @@ test('informa cuando el email no existe al pedir recuperación', async ({ page }
   await page.getByRole('button', { name: 'Enviar enlace' }).click();
 
   await responsePromise;
-  await expect(page.getByText(/no existe una cuenta/i)).toBeVisible();
+  await expect(page.getByText(/si el email está asociado a una cuenta, te llegará un enlace/i)).toBeVisible();
+  await expect(page.getByText(/5 minutos/i)).toBeVisible();
 });
