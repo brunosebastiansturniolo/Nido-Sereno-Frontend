@@ -1,5 +1,8 @@
 <div class="p-4 lg:p-6">
-  <h1 class="text-xl lg:text-2xl font-bold text-gray-800 mb-4 lg:mb-6"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-door-open"></use></svg> Departamentos</h1>
+  <div class="mb-4 flex flex-wrap items-center justify-between gap-3 lg:mb-6">
+    <h1 class="text-xl lg:text-2xl font-bold text-gray-800"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-door-open"></use></svg> Departamentos</h1>
+    <button type="button" data-testid="toggle-department-form" (click)="toggleDepartmentForm()" [disabled]="editingDepartmentId !== null || savingDepartment" [attr.aria-expanded]="showDepartmentForm || editingDepartmentId !== null" aria-controls="department-form" class="rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60">{{ editingDepartmentId !== null ? 'Edición activa' : showDepartmentForm ? 'Cerrar formulario' : 'Cargar departamento' }}</button>
+  </div>
 
   <!-- Modal de error -->
   <app-error-modal [visible]="showErrorModal" [message]="errorMessage" (closed)="closeErrorModal()"></app-error-modal>
@@ -34,7 +37,7 @@
 
   <p *ngIf="success" class="text-emerald-500 text-sm bg-emerald-50 p-2 rounded mb-4"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-check"></use></svg> {{ success }}</p>
 
-  <div #departmentForm id="department-form" data-testid="department-form-panel" [class.border-emerald-300]="editingDepartmentId !== null" [class.ring-2]="editingDepartmentId !== null" [class.ring-emerald-100]="editingDepartmentId !== null" class="scroll-mt-24 bg-white border border-transparent rounded-xl shadow p-4 lg:p-6 mb-4 lg:mb-6 transition-colors">
+  <div #departmentForm id="department-form" data-testid="department-form-panel" [hidden]="!showDepartmentForm && editingDepartmentId === null" [class.border-emerald-300]="editingDepartmentId !== null" [class.ring-2]="editingDepartmentId !== null" [class.ring-emerald-100]="editingDepartmentId !== null" class="scroll-mt-24 bg-white border border-transparent rounded-xl shadow p-4 lg:p-6 mb-4 lg:mb-6 transition-colors">
     <h2 class="text-base lg:text-lg font-semibold text-gray-700 mb-3 lg:mb-4">{{ editingDepartmentId === null ? 'Crear departamento' : 'Editar departamento' }}</h2>
     <div *ngIf="editingDepartmentId !== null" role="status" aria-live="polite" class="bg-emerald-50 border border-emerald-200 rounded-lg p-3 mb-4 text-sm text-emerald-900">
       <span class="font-semibold">Modo de edición activo.</span> Estás modificando un departamento existente; guardá los cambios o cancelá la edición.

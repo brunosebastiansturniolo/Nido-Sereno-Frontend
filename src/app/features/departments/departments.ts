@@ -43,6 +43,7 @@ export class DepartmentsComponent implements OnInit, OnDestroy {
   loading = false;
   error = '';
   success = '';
+  showDepartmentForm = false;
   showErrorModal = false;
   showDepartmentSuccessModal = false;
   departmentSuccessAction: 'created' | 'updated' = 'created';
@@ -59,6 +60,11 @@ export class DepartmentsComponent implements OnInit, OnDestroy {
 
   get noComplexes(): boolean {
     return this.complexes.length === 0;
+  }
+
+  toggleDepartmentForm(): void {
+    if (this.editingDepartmentId !== null || this.savingDepartment) return;
+    this.showDepartmentForm = !this.showDepartmentForm;
   }
 
   get filteredDepartments(): DepartmentResponse[] {
@@ -373,6 +379,7 @@ export class DepartmentsComponent implements OnInit, OnDestroy {
 
   onEdit(department: DepartmentResponse): void {
     this.editingDepartmentId = department.id;
+    this.showDepartmentForm = true;
     this.success = '';
     this.errorMessage = '';
     this.createForm.patchValue({
@@ -398,6 +405,7 @@ export class DepartmentsComponent implements OnInit, OnDestroy {
   cancelEdit(): void {
     if (this.savingDepartment) return;
     this.editingDepartmentId = null;
+    this.showDepartmentForm = false;
     this.createForm.reset({
       nombre: '',
       numeroHabitaciones: null,

@@ -157,6 +157,7 @@ async function createReservation(
   depositType?: 'PERCENTAGE' | 'FIXED_AMOUNT'
 ): Promise<number> {
   await page.goto('/#/dashboard/reservations');
+  await page.getByTestId('toggle-reservation-form').click();
   await page.locator('input[formcontrolname="firstName"]').fill(booking.firstName);
   await page.locator('input[formcontrolname="lastName"]').fill(booking.lastName);
   await page.locator('input[formcontrolname="documentNumber"]').fill(nextDocumentNumber());
@@ -260,6 +261,7 @@ async function createTimedReservation(
 
 async function openAvailabilityReview(page: Page, checkIn: string, arrivalTime: string) {
   await page.goto('/#/dashboard/reservations');
+  await page.getByTestId('toggle-reservation-form').click();
   await page.locator('input[formcontrolname="firstName"]').fill('Nuevo');
   await page.locator('input[formcontrolname="lastName"]').fill(`Margen${Date.now()}`);
   await page.locator('input[formcontrolname="documentNumber"]').fill(nextDocumentNumber());
@@ -889,6 +891,7 @@ test.describe('Flujos E2E de reservas y estadías', () => {
   test('crea y edita departamentos con etiquetas, entrada numérica directa y modo visible', async ({ page }) => {
     const uiDepartmentName = `Cabaña interfaz ${Date.now()}`;
     await page.goto('/#/dashboard/departments');
+    await page.getByTestId('toggle-department-form').click();
     await page.getByPlaceholder('Ej: Planta baja').fill(uiDepartmentName);
     await page.locator('input[formcontrolname="numeroHabitaciones"]').fill('2');
     await page.locator('input[formcontrolname="precioPorNoche"]').fill(String(pricePerNight));
@@ -1076,6 +1079,7 @@ test.describe('Flujos E2E de reservas y estadías', () => {
   test('bloquea crear una reserva si la seña mínima fija supera el precio total', async ({ page, request }) => {
     const booking = createBooking('MinimoSobreTotal', 42, 1, 1, 0);
     await page.goto('/#/dashboard/reservations');
+    await page.getByTestId('toggle-reservation-form').click();
     await page.locator('input[formcontrolname="firstName"]').fill(booking.firstName);
     await page.locator('input[formcontrolname="lastName"]').fill(booking.lastName);
     await page.locator('input[formcontrolname="documentNumber"]').fill(nextDocumentNumber());
@@ -1127,6 +1131,7 @@ test.describe('Flujos E2E de reservas y estadías', () => {
       await createDepartmentForScenario(request, token!, name, pricePerNight, mode.type);
       await page.goto('/#/dashboard/reservations');
       await page.reload();
+      await page.getByTestId('toggle-reservation-form').click();
       await selectDepartment(page, name);
       const depositTypeSelector = page.locator('select[formcontrolname="tipoSenia"]');
       await expect(depositTypeSelector).toBeDisabled();
@@ -1379,6 +1384,7 @@ test.describe('Flujos E2E de reservas y estadías', () => {
 
   test('crea y lista una reserva pendiente, y recalcula fechas, noches y total', async ({ page }) => {
     await page.goto('/#/dashboard/reservations');
+    await page.getByTestId('toggle-reservation-form').click();
     const checkIn = page.locator('input[formcontrolname="fechaCheckIn"]');
     const checkOut = page.locator('input[formcontrolname="fechaCheckOut"]');
     const nights = page.locator('input[formcontrolname="cantidadNoches"]');
@@ -1415,6 +1421,7 @@ test.describe('Flujos E2E de reservas y estadías', () => {
 
   test('rechaza un check-in anterior al calendario local en frontend y backend', async ({ page, request }) => {
     await page.goto('/#/dashboard/reservations');
+    await page.getByTestId('toggle-reservation-form').click();
     const ownerTimeZone = await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone);
     const deviceToday = await page.evaluate(() => {
       const now = new Date();
@@ -3326,6 +3333,7 @@ test.describe('Flujos E2E de reservas y estadías', () => {
 
   test('ofrece fechas sin horarios por defecto y propone 13:00 y 10:00 al activarlos', async ({ page }) => {
     await page.goto('/#/dashboard/reservations');
+    await page.getByTestId('toggle-reservation-form').click();
     const checkIn = page.locator('input[formcontrolname="fechaCheckIn"]');
     const checkOut = page.locator('input[formcontrolname="fechaCheckOut"]');
     const includeTimes = page.locator('input[formcontrolname="incluirHorarios"]');
@@ -3375,6 +3383,7 @@ test.describe('Flujos E2E de reservas y estadías', () => {
     const newBooking = createBooking('HorariosNuevos', 5, 1, 1, 0);
 
     await page.goto('/#/dashboard/reservations');
+    await page.getByTestId('toggle-reservation-form').click();
     await page.locator('input[formcontrolname="firstName"]').fill(newBooking.firstName);
     await page.locator('input[formcontrolname="lastName"]').fill(newBooking.lastName);
     await page.locator('input[formcontrolname="documentNumber"]').fill(nextDocumentNumber());
@@ -3439,6 +3448,7 @@ test.describe('Flujos E2E de reservas y estadías', () => {
     const newBooking = createBooking('ReservaCanceladaEnRevision', 5, 1, 1, 0);
 
     await page.goto('/#/dashboard/reservations');
+    await page.getByTestId('toggle-reservation-form').click();
     await page.locator('input[formcontrolname="firstName"]').fill(newBooking.firstName);
     await page.locator('input[formcontrolname="lastName"]').fill(newBooking.lastName);
     await page.locator('input[formcontrolname="documentNumber"]').fill(nextDocumentNumber());
@@ -3520,6 +3530,7 @@ test.describe('Flujos E2E de reservas y estadías', () => {
     expect(existingResponse.status(), await existingResponse.text()).toBe(201);
 
     await page.goto('/#/dashboard/reservations');
+    await page.getByTestId('toggle-reservation-form').click();
     await page.locator('input[formcontrolname="firstName"]').fill('Nueva');
     await page.locator('input[formcontrolname="lastName"]').fill(`Reserva${Date.now()}`);
     await page.locator('input[formcontrolname="documentNumber"]').fill(nextDocumentNumber());
@@ -3597,6 +3608,7 @@ test.describe('Flujos E2E de reservas y estadías', () => {
   test('crea una reserva del mismo día con horarios y cobra una noche completa', async ({ page }) => {
     const sameDay = addDays(baseDate, 4);
     await page.goto('/#/dashboard/reservations');
+    await page.getByTestId('toggle-reservation-form').click();
     await page.locator('input[formcontrolname="firstName"]').fill('Ana');
     await page.locator('input[formcontrolname="lastName"]').fill(`Mismo Día${Date.now()}`);
     await page.locator('input[formcontrolname="documentNumber"]').fill(nextDocumentNumber());
@@ -3631,6 +3643,7 @@ test.describe('Flujos E2E de reservas y estadías', () => {
     const sameDay = addDays(baseDate, 28);
     const checkOutBeforeCheckInMessage = 'Para una reserva del mismo día, la hora de check-out debe ser posterior a la de check-in.';
     await page.goto('/#/dashboard/reservations');
+    await page.getByTestId('toggle-reservation-form').click();
     await page.locator('input[formcontrolname="firstName"]').fill('Ana');
     await page.locator('input[formcontrolname="lastName"]').fill(`HorarioInválido ${Date.now()}`);
     await page.locator('input[formcontrolname="documentNumber"]').fill(nextDocumentNumber());

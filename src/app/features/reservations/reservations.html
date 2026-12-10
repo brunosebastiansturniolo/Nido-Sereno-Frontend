@@ -1,5 +1,8 @@
 <div class="p-4 lg:p-6">
-  <h1 class="text-xl lg:text-2xl font-bold text-gray-800 mb-4 lg:mb-6"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-clipboard"></use></svg> Reservas</h1>
+  <div class="mb-4 flex flex-wrap items-center justify-between gap-3 lg:mb-6">
+    <h1 class="text-xl lg:text-2xl font-bold text-gray-800"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-clipboard"></use></svg> Reservas</h1>
+    <button type="button" data-testid="toggle-reservation-form" (click)="toggleReservationForm()" [disabled]="editingReservationId !== null || savingReservation" [attr.aria-expanded]="showReservationForm || editingReservationId !== null" aria-controls="reservation-form" class="rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60">{{ editingReservationId !== null ? 'Edición activa' : showReservationForm ? 'Cerrar formulario' : 'Cargar reserva' }}</button>
+  </div>
 
   <div *ngIf="showDepartmentConditionConfirmation && departmentConditionToConfirm" class="fixed inset-0 z-[85] flex items-center justify-center bg-black/60 p-4">
     <section role="dialog" aria-modal="true" aria-labelledby="reservation-condition-title" data-testid="reservation-condition-confirmation" class="w-full max-w-lg rounded-xl bg-white p-5 shadow-2xl">
@@ -115,7 +118,8 @@
 
   <!-- Modal de error -->
   <app-error-modal [visible]="showErrorModal" [message]="errorMessage" (closed)="closeErrorModal()"></app-error-modal>
-  <div #reservationForm id="reservation-form" data-testid="reservation-form-panel" [class.border-blue-300]="editingReservationId !== null" [class.ring-2]="editingReservationId !== null" [class.ring-blue-100]="editingReservationId !== null" class="scroll-mt-24 border border-transparent bg-white rounded-xl shadow p-4 lg:p-6 mb-4 lg:mb-6 transition-colors">
+  <p *ngIf="success" class="mb-4 rounded bg-emerald-50 p-2 text-sm text-emerald-700"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-check"></use></svg> {{ success }}</p>
+  <div #reservationForm id="reservation-form" data-testid="reservation-form-panel" [hidden]="!showReservationForm && editingReservationId === null" [class.border-blue-300]="editingReservationId !== null" [class.ring-2]="editingReservationId !== null" [class.ring-blue-100]="editingReservationId !== null" class="scroll-mt-24 border border-transparent bg-white rounded-xl shadow p-4 lg:p-6 mb-4 lg:mb-6 transition-colors">
     <h2 class="text-base lg:text-lg font-semibold text-gray-700 mb-3 lg:mb-4">{{ editingReservationId === null ? 'Crear reserva' : 'Editar reserva' }}</h2>
     <div *ngIf="editingReservationId !== null" role="status" aria-live="polite" class="bg-blue-50 border border-blue-200 rounded-lg p-3 mb-4 text-sm text-blue-900">
       <span class="font-semibold">Modo de edición activo.</span> Estás modificando una reserva existente; guardá los cambios o cancelá la edición.
@@ -229,7 +233,6 @@
         <p *ngIf="getScheduleValidationError()" class="mt-2 text-xs text-red-600">{{ getScheduleValidationError() }}</p>
       </div>
       <div class="md:col-span-3">
-        <p *ngIf="success" class="text-emerald-500 text-sm bg-emerald-50 p-2 rounded mb-2"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-check"></use></svg> {{ success }}</p>
         <div class="flex gap-2">
           <button type="button" (click)="onAutoFill()" class="flex-1 bg-amber-400 hover:bg-amber-500 text-amber-900 font-semibold py-2.5 lg:py-2 rounded-lg transition text-base lg:text-sm"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-dice"></use></svg> Rellenar con ejemplo</button>
           <button type="submit" [disabled]="savingReservation || (createForm.invalid && !getScheduleValidationError()) || depositMinimumExceedsTotal" class="flex-1 bg-emerald-500 hover:bg-emerald-600 disabled:bg-gray-400 text-white font-semibold py-2.5 lg:py-2 rounded-lg transition text-base lg:text-sm">

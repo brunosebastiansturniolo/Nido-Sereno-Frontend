@@ -68,6 +68,23 @@ describe('DepartmentsComponent filters and pause confirmation', () => {
 
   afterEach(() => component.ngOnDestroy());
 
+  it('keeps the department form collapsed until requested', () => {
+    const fixture = TestBed.createComponent(DepartmentsComponent);
+    fixture.detectChanges();
+
+    const panel = fixture.nativeElement.querySelector('[data-testid="department-form-panel"]') as HTMLElement;
+    const toggle = fixture.nativeElement.querySelector('[data-testid="toggle-department-form"]') as HTMLButtonElement;
+    expect(panel.hidden).toBeTrue();
+
+    toggle.click();
+    fixture.detectChanges();
+    expect(panel.hidden).toBeFalse();
+
+    toggle.click();
+    fixture.detectChanges();
+    expect(panel.hidden).toBeTrue();
+  });
+
   it('marks a department ready without removing its manual pause and reminds the owner', () => {
     const pausedDepartment = department(1, 1, false, true, 'CLEANING_REQUIRED');
     const readyDepartment = { ...pausedDepartment, estadoOperativo: 'GOOD' as const };

@@ -55,6 +55,7 @@ export class ReservationsComponent implements OnInit {
   loading = false;
   error = '';
   success = '';
+  showReservationForm = false;
   savingReservation = false;
   showEditSuccessModal = false;
   showErrorModal = false;
@@ -106,6 +107,12 @@ export class ReservationsComponent implements OnInit {
 
   get noDepartments(): boolean {
     return this.departments.length === 0;
+  }
+
+  toggleReservationForm(): void {
+    if (this.editingReservationId !== null || this.savingReservation) return;
+    this.showReservationForm = !this.showReservationForm;
+    if (this.showReservationForm) this.success = '';
   }
 
   get filteredReservations(): ReservationResponse[] {
@@ -607,6 +614,7 @@ export class ReservationsComponent implements OnInit {
         this.savingReservation = false;
         this.success = editingId === null ? 'Reserva creada exitosamente.' : '';
         this.showEditSuccessModal = editingId !== null;
+        this.showReservationForm = false;
         this.createForm.enable({ emitEvent: false });
         this.createForm.reset({
           cantidadPersonas: 1,
@@ -652,6 +660,7 @@ export class ReservationsComponent implements OnInit {
   editReservation(reservation: ReservationResponse): void {
     if (!this.canEditReservation(reservation)) return;
     this.editingReservationId = reservation.id;
+    this.showReservationForm = true;
     this.editingReservation = reservation;
     this.editManualConfirmationApproved = false;
     this.manualEditDepositMinimum = null;
@@ -695,6 +704,7 @@ export class ReservationsComponent implements OnInit {
   cancelEditReservation(): void {
     if (this.editingReservationId === null) return;
     this.editingReservationId = null;
+    this.showReservationForm = false;
     this.editingReservation = null;
     this.approvedAssignmentCondition = null;
     this.closeDepartmentConditionConfirmation();

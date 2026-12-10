@@ -65,6 +65,23 @@ describe('ReservationsComponent', () => {
     expect(component.calculatedTotal).toBe(20000);
   });
 
+  it('keeps the reservation form collapsed until requested', () => {
+    const fixture = TestBed.createComponent(ReservationsComponent);
+    fixture.detectChanges();
+
+    const panel = fixture.nativeElement.querySelector('[data-testid="reservation-form-panel"]') as HTMLElement;
+    const toggle = fixture.nativeElement.querySelector('[data-testid="toggle-reservation-form"]') as HTMLButtonElement;
+    expect(panel.hidden).toBeTrue();
+
+    toggle.click();
+    fixture.detectChanges();
+    expect(panel.hidden).toBeFalse();
+
+    toggle.click();
+    fixture.detectChanges();
+    expect(panel.hidden).toBeTrue();
+  });
+
   it('marks a check-in before the owner device date as invalid and explains the rule', () => {
     const fixture = TestBed.createComponent(ReservationsComponent);
     fixture.detectChanges();
