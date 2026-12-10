@@ -947,6 +947,9 @@ describe('StaysComponent pricing', () => {
 
     const sortButton = fixture.nativeElement.querySelector('[data-testid="sort-stays-check-in"]') as HTMLButtonElement;
     expect(sortButton).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('[data-testid="stay-sort-hint"]')?.textContent).toContain(
+      'Hacé clic en los encabezados ordenables para ordenar por ese criterio.'
+    );
     sortButton.click();
     fixture.detectChanges();
 

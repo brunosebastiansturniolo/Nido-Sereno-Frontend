@@ -869,6 +869,9 @@ describe('ReservationsComponent', () => {
 
     const sortButton = fixture.nativeElement.querySelector('[data-testid="sort-reservations-total"]') as HTMLButtonElement;
     expect(sortButton).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('[data-testid="reservation-sort-hint"]')?.textContent).toContain(
+      'Hacé clic en los encabezados ordenables para ordenar por ese criterio.'
+    );
     sortButton.click();
     fixture.detectChanges();
 

@@ -1173,6 +1173,7 @@
 
     <!-- Vista desktop: tabla -->
     <div *ngIf="!loading && filteredStays.length > 0" class="hidden md:block overflow-x-auto">
+      <p data-testid="stay-sort-hint" class="mb-2 px-3 text-xs text-gray-500">Hacé clic en los encabezados ordenables para ordenar por ese criterio.</p>
       <table class="w-full text-left">
         <thead><tr class="border-b">
           <th class="py-2 px-3 text-sm text-gray-500">Departamento</th>
