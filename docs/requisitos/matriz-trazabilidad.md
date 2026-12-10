@@ -2,6 +2,13 @@
 
 **Estado:** parcial; incluye reservas, estadías, condición operativa, huéspedes y parte de complejos/departamentos. La ejecución global no se considera verde mientras existan fallas abiertas o E2E nuevos sin ejecutar.
 
+## Identidad — activación y reenvío de código
+
+| Requisito | Caso / criterio | Componente o endpoint | Prueba (`TC-*`) | Último resultado | Estado |
+|---|---|---|---|---|---|
+| `REQ-AUT-002` | `UC-AUT-01` / `AC-AUT-002`, `AC-AUT-004` | Frontend: `ActivateComponent`, `AuthService`; backend: `AuthenticationService`, `POST /api/v1/auth/activate-account`, `POST /api/v1/auth/resend-activation`, `GET /api/v1/auth/activation-resend-status`; persistencia: tokens y estado antiabuso de `User`. | `TC-AUT-002-BE`: `ActivationWorkflowTest`, expiración, auto-reenvío único, invalidación del código viejo, cooldown siguiente, secuencia 5/15/30/60 y pausa antiabuso. `TC-AUT-002-E2E`: expiración real HTTP, envío, rechazo de replay y activación del nuevo; `auth.spec.ts` añade feedback simulado. | Backend: `ActivationWorkflowTest` 10/10. UI: `auth.spec.ts` 10/10; E2E de expiración real 1/1; suite global no repetida. | Implementado; pruebas de servicio y extremo a extremo focal aprobadas |
+| `REQ-AUT-003` | `UC-AUT-02` / `AC-AUT-007` | Frontend: `LoginComponent` y `ActivateComponent`; backend: estado/reenvío por email y cooldown progresivo calculado por cuenta. | `TC-AUT-003-FE/E2E`: botón desde ambas pantallas, deshabilitado y contador; `TC-AUT-003-BE`: 5/15/30/60 minutos y respuesta de reintento disponible. | `auth.spec.ts` comprueba ambas interfaces 10/10 con API simulada; `ActivationWorkflowTest` 10/10 cubre progresión y rechazo antes del cooldown; Login y Activar cuenta verifican cooldown inicial real 1/1 cada uno. | Implementación local y pruebas focales aprobadas; reenvíos posteriores no se esperaron en tiempo real |
+
 ## Reservas
 
 | Requisito | Caso / criterio | Componente o endpoint | Prueba (`TC-*`) | Último resultado | Estado |

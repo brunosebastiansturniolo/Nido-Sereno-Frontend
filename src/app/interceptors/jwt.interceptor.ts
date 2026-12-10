@@ -15,7 +15,8 @@ export const jwtInterceptor: HttpInterceptorFn = (req, next) => {
   // No procesar rutas de autenticación: login, registro, activación, refresh
   if (req.url.includes('/authenticate') || req.url.includes('/register') ||
       req.url.includes('/activate-account') || req.url.includes('/refresh-token') ||
-      req.url.includes('/logout')) {
+      req.url.includes('/logout') || req.url.includes('/resend-activation') ||
+      req.url.includes('/activation-resend-status')) {
     return next(req);
   }
 

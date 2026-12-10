@@ -1,4 +1,5 @@
 import { expect, test, type APIRequestContext } from '@playwright/test';
+import { resetSimulatedTime, setSimulatedTime } from './support/test-clock';
 
 const mailDevApi = 'http://127.0.0.1:1081/api/email';
 
@@ -61,7 +62,10 @@ test('registra, activa y recupera la contraseña de una cuenta', async ({ page, 
   )?.[1];
   expect(activationCode, 'El correo debe incluir el código de activación de seis dígitos').toBeDefined();
 
-  await expect(page).toHaveURL(/#\/activate-account$/, { timeout: 10_000 });
+  await expect(page).toHaveURL(/#\/activate-account(?:\?.*)?$/, { timeout: 10_000 });
+  await expect(page.getByLabel('Email de la cuenta')).toHaveValue(email);
+  await expect(page.getByText(/Podés solicitar otro código en 0[45]:\d{2}\./)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Reenviar código de activación' })).toBeDisabled();
   await page.getByPlaceholder('123456').fill(activationCode!);
   await page.getByRole('button', { name: 'Activar cuenta' }).click();
   await expect(page.getByText('¡Cuenta activada exitosamente! Podés iniciar sesión.')).toBeVisible();
@@ -172,6 +176,106 @@ test('registra, activa y recupera la contraseña de una cuenta', async ({ page, 
   await expect(page).toHaveURL(/#\/dashboard/);
 });
 
+test('reenvía y valida un nuevo código cuando el anterior venció', async ({ page, request }) => {
+  test.setTimeout(90_000);
+
+  const unique = Date.now();
+  const bootstrapEmail = `activation-clock-owner-${unique}@nido-sereno.local`;
+  const expiredCodeEmail = `activation-expired-${unique}@nido-sereno.local`;
+  const password = 'E2e-local-Password-123!';
+
+  await page.goto('/#/register');
+  await page.getByPlaceholder('Juan').fill('Clock');
+  await page.getByPlaceholder('Pérez').fill(`Owner${unique}`);
+  await page.getByPlaceholder('tu@email.com').fill(bootstrapEmail);
+  await page.getByPlaceholder('Mínimo 8 caracteres').fill(password);
+  await page.getByPlaceholder('Repetí la contraseña').fill(password);
+  await page.getByRole('button', { name: 'Registrarse' }).click();
+  await expect(page.getByText('¡Registro exitoso! Revisá tu email para activar tu cuenta.')).toBeVisible();
+
+  const bootstrapCode = await getEmail(request, bootstrapEmail);
+  const bootstrapCodeValue = getEmailBody(bootstrapCode).match(
+    /<div class="activation-code">[\s\S]*?<span>(\d{6})<\/span>/i
+  )?.[1];
+  expect(bootstrapCodeValue).toBeDefined();
+  await expect(page).toHaveURL(/#\/activate-account(?:\?.*)?$/, { timeout: 10_000 });
+  await page.getByPlaceholder('123456').fill(bootstrapCodeValue!);
+  await page.getByRole('button', { name: 'Activar cuenta' }).click();
+  await expect(page.getByText('¡Cuenta activada exitosamente! Podés iniciar sesión.')).toBeVisible();
+  await expect(page).toHaveURL(/#\/login$/, { timeout: 10_000 });
+
+  await page.getByPlaceholder('tu@email.com').fill(bootstrapEmail);
+  await page.getByPlaceholder('••••••••').fill(password);
+  await page.getByRole('button', { name: 'Iniciar sesión' }).click();
+  await expect(page).toHaveURL(/#\/dashboard/);
+  const ownerToken = await page.evaluate(() => localStorage.getItem('token'));
+  expect(ownerToken).toBeTruthy();
+  const openMenuButton = page.getByRole('button', { name: 'Abrir menú' });
+  if (await openMenuButton.isVisible()) await openMenuButton.click();
+  await page.getByRole('button', { name: 'Cerrar sesión' }).click();
+  await expect(page).toHaveURL(/#\/login$/);
+
+  const activationTestStart = await resetSimulatedTime(page, request, ownerToken!);
+  await page.goto('/#/register');
+  await page.getByPlaceholder('Juan').fill('Activation');
+  await page.getByPlaceholder('Pérez').fill(`Expired${unique}`);
+  await page.getByPlaceholder('tu@email.com').fill(expiredCodeEmail);
+  await page.getByPlaceholder('Mínimo 8 caracteres').fill(password);
+  await page.getByPlaceholder('Repetí la contraseña').fill(password);
+  await page.getByRole('button', { name: 'Registrarse' }).click();
+  await expect(page.getByText('¡Registro exitoso! Revisá tu email para activar tu cuenta.')).toBeVisible();
+
+  const originalActivationEmail = await getEmail(request, expiredCodeEmail);
+  const originalMessageId = String(originalActivationEmail.id ?? originalActivationEmail._id);
+  const originalCode = getEmailBody(originalActivationEmail).match(
+    /<div class="activation-code">[\s\S]*?<span>(\d{6})<\/span>/i
+  )?.[1];
+  expect(originalCode).toBeDefined();
+  await expect(page).toHaveURL(/#\/activate-account(?:\?.*)?$/, { timeout: 10_000 });
+  await expect(page.getByLabel('Email de la cuenta')).toHaveValue(expiredCodeEmail);
+
+  const expiredInstant = new Date(new Date(activationTestStart).getTime() + 61 * 60 * 1000).toISOString();
+  await setSimulatedTime(page, request, ownerToken!, expiredInstant);
+  const expiredResponsePromise = page.waitForResponse(response =>
+    response.url().endsWith('/auth/activate-account') && response.request().method() === 'POST'
+  );
+  await page.getByPlaceholder('123456').fill(originalCode!);
+  await page.getByRole('button', { name: 'Activar cuenta' }).click();
+  expect((await expiredResponsePromise).status()).toBe(410);
+  await expect(page.getByRole('status')).toContainText('venció');
+  await expect(page.getByRole('status')).toContainText('Enviamos uno nuevo');
+  await expect(page.getByText('Podés solicitar otro código en 15:00.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Reenviar código de activación' })).toBeDisabled();
+
+  const replacementEmail = await getEmail(request, expiredCodeEmail, originalMessageId);
+  const replacementCode = getEmailBody(replacementEmail).match(
+    /<div class="activation-code">[\s\S]*?<span>(\d{6})<\/span>/i
+  )?.[1];
+  expect(replacementCode).toBeDefined();
+
+  const replayResponsePromise = page.waitForResponse(response =>
+    response.url().endsWith('/auth/activate-account') && response.request().method() === 'POST'
+  );
+  await page.getByRole('button', { name: 'Activar cuenta' }).click();
+  expect((await replayResponsePromise).status()).toBe(400);
+  await expect(page.getByRole('alert')).toContainText(/código de activación no coinciden/i);
+  const emailsAfterReplayResponse = await request.get(mailDevApi);
+  const activationMessagesAfterReplay = (await emailsAfterReplayResponse.json()).filter((message: unknown) =>
+    JSON.stringify(message)?.toLowerCase().includes(expiredCodeEmail.toLowerCase())
+  );
+  expect(activationMessagesAfterReplay).toHaveLength(2);
+
+  const finalActivationResponsePromise = page.waitForResponse(response =>
+    response.url().endsWith('/auth/activate-account') && response.request().method() === 'POST'
+  );
+  await page.getByPlaceholder('123456').fill(replacementCode!);
+  await page.getByRole('button', { name: 'Activar cuenta' }).click();
+  expect((await finalActivationResponsePromise).status()).toBe(200);
+  await expect(page.getByText('¡Cuenta activada exitosamente! Podés iniciar sesión.')).toBeVisible();
+  await expect(page).toHaveURL(/#\/login$/, { timeout: 10_000 });
+  await resetSimulatedTime(page, request, ownerToken!);
+});
+
 test('indica cuando un email no está registrado en login', async ({ page }) => {
   await page.goto('/#/login');
   await page.getByPlaceholder('tu@email.com').fill(`no-existe-${Date.now()}@nido-sereno.local`);
@@ -187,7 +291,7 @@ test('indica cuando un email no está registrado en login', async ({ page }) => 
   await expect(page.getByRole('link', { name: 'Crear una cuenta' })).toBeVisible();
 });
 
-test('avisa que la cuenta está pendiente sin reenviar ni redirigir', async ({ page }) => {
+test('avisa que la cuenta está pendiente y ofrece reenvío con cooldown sin redirigir', async ({ page }) => {
   const unique = Date.now();
   const email = `pending-e2e-${unique}@nido-sereno.local`;
   const password = 'E2e-local-Password-123!';
@@ -200,6 +304,7 @@ test('avisa que la cuenta está pendiente sin reenviar ni redirigir', async ({ p
   await page.getByPlaceholder('Repetí la contraseña').fill(password);
   await page.getByRole('button', { name: 'Registrarse' }).click();
   await expect(page.getByText('¡Registro exitoso! Revisá tu email para activar tu cuenta.')).toBeVisible();
+  await expect(page).toHaveURL(/#\/activate-account(?:\?.*)?$/, { timeout: 10_000 });
 
   await page.goto('/#/register');
   await page.getByPlaceholder('Juan').fill('Pending');
@@ -229,7 +334,9 @@ test('avisa que la cuenta está pendiente sin reenviar ni redirigir', async ({ p
   await expect(page.getByText(/cuenta aún no está activada/i)).toBeVisible();
   await expect(page).toHaveURL(/#\/login$/);
   await expect(page.getByRole('link', { name: 'Activar cuenta' })).toBeVisible();
-  await expect(page.getByRole('button', { name: /reenviar|nuevo código/i })).toHaveCount(0);
+  const resendButton = page.getByRole('button', { name: /reenviar en 0[45]:\d{2}/i });
+  await expect(resendButton).toBeDisabled();
+  await expect(page.getByText(/Podés solicitar otro código en 0[45]:\d{2}\./)).toBeVisible();
 });
 
 test('informa cuando el email no existe al pedir recuperación', async ({ page }) => {

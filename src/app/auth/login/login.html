@@ -48,7 +48,23 @@
         <p>{{ error }}</p>
         <a *ngIf="errorAction === 'register'" routerLink="/register" class="font-semibold underline">Crear una cuenta</a>
         <a *ngIf="errorAction === 'forgot-password'" routerLink="/forgot-password" class="font-semibold underline">Recuperar contraseña</a>
-        <a *ngIf="errorAction === 'activate-account'" routerLink="/activate-account" class="font-semibold underline">Ingresar código de activación</a>
+        <a *ngIf="errorAction === 'activate-account'" routerLink="/activate-account" [queryParams]="{ email: loginForm.get('email')?.value }" class="font-semibold underline">Ingresar código de activación</a>
+        <div *ngIf="errorAction === 'activate-account'" class="mt-2 space-y-2">
+          <button
+            type="button"
+            (click)="requestActivationCode()"
+            [disabled]="loginForm.get('email')?.invalid || resendStatusLoading || resendLoading || resendCooldownSeconds > 0"
+            class="font-semibold underline disabled:text-gray-400 disabled:no-underline"
+          >
+            <span *ngIf="resendStatusLoading">Consultando disponibilidad...</span>
+            <span *ngIf="resendLoading">Enviando código...</span>
+            <span *ngIf="!resendStatusLoading && !resendLoading && resendCooldownSeconds === 0">Reenviar código de activación</span>
+            <span *ngIf="!resendStatusLoading && !resendLoading && resendCooldownSeconds > 0">Reenviar en {{ formatCooldown(resendCooldownSeconds) }}</span>
+          </button>
+          <p *ngIf="resendMessage" role="status" class="text-emerald-700">{{ resendMessage }}</p>
+          <p *ngIf="resendError" role="alert" class="text-red-600">{{ resendError }}</p>
+          <p *ngIf="resendCooldownSeconds > 0" class="text-xs text-gray-500">Podés solicitar otro código en {{ formatCooldown(resendCooldownSeconds) }}.</p>
+        </div>
       </div>
 
       <button
@@ -70,7 +86,7 @@
     <div class="space-y-2 text-center text-sm text-gray-500 mt-6">
       <p><a routerLink="/forgot-password" class="text-emerald-500 hover:underline">¿Olvidaste tu contraseña?</a></p>
       <p>¿No tenés cuenta? <a routerLink="/register" class="text-emerald-500 hover:underline">Registrate</a></p>
-      <p>¿No activaste tu cuenta? <a routerLink="/activate-account" class="text-emerald-500 hover:underline">Activar cuenta</a></p>
+      <p>¿No activaste tu cuenta? <a routerLink="/activate-account" [queryParams]="{ email: loginForm.get('email')?.value }" class="text-emerald-500 hover:underline">Activar cuenta</a></p>
     </div>
 
   </div>

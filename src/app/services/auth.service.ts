@@ -21,8 +21,29 @@ export class AuthService {
     return this.http.post<AuthenticationResponse>(`${this.baseUrl}/authenticate`, request);
   }
 
-  activateAccount(token: string): Observable<any> {
-    return this.http.post(`${this.baseUrl}/activate-account`, { token });
+  activateAccount(email: string, token: string): Observable<void> {
+    return this.http.post<void>(`${this.baseUrl}/activate-account`, { email, token });
+  }
+
+  requestActivationResend(email: string): Observable<{ message: string; retryAfterSeconds: number }> {
+    return this.http.post<{ message: string; retryAfterSeconds: number }>(
+      `${this.baseUrl}/resend-activation`,
+      { email }
+    );
+  }
+
+  getActivationStatus(email: string): Observable<{ resendCooldownSeconds: number; verificationCooldownSeconds: number }> {
+    return this.http.get<{ resendCooldownSeconds: number; verificationCooldownSeconds: number }>(
+      `${this.baseUrl}/activation-resend-status`,
+      { params: { email } }
+    );
+  }
+
+  getRetryAfterSeconds(error: unknown): number {
+    const body = (error as { error?: unknown })?.error;
+    if (typeof body !== 'object' || body === null) return 0;
+    const value = (body as { retryAfterSeconds?: unknown }).retryAfterSeconds;
+    return typeof value === 'number' && Number.isFinite(value) ? Math.max(0, value) : 0;
   }
 
   requestPasswordReset(email: string): Observable<{ message: string }> {
@@ -35,11 +56,13 @@ export class AuthService {
       ? body as {
           businessErrorCode?: number;
           detail?: string;
+          errorCode?: string;
           error?: string;
           message?: string;
         }
       : undefined;
 
+    if (response?.errorCode) return response.errorCode;
     if (response?.businessErrorCode === 303) return 'ACCOUNT_DISABLED';
     if (response?.businessErrorCode === 302) return 'ACCOUNT_LOCKED';
     if (response?.businessErrorCode === 304) return 'INVALID_PASSWORD';

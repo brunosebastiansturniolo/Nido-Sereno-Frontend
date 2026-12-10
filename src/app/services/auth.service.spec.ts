@@ -75,5 +75,41 @@ describe('AuthService', () => {
       .toBe('ACCOUNT_DISABLED');
     expect(service.getAuthErrorCode({ error: { businessErrorCode: 302 } }))
       .toBe('ACCOUNT_LOCKED');
+    expect(service.getAuthErrorCode({ error: { errorCode: 'ACTIVATION_CODE_EXPIRED' } }))
+      .toBe('ACTIVATION_CODE_EXPIRED');
+  });
+
+  it('sends the account email with its activation code', () => {
+    service.activateAccount('owner@example.com', '123456').subscribe();
+
+    const request = httpTestingController.expectOne(`${environment.apiUrl}/auth/activate-account`);
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual({ email: 'owner@example.com', token: '123456' });
+    request.flush(null);
+  });
+
+  it('requests activation resend and cooldown status from the API', () => {
+    service.getActivationStatus('owner@example.com').subscribe(status => {
+      expect(status).toEqual({ resendCooldownSeconds: 300, verificationCooldownSeconds: 0 });
+    });
+    const statusRequest = httpTestingController.expectOne(
+      request => request.url === `${environment.apiUrl}/auth/activation-resend-status`
+    );
+    expect(statusRequest.request.method).toBe('GET');
+    expect(statusRequest.request.params.get('email')).toBe('owner@example.com');
+    statusRequest.flush({ resendCooldownSeconds: 300, verificationCooldownSeconds: 0 });
+
+    service.requestActivationResend('owner@example.com').subscribe(response => {
+      expect(response.retryAfterSeconds).toBe(900);
+    });
+    const resendRequest = httpTestingController.expectOne(`${environment.apiUrl}/auth/resend-activation`);
+    expect(resendRequest.request.method).toBe('POST');
+    expect(resendRequest.request.body).toEqual({ email: 'owner@example.com' });
+    resendRequest.flush({ message: 'Enviamos un nuevo código.', retryAfterSeconds: 900 });
+  });
+
+  it('reads the retry delay from structured activation errors', () => {
+    expect(service.getRetryAfterSeconds({ error: { retryAfterSeconds: 900 } })).toBe(900);
+    expect(service.getRetryAfterSeconds({ error: { retryAfterSeconds: '900' } })).toBe(0);
   });
 });

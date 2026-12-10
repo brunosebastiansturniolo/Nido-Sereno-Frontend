@@ -67,7 +67,7 @@ export class RegisterComponent {
         this.success = '¡Registro exitoso! Revisá tu email para activar tu cuenta.';
         this.registerForm.reset();
         this.loading = false;
-        setTimeout(() => this.router.navigate(['/activate-account']), 3000);
+        setTimeout(() => this.router.navigate(['/activate-account'], { queryParams: { email: request.email } }), 3000);
       },
       error: (err) => {
         if (err.status === 409) {
