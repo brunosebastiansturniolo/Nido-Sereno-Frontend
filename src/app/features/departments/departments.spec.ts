@@ -260,14 +260,38 @@ describe('DepartmentsComponent filters and pause confirmation', () => {
     fixture.componentInstance.onSubmit();
     fixture.detectChanges();
 
-    const dialog = fixture.nativeElement.querySelector('[role="dialog"][aria-labelledby="department-updated-title"]');
+    const dialog = fixture.nativeElement.querySelector('[role="dialog"][aria-labelledby="department-success-title"]');
     expect(updateDepartment).toHaveBeenCalledWith(1, jasmine.any(Object));
     expect(dialog?.textContent).toContain('Departamento actualizado con éxito');
     expect(fixture.nativeElement.textContent).not.toContain('Departamento actualizado exitosamente.');
 
     (dialog.querySelector('button') as HTMLButtonElement).click();
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('[aria-labelledby="department-updated-title"]')).toBeNull();
+    expect(fixture.nativeElement.querySelector('[aria-labelledby="department-success-title"]')).toBeNull();
+  });
+
+  it('confirms a department creation with an accessible success dialog', () => {
+    const fixture = TestBed.createComponent(DepartmentsComponent);
+    const departmentService = TestBed.inject(DepartmentService);
+    const createDepartment = spyOn(departmentService, 'createDepartment').and.returnValue(of({} as DepartmentResponse));
+    fixture.detectChanges();
+    fixture.componentInstance.createForm.patchValue({
+      nombre: 'Departamento nuevo',
+      numeroHabitaciones: 2,
+      precioPorNoche: 100,
+      porcentajeSeniaRequerida: 0,
+      montoSeniaRequerida: 0,
+      tamañoM2: 50,
+      complexId: 1
+    } as any);
+
+    fixture.componentInstance.onSubmit();
+    fixture.detectChanges();
+
+    const dialog = fixture.nativeElement.querySelector('[role="dialog"][aria-labelledby="department-success-title"]');
+    expect(createDepartment).toHaveBeenCalledWith(jasmine.any(Object));
+    expect(dialog?.textContent).toContain('Departamento creado con éxito');
+    expect(fixture.nativeElement.textContent).not.toContain('Departamento creado exitosamente.');
   });
 
   it('keeps percentage and fixed deposit configuration separate and reports the fixed amount as a night-price percentage', () => {

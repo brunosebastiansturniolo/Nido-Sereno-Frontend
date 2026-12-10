@@ -44,7 +44,8 @@ export class DepartmentsComponent implements OnInit, OnDestroy {
   error = '';
   success = '';
   showErrorModal = false;
-  showDepartmentUpdatedModal = false;
+  showDepartmentSuccessModal = false;
+  departmentSuccessAction: 'created' | 'updated' = 'created';
   errorMessage = '';
   editingDepartmentId: number | null = null;
   showPauseConfirmation = false;
@@ -347,8 +348,9 @@ export class DepartmentsComponent implements OnInit, OnDestroy {
     saveRequest.subscribe({
       next: () => {
         const wasEditing = this.editingDepartmentId !== null;
-        this.success = wasEditing ? '' : 'Departamento creado exitosamente.';
-        this.showDepartmentUpdatedModal = wasEditing;
+        this.success = '';
+        this.departmentSuccessAction = wasEditing ? 'updated' : 'created';
+        this.showDepartmentSuccessModal = true;
         this.loadDepartments();
         this.cancelEdit();
       },
@@ -360,8 +362,8 @@ export class DepartmentsComponent implements OnInit, OnDestroy {
     });
   }
 
-  closeDepartmentUpdatedModal(): void {
-    this.showDepartmentUpdatedModal = false;
+  closeDepartmentSuccessModal(): void {
+    this.showDepartmentSuccessModal = false;
   }
 
   onEdit(department: DepartmentResponse): void {
