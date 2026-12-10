@@ -989,6 +989,11 @@ export class ReservationsComponent implements OnInit {
       && reservation.fechaCheckIn <= form.fechaCheckOut
     );
     if (candidates.length === 0 && !activeStay) return false;
+    const overlapsByFullDays = candidates.some(reservation =>
+      reservation.fechaCheckIn < form.fechaCheckOut
+      && form.fechaCheckIn < reservation.fechaCheckOut
+    );
+    if (overlapsByFullDays) return false;
 
     this.availabilityActiveStay = activeStay || null;
     const reservationsToReview = activeStay && !candidates.some(item => item.id === activeStay.id)

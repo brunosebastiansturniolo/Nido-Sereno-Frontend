@@ -138,6 +138,12 @@ export class StaysComponent implements OnInit {
     return getCurrentLocalDateTimeString();
   }
 
+  getRetroactiveMaxDate(daysAgo = 1): string {
+    const date = new Date(`${getCurrentLocalDateString()}T00:00:00`);
+    date.setDate(date.getDate() - daysAgo);
+    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+  }
+
   onExistingCheckInDateChange(): void {
     this.checkInDateBusinessError = '';
     this.retroactiveCheckInAcknowledged = false;
@@ -685,8 +691,8 @@ export class StaysComponent implements OnInit {
 
     this.retroactiveForm = this.fb.group({
       departmentId: [null, [Validators.required]],
-      fechaCheckIn: ['', [Validators.required]],
-      fechaCheckOut: ['', [Validators.required]],
+      fechaCheckIn: ['', [Validators.required, (control: AbstractControl) => this.retroactiveCheckInDateNotPast(control)]],
+      fechaCheckOut: ['', [Validators.required, (control: AbstractControl) => this.retroactiveDateNotPast(control)]],
       cantidadNoches: [null, [Validators.min(1)]],
       cantidadPersonas: [1, [Validators.required, Validators.min(1)]],
       cantidadVehiculos: [0, [Validators.min(0)]],
@@ -1777,21 +1783,13 @@ export class StaysComponent implements OnInit {
 
   onCreateRetroactive(): void {
     if (this.isSubmittingRetroactiveStay) return;
+    this.retroactiveForm.get('fechaCheckIn')?.updateValueAndValidity();
+    this.retroactiveForm.get('fechaCheckOut')?.updateValueAndValidity();
     if (this.retroactiveForm.invalid) {
       this.retroactiveForm.markAllAsTouched();
       return;
     }
     const formValue = this.retroactiveForm.value;
-
-    // Validar que la fecha de check-out no sea posterior a la fecha actual
-    const today = new Date();
-    today.setHours(23, 59, 59, 999);
-    const checkOutDate = new Date(formValue.fechaCheckOut);
-    if (checkOutDate > today) {
-      this.errorMessage = 'No se pueden cargar estadías retroactivas con fecha de check-out en el futuro.';
-      this.showErrorModal = true;
-      return;
-    }
 
     const request: RetroactiveStayRequest = {
       departmentId: formValue.departmentId,
@@ -1854,6 +1852,16 @@ export class StaysComponent implements OnInit {
     const checkIn = this.retroactiveForm.get('fechaCheckIn')?.value;
     if (!checkIn) return '';
     return addNightsToDate(checkIn, 1);
+  }
+
+  private retroactiveDateNotPast(control: AbstractControl): ValidationErrors | null {
+    const value = control.value as string | null;
+    return value && value >= getCurrentLocalDateString() ? { notPast: true } : null;
+  }
+
+  private retroactiveCheckInDateNotPast(control: AbstractControl): ValidationErrors | null {
+    const value = control.value as string | null;
+    return value && value > this.getRetroactiveMaxDate(2) ? { notPast: true } : null;
   }
 
   /**

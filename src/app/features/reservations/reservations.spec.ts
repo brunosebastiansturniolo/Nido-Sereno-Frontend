@@ -966,6 +966,28 @@ describe('ReservationsComponent', () => {
     expect(component.availabilityHasMissingTimes).toBeTrue();
   });
 
+  it('does not open the availability review when reservations overlap for full days', () => {
+    const today = getCurrentLocalDateString();
+    component.reservations = [{
+      id: 1,
+      firstName: 'Carla',
+      lastName: 'Méndez',
+      fechaCheckIn: addNightsToDate(today, 1),
+      fechaCheckOut: addNightsToDate(today, 4),
+      departmentId: 5,
+      estado: 'PENDING'
+    } as ReservationResponse];
+    component.createForm.patchValue({
+      departmentId: 5,
+      fechaCheckIn: addNightsToDate(today, 2),
+      fechaCheckOut: addNightsToDate(today, 5),
+      incluirHorarios: false
+    });
+
+    expect(component.checkReservationAvailability()).toBeFalse();
+    expect(component.showAvailabilityModal).toBeFalse();
+  });
+
   it('allows a new arrival after an active stay checkout on the same day without requiring the old arrival hour', () => {
     const today = getCurrentLocalDateString();
     const checkoutDate = addNightsToDate(today, 2);

@@ -989,6 +989,26 @@ describe('StaysComponent pricing', () => {
     expect(component.staySortDirection).toBe('asc');
   });
 
+  it('shows the planned check-out for in-progress stays on desktop and mobile', () => {
+    component.isCheckInView = false;
+    component.stays = [{
+      id: 8,
+      departmentId: 9,
+      status: 'IN_PROGRESS',
+      fechaHoraCheckInReal: '2025-03-01T10:00',
+      fechaCheckOutPlaneada: '2025-03-05',
+      tenants: []
+    }] as StayResponse[];
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('thead').textContent).toContain('Check-out planeado');
+    const plannedCheckoutCells = fixture.nativeElement.querySelectorAll('[data-testid="stay-planned-checkout"]');
+    expect(plannedCheckoutCells.length).toBe(2);
+    plannedCheckoutCells.forEach((cell: HTMLElement) => {
+      expect(cell.textContent).toContain(component.formatDate('2025-03-05'));
+    });
+  });
+
   it('sorts stays by net paid amount and keeps unknown historical amounts last', () => {
     component.stays = [
       { id: 1, departmentId: 9, status: 'COMPLETED', reservationId: 1, montoPagadoReserva: 300, montoSeniaDevueltaReserva: 100 },
@@ -1026,6 +1046,33 @@ describe('StaysComponent pricing', () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelector('[data-testid="retroactive-stay-success-dialog"]')).not.toBeNull();
+  });
+
+  it('requires a past retroactive check-in while allowing a check-out today or in the future', () => {
+    component.checkInMode = 'retroactive';
+    fixture.detectChanges();
+    const today = getCurrentLocalDateString();
+    const tomorrow = addNightsToDate(today, 1);
+    const yesterdayDate = new Date(`${today}T00:00:00`);
+    yesterdayDate.setDate(yesterdayDate.getDate() - 1);
+    const yesterday = `${yesterdayDate.getFullYear()}-${String(yesterdayDate.getMonth() + 1).padStart(2, '0')}-${String(yesterdayDate.getDate()).padStart(2, '0')}`;
+    const dayBeforeYesterdayDate = new Date(yesterdayDate);
+    dayBeforeYesterdayDate.setDate(dayBeforeYesterdayDate.getDate() - 1);
+    const dayBeforeYesterday = `${dayBeforeYesterdayDate.getFullYear()}-${String(dayBeforeYesterdayDate.getMonth() + 1).padStart(2, '0')}-${String(dayBeforeYesterdayDate.getDate()).padStart(2, '0')}`;
+
+    expect((fixture.nativeElement.querySelector('[formcontrolname="fechaCheckIn"]') as HTMLInputElement).max).toBe(yesterday);
+    expect((fixture.nativeElement.querySelector('[formcontrolname="fechaCheckOut"]') as HTMLInputElement).max).toBe('');
+
+    component.retroactiveForm.patchValue({ fechaCheckIn: today, fechaCheckOut: tomorrow });
+    expect(component.retroactiveForm.get('fechaCheckIn')?.hasError('notPast')).toBeTrue();
+    expect(component.retroactiveForm.get('fechaCheckOut')?.hasError('notPast')).toBeFalse();
+
+    component.retroactiveForm.patchValue({ fechaCheckIn: yesterday, fechaCheckOut: tomorrow });
+    expect(component.retroactiveForm.get('fechaCheckIn')?.hasError('notPast')).toBeFalse();
+    expect(component.retroactiveForm.get('fechaCheckOut')?.hasError('notPast')).toBeFalse();
+
+    component.retroactiveForm.patchValue({ fechaCheckIn: tomorrow, fechaCheckOut: addNightsToDate(tomorrow, 1) });
+    expect(component.retroactiveForm.get('fechaCheckIn')?.hasError('notPast')).toBeTrue();
   });
 
   it('updates the accumulated payment amount for a closed retroactive stay', () => {
