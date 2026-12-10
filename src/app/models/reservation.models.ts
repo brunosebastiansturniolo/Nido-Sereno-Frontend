@@ -54,3 +54,7 @@ export interface ReservationResponse {
   enEstadia: boolean;
   estadoDepartamentoAceptado?: DepartmentCondition | null;
 }
+
+export interface ReservationCheckoutScheduleRequest {
+  horaCheckOutPlaneada: string;
+}

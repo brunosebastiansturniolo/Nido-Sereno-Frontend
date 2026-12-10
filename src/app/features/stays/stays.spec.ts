@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FormBuilder } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
-import { of } from 'rxjs';
+import { of, Subject } from 'rxjs';
 import { DepartmentService } from '../../services/department.service';
 import { ReservationService } from '../../services/reservation.service';
 import { ReservationResponse } from '../../models/reservation.models';
@@ -206,6 +206,26 @@ describe('StaysComponent pricing', () => {
     expect(component.pendingEarlyCheckInRequest).toBeNull();
   });
 
+  it('prevents submitting the same check-in again while the first request is pending', () => {
+    const request = { reservationId: 7, fechaHoraCheckInReal: '2025-01-10T15:00' } as CheckInRequest;
+    const response = new Subject<StayResponse>();
+    const checkIn = spyOn(TestBed.inject(StayService), 'checkInFromReservation').and.returnValue(response);
+    component.checkInMode = 'existing';
+
+    component.executeCheckInFromReservation(request);
+    fixture.detectChanges();
+    component.executeCheckInFromReservation(request);
+
+    expect(checkIn).toHaveBeenCalledTimes(1);
+    expect(fixture.nativeElement.textContent).toContain('Realizando check-in…');
+    expect(fixture.nativeElement.querySelector('[data-testid="existing-checkin-submit"]')?.disabled).toBeTrue();
+
+    response.next({} as StayResponse);
+    fixture.detectChanges();
+    expect(component.showCheckInSuccessModal).toBeTrue();
+    expect(fixture.nativeElement.textContent).not.toContain('Realizando check-in…');
+  });
+
   it('shows the nearest overlapping reservation as soon as the early check-in time is entered', () => {
     const checkInDate = getCurrentLocalDateString();
     const nextDate = addNightsToDate(checkInDate, 1);
@@ -372,7 +392,8 @@ describe('StaysComponent pricing', () => {
     });
     component.existingForm.patchValue({
       fechaHoraCheckInReal: getCurrentLocalDateTimeString(),
-      montoPagadoEnCheckIn: 0
+      montoPagadoEnCheckIn: 0,
+      estadoDepartamentoAlIngreso: 'GOOD'
     });
     const checkIn = spyOn(TestBed.inject(StayService), 'checkInFromReservation').and.returnValue(of({} as StayResponse));
 
@@ -380,6 +401,44 @@ describe('StaysComponent pricing', () => {
 
     expect(component.checkInDateBusinessError).toContain('reserva está desatendida');
     expect(checkIn).not.toHaveBeenCalled();
+  });
+
+  it('shows an error modal when check-in is submitted without a delivery condition', () => {
+    const today = getCurrentLocalDateString();
+    const reservation = {
+      id: 21,
+      estado: 'PENDING',
+      fechaCheckIn: today,
+      cantidadPersonas: 1,
+      precioTotal: 10000,
+      montoSenia: 0
+    } as ReservationResponse;
+    component.reservations = [reservation];
+    component.existingForm.get('reservationId')?.setValue(reservation.id);
+    component.existingTenants.at(0).patchValue({
+      documentNumber: '12345678',
+      firstName: 'Ana',
+      lastName: 'Pérez',
+      phoneNumber: '11111111'
+    });
+    component.existingForm.patchValue({
+      fechaHoraCheckInReal: getCurrentLocalDateTimeString(),
+      montoPagadoEnCheckIn: 0
+    });
+    expect(component.existingForm.get('estadoDepartamentoAlIngreso')?.hasError('required')).toBeTrue();
+    expect(component.hasEarlyCheckInScheduleBlock).toBeFalse();
+    const stayService = TestBed.inject(StayService);
+    const checkInFromReservation = spyOn(stayService, 'checkInFromReservation').and.returnValue(of({} as StayResponse));
+    const retroactiveCheckIn = spyOn(stayService, 'retroactiveCheckInFromReservation').and.returnValue(of({} as StayResponse));
+
+    component.onCheckInFromReservation();
+    fixture.detectChanges();
+
+    expect(component.showErrorModal).toBeTrue();
+    expect(component.errorMessage).toContain('condición');
+    expect(fixture.nativeElement.querySelector('[aria-labelledby="error-modal-title"]')).not.toBeNull();
+    expect(checkInFromReservation).not.toHaveBeenCalled();
+    expect(retroactiveCheckIn).not.toHaveBeenCalled();
   });
 
   it('confirms an old arrival as retroactive and links it through the reservation endpoint', () => {

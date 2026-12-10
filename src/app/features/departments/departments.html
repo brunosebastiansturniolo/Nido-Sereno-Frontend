@@ -26,7 +26,7 @@
       </div>
       <p *ngIf="upcomingReservations.length === 0" class="text-sm text-gray-600 mb-4">No hay reservas futuras vigentes para este departamento.</p>
       <div class="flex gap-2">
-        <button type="button" (click)="confirmPause()" [disabled]="departmentActionInProgressId !== null" class="flex-1 bg-amber-500 hover:bg-amber-600 disabled:bg-gray-400 text-white font-semibold py-2 rounded-lg">Confirmar pausa</button>
+        <button type="button" (click)="confirmPause()" [disabled]="departmentActionInProgressId !== null" class="flex-1 bg-amber-500 hover:bg-amber-600 disabled:bg-gray-400 text-white font-semibold py-2 rounded-lg"><span *ngIf="departmentActionInProgressId !== null" class="mr-2 inline-block size-4 animate-spin rounded-full border-2 border-white/40 border-t-white" aria-hidden="true"></span>{{ departmentActionInProgressId !== null ? 'Procesando…' : 'Confirmar pausa' }}</button>
         <button type="button" (click)="closePauseConfirmation()" [disabled]="departmentActionInProgressId !== null" class="px-5 bg-gray-200 hover:bg-gray-300 disabled:opacity-50 text-gray-700 font-semibold py-2 rounded-lg">Cancelar</button>
       </div>
     </div>
@@ -105,9 +105,9 @@
       <label class="flex items-center gap-2"><input type="checkbox" formControlName="tieneWifi" class="w-4 h-4" /> WiFi</label>
       <label class="flex items-center gap-2"><input type="checkbox" formControlName="tienePileta" class="w-4 h-4" /> Pileta</label>
       <div class="md:col-span-3 flex gap-2">
-        <button type="button" (click)="onAutoFill()" class="flex-1 bg-amber-400 hover:bg-amber-500 text-amber-900 font-semibold py-2.5 lg:py-2 rounded-lg transition text-base lg:text-sm"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-dice"></use></svg> Rellenar con ejemplo</button>
-        <button type="submit" class="flex-1 bg-emerald-500 hover:bg-emerald-600 text-white py-2.5 lg:py-2 rounded-lg text-base lg:text-sm">{{ editingDepartmentId === null ? 'Crear departamento' : 'Guardar cambios' }}</button>
-        <button *ngIf="editingDepartmentId !== null" type="button" (click)="cancelEdit()" class="flex-1 bg-gray-200 hover:bg-gray-300 text-gray-700 py-2.5 lg:py-2 rounded-lg text-base lg:text-sm">Cancelar edición</button>
+        <button type="button" (click)="onAutoFill()" [disabled]="savingDepartment" class="flex-1 bg-amber-400 hover:bg-amber-500 text-amber-900 font-semibold py-2.5 lg:py-2 rounded-lg transition text-base lg:text-sm disabled:opacity-50"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-dice"></use></svg> Rellenar con ejemplo</button>
+        <button type="submit" [disabled]="savingDepartment" class="flex-1 bg-emerald-500 hover:bg-emerald-600 text-white py-2.5 lg:py-2 rounded-lg text-base lg:text-sm disabled:cursor-wait disabled:opacity-60"><span *ngIf="savingDepartment" class="mr-2 inline-block size-4 animate-spin rounded-full border-2 border-white/40 border-t-white" aria-hidden="true"></span>{{ savingDepartment ? 'Guardando departamento…' : editingDepartmentId === null ? 'Crear departamento' : 'Guardar cambios' }}</button>
+        <button *ngIf="editingDepartmentId !== null" type="button" (click)="cancelEdit()" [disabled]="savingDepartment" class="flex-1 bg-gray-200 hover:bg-gray-300 disabled:opacity-50 text-gray-700 py-2.5 lg:py-2 rounded-lg text-base lg:text-sm">Cancelar edición</button>
       </div>
     </form>
   </div>
@@ -181,11 +181,11 @@
         </div>
         <p *ngIf="d.pausado && d.estadoOperativo === 'GOOD'" role="status" class="mt-2 text-xs text-amber-800">La unidad está lista, pero sigue pausada; reactivala por separado para aceptar nuevas reservas.</p>
         <div class="flex gap-2 mt-3">
-          <button type="button" (click)="onEdit(d)" class="flex-1 text-sm text-emerald-700 border border-emerald-200 rounded-lg py-2 hover:bg-emerald-50">Editar</button>
-          <button *ngIf="d.estadoOperativo !== 'GOOD'" type="button" (click)="markDepartmentReady(d)" [disabled]="departmentActionInProgressId === d.id" class="flex-1 text-sm text-emerald-700 border border-emerald-200 rounded-lg py-2 hover:bg-emerald-50 disabled:opacity-50">Marcar listo</button>
-          <button *ngIf="!d.pausado" type="button" (click)="openPauseConfirmation(d)" [disabled]="isDepartmentOccupied(d) || departmentActionInProgressId === d.id" [title]="isDepartmentOccupied(d) ? 'No se puede pausar: hay inquilinos en estadía.' : 'Pausar departamento'" class="flex-1 text-sm text-amber-700 border border-amber-200 rounded-lg py-2 hover:bg-amber-50 disabled:opacity-50">Pausar</button>
-          <button *ngIf="d.pausado" type="button" (click)="resumeDepartment(d)" [disabled]="departmentActionInProgressId === d.id" class="flex-1 text-sm text-blue-700 border border-blue-200 rounded-lg py-2 hover:bg-blue-50 disabled:opacity-50">Reactivar</button>
-          <button type="button" (click)="onDelete(d)" class="flex-1 text-sm text-red-700 border border-red-200 rounded-lg py-2 hover:bg-red-50">Eliminar</button>
+          <button type="button" (click)="onEdit(d)" [disabled]="departmentActionInProgressId !== null || savingDepartment" class="flex-1 text-sm text-emerald-700 border border-emerald-200 rounded-lg py-2 hover:bg-emerald-50 disabled:opacity-50">Editar</button>
+          <button *ngIf="d.estadoOperativo !== 'GOOD'" type="button" (click)="markDepartmentReady(d)" [disabled]="departmentActionInProgressId !== null || savingDepartment" class="flex-1 text-sm text-emerald-700 border border-emerald-200 rounded-lg py-2 hover:bg-emerald-50 disabled:opacity-50"><span *ngIf="departmentActionInProgressId === d.id" class="mr-1 inline-block size-3 animate-spin rounded-full border-2 border-emerald-700/40 border-t-emerald-700" aria-hidden="true"></span>{{ departmentActionInProgressId === d.id ? 'Procesando…' : 'Marcar listo' }}</button>
+          <button *ngIf="!d.pausado" type="button" (click)="openPauseConfirmation(d)" [disabled]="isDepartmentOccupied(d) || departmentActionInProgressId !== null || savingDepartment" [title]="isDepartmentOccupied(d) ? 'No se puede pausar: hay inquilinos en estadía.' : 'Pausar departamento'" class="flex-1 text-sm text-amber-700 border border-amber-200 rounded-lg py-2 hover:bg-amber-50 disabled:opacity-50">Pausar</button>
+          <button *ngIf="d.pausado" type="button" (click)="resumeDepartment(d)" [disabled]="departmentActionInProgressId !== null || savingDepartment" class="flex-1 text-sm text-blue-700 border border-blue-200 rounded-lg py-2 hover:bg-blue-50 disabled:opacity-50"><span *ngIf="departmentActionInProgressId === d.id" class="mr-1 inline-block size-3 animate-spin rounded-full border-2 border-blue-700/40 border-t-blue-700" aria-hidden="true"></span>{{ departmentActionInProgressId === d.id ? 'Procesando…' : 'Reactivar' }}</button>
+          <button type="button" (click)="onDelete(d)" [disabled]="departmentActionInProgressId !== null || savingDepartment" class="flex-1 text-sm text-red-700 border border-red-200 rounded-lg py-2 hover:bg-red-50 disabled:opacity-50"><span *ngIf="departmentActionInProgressId === d.id" class="mr-1 inline-block size-3 animate-spin rounded-full border-2 border-red-700/40 border-t-red-700" aria-hidden="true"></span>{{ departmentActionInProgressId === d.id ? 'Procesando…' : 'Eliminar' }}</button>
         </div>
       </div>
     </div>
@@ -232,11 +232,11 @@
             </td>
             <td class="py-2 px-3 text-sm">
               <div class="flex gap-2">
-                <button type="button" (click)="onEdit(d)" class="text-emerald-700 hover:underline">Editar</button>
-                <button *ngIf="d.estadoOperativo !== 'GOOD'" type="button" (click)="markDepartmentReady(d)" [disabled]="departmentActionInProgressId === d.id" class="text-emerald-700 hover:underline disabled:opacity-50">Marcar listo</button>
-                <button *ngIf="!d.pausado" type="button" (click)="openPauseConfirmation(d)" [disabled]="isDepartmentOccupied(d) || departmentActionInProgressId === d.id" [title]="isDepartmentOccupied(d) ? 'No se puede pausar: hay inquilinos en estadía.' : 'Pausar departamento'" class="text-amber-700 hover:underline disabled:opacity-50">Pausar</button>
-                <button *ngIf="d.pausado" type="button" (click)="resumeDepartment(d)" [disabled]="departmentActionInProgressId === d.id" class="text-blue-700 hover:underline disabled:opacity-50">Reactivar</button>
-                <button type="button" (click)="onDelete(d)" class="text-red-700 hover:underline">Eliminar</button>
+                <button type="button" (click)="onEdit(d)" [disabled]="departmentActionInProgressId !== null || savingDepartment" class="text-emerald-700 hover:underline disabled:opacity-50">Editar</button>
+                <button *ngIf="d.estadoOperativo !== 'GOOD'" type="button" (click)="markDepartmentReady(d)" [disabled]="departmentActionInProgressId !== null || savingDepartment" class="text-emerald-700 hover:underline disabled:opacity-50">{{ departmentActionInProgressId === d.id ? 'Procesando…' : 'Marcar listo' }}</button>
+                <button *ngIf="!d.pausado" type="button" (click)="openPauseConfirmation(d)" [disabled]="isDepartmentOccupied(d) || departmentActionInProgressId !== null || savingDepartment" [title]="isDepartmentOccupied(d) ? 'No se puede pausar: hay inquilinos en estadía.' : 'Pausar departamento'" class="text-amber-700 hover:underline disabled:opacity-50">Pausar</button>
+                <button *ngIf="d.pausado" type="button" (click)="resumeDepartment(d)" [disabled]="departmentActionInProgressId !== null || savingDepartment" class="text-blue-700 hover:underline disabled:opacity-50">{{ departmentActionInProgressId === d.id ? 'Procesando…' : 'Reactivar' }}</button>
+                <button type="button" (click)="onDelete(d)" [disabled]="departmentActionInProgressId !== null || savingDepartment" class="text-red-700 hover:underline disabled:opacity-50">{{ departmentActionInProgressId === d.id ? 'Procesando…' : 'Eliminar' }}</button>
               </div>
             </td>
           </tr>

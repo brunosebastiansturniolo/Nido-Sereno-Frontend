@@ -46,6 +46,7 @@ export class DepartmentsComponent implements OnInit, OnDestroy {
   showErrorModal = false;
   showDepartmentSuccessModal = false;
   departmentSuccessAction: 'created' | 'updated' = 'created';
+  savingDepartment = false;
   errorMessage = '';
   editingDepartmentId: number | null = null;
   showPauseConfirmation = false;
@@ -258,7 +259,7 @@ export class DepartmentsComponent implements OnInit, OnDestroy {
   }
 
   confirmPause(): void {
-    if (!this.pauseTarget || this.departmentActionInProgressId !== null) return;
+    if (!this.pauseTarget || this.departmentActionInProgressId !== null || this.savingDepartment) return;
     const department = this.pauseTarget;
     this.departmentActionInProgressId = department.id;
     this.deptService.pauseDepartment(department.id).subscribe({
@@ -278,7 +279,7 @@ export class DepartmentsComponent implements OnInit, OnDestroy {
   }
 
   resumeDepartment(department: DepartmentResponse): void {
-    if (this.departmentActionInProgressId !== null) return;
+    if (this.departmentActionInProgressId !== null || this.savingDepartment) return;
     this.departmentActionInProgressId = department.id;
     this.deptService.resumeDepartment(department.id).subscribe({
       next: updatedDepartment => {
@@ -295,7 +296,7 @@ export class DepartmentsComponent implements OnInit, OnDestroy {
   }
 
   markDepartmentReady(department: DepartmentResponse): void {
-    if (department.estadoOperativo === 'GOOD' || this.departmentActionInProgressId !== null) return;
+    if (department.estadoOperativo === 'GOOD' || this.departmentActionInProgressId !== null || this.savingDepartment) return;
     this.departmentActionInProgressId = department.id;
     this.deptService.markReady(department.id).subscribe({
       next: updatedDepartment => {
@@ -318,6 +319,7 @@ export class DepartmentsComponent implements OnInit, OnDestroy {
   }
 
   onSubmit(): void {
+    if (this.savingDepartment || this.departmentActionInProgressId !== null) return;
     if (this.createForm.invalid) {
       this.createForm.markAllAsTouched();
       return;
@@ -341,12 +343,14 @@ export class DepartmentsComponent implements OnInit, OnDestroy {
     };
     this.error = '';
     this.success = '';
+    this.savingDepartment = true;
     const saveRequest = this.editingDepartmentId === null
       ? this.deptService.createDepartment(request)
       : this.deptService.updateDepartment(this.editingDepartmentId, request);
 
     saveRequest.subscribe({
       next: () => {
+        this.savingDepartment = false;
         const wasEditing = this.editingDepartmentId !== null;
         this.success = '';
         this.departmentSuccessAction = wasEditing ? 'updated' : 'created';
@@ -355,6 +359,7 @@ export class DepartmentsComponent implements OnInit, OnDestroy {
         this.cancelEdit();
       },
       error: (err) => {
+        this.savingDepartment = false;
         this.errorMessage = this.extractErrorMessage(err);
         this.showErrorModal = true;
         console.error(err);
@@ -391,6 +396,7 @@ export class DepartmentsComponent implements OnInit, OnDestroy {
   }
 
   cancelEdit(): void {
+    if (this.savingDepartment) return;
     this.editingDepartmentId = null;
     this.createForm.reset({
       nombre: '',
@@ -410,6 +416,7 @@ export class DepartmentsComponent implements OnInit, OnDestroy {
   }
 
   onDelete(department: DepartmentResponse): void {
+    if (this.departmentActionInProgressId !== null || this.savingDepartment) return;
     const confirmed = window.confirm(
       `¿Querés quitar el departamento "${department.nombre}" de las listas? Se conservará su historial de reservas y estadías. Solo se puede si no tiene reservas ni estadías activas.`
     );
@@ -417,13 +424,16 @@ export class DepartmentsComponent implements OnInit, OnDestroy {
 
     this.errorMessage = '';
     this.success = '';
+    this.departmentActionInProgressId = department.id;
     this.deptService.deleteDepartment(department.id).subscribe({
       next: () => {
+        this.departmentActionInProgressId = null;
         this.success = 'Departamento archivado. Ya no estará disponible en las listas y se conservará su historial.';
         if (this.editingDepartmentId === department.id) this.cancelEdit();
         this.loadDepartments();
       },
       error: (err) => {
+        this.departmentActionInProgressId = null;
         this.errorMessage = this.extractErrorMessage(err);
         this.showErrorModal = true;
       }

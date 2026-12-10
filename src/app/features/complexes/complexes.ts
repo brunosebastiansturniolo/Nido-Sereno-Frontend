@@ -54,6 +54,7 @@ export class ComplexesComponent implements OnDestroy, OnInit {
   success = '';
   showErrorModal = false;
   errorMessage = '';
+  savingComplex = false;
   showDuplicateNameModal = false;
   duplicateNameMessage = '';
   suggestedComplexName = '';
@@ -199,6 +200,7 @@ export class ComplexesComponent implements OnDestroy, OnInit {
   }
 
   onCreate(): void {
+    if (this.savingComplex) return;
     if (this.isResolvingLocation) return;
     if (this.createForm.invalid) {
       this.createForm.markAllAsTouched();
@@ -215,8 +217,10 @@ export class ComplexesComponent implements OnDestroy, OnInit {
     };
     this.error = '';
     this.success = '';
+    this.savingComplex = true;
     this.complexService.createComplex(request).subscribe({
       next: () => {
+        this.savingComplex = false;
         this.success = 'Complejo creado exitosamente.';
         this.loadComplexs();
         this.createForm.reset({
@@ -232,6 +236,7 @@ export class ComplexesComponent implements OnDestroy, OnInit {
         this.locationStatus = 'Escribí una dirección y confirmá un punto en el mapa.';
       },
       error: (err) => {
+        this.savingComplex = false;
         if (err.status === 409 && typeof err.error?.suggestedName === 'string') {
           this.duplicateNameMessage = err.error.error || 'Ese nombre no está disponible. Probá con la sugerencia.';
           this.suggestedComplexName = err.error.suggestedName;

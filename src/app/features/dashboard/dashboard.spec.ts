@@ -58,6 +58,20 @@ describe('DashboardComponent department availability', () => {
 
   afterEach(() => jasmine.clock().uninstall());
 
+  it('counts checked-in reservations as in progress on the dashboard', () => {
+    const reservationService = TestBed.inject(ReservationService);
+    spyOn(reservationService, 'getMyReservations').and.returnValue(of([
+      { id: 5, estado: 'CHECKED_IN' } as ReservationResponse
+    ]));
+
+    fixture.componentInstance.loadDashboardData();
+    fixture.componentInstance.loading = false;
+    fixture.detectChanges();
+
+    expect((fixture.componentInstance.reservationSummary as unknown as Record<string, number>)['inProgress']).toBe(1);
+    expect(fixture.nativeElement.textContent).toContain('En curso');
+  });
+
   it('opens the selected complex and shows occupied, upcoming, and indefinite availability', () => {
     const complexCard = fixture.nativeElement.querySelector(
       'button[aria-label="Ver detalle de El Mirador"]'

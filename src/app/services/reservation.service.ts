@@ -39,6 +39,10 @@ export class ReservationService {
     return this.http.put<ReservationResponse>(`${this.baseUrl}/${id}`, request);
   }
 
+  updateActiveReservationCheckoutTime(id: number, horaCheckOutPlaneada: string): Observable<ReservationResponse> {
+    return this.http.patch<ReservationResponse>(`${this.baseUrl}/${id}/checkout-schedule`, { horaCheckOutPlaneada });
+  }
+
   cancelReservation(id: number, montoSeniaDevueltaAdicional?: number): Observable<void> {
     const body = montoSeniaDevueltaAdicional === undefined
       ? undefined

@@ -24,6 +24,7 @@ describe('ReservationsComponent', () => {
       getMyReservations: () => of([]),
       createReservation: jasmine.createSpy('createReservation').and.returnValue(of({} as ReservationResponse)),
       updateReservation: jasmine.createSpy('updateReservation').and.returnValue(of({} as ReservationResponse)),
+      updateActiveReservationCheckoutTime: jasmine.createSpy('updateActiveReservationCheckoutTime').and.returnValue(of({} as ReservationResponse)),
       confirmReservationManually: jasmine.createSpy('confirmReservationManually').and.returnValue(of({
         id: 10,
         departmentId: 5,
@@ -948,6 +949,89 @@ describe('ReservationsComponent', () => {
     expect(component.availabilityHasMissingTimes).toBeTrue();
   });
 
+  it('allows a new arrival after an active stay checkout on the same day without requiring the old arrival hour', () => {
+    const today = getCurrentLocalDateString();
+    const checkoutDate = addNightsToDate(today, 2);
+    component.reservations = [{
+      id: 8,
+      firstName: 'Lucía',
+      lastName: 'Fernández',
+      fechaCheckIn: addNightsToDate(checkoutDate, -2),
+      fechaCheckOut: checkoutDate,
+      departmentId: 5,
+      estado: 'CHECKED_IN',
+      checkInRealizado: true,
+      enEstadia: true,
+      horaCheckInPlaneada: null,
+      horaCheckOutPlaneada: '10:00'
+    } as ReservationResponse];
+    component.createForm.patchValue({
+      departmentId: 5,
+      fechaCheckIn: checkoutDate,
+      fechaCheckOut: addNightsToDate(checkoutDate, 1),
+      horaCheckInPlaneada: '13:00',
+      horaCheckOutPlaneada: '',
+      incluirHorarios: true
+    });
+
+    expect(component.checkReservationAvailability()).toBeTrue();
+    expect(component.availabilityCandidates[0].checkInTime).toBe('');
+    expect(component.availabilityHasMissingTimes).toBeFalse();
+    expect(component.availabilityAssessments[0].overlaps).toBeFalse();
+    expect(component.availabilityAssessments[0].gapMinutes).toBe(180);
+    expect(component.availabilityIsBlocked).toBeFalse();
+  });
+
+  it('updates only the scheduled checkout of an active reservation before creating the next reservation', () => {
+    const today = getCurrentLocalDateString();
+    const checkoutDate = addNightsToDate(today, 2);
+    const activeReservation = {
+      id: 8,
+      firstName: 'Lucía',
+      lastName: 'Fernández',
+      fechaCheckIn: addNightsToDate(checkoutDate, -2),
+      fechaCheckOut: checkoutDate,
+      departmentId: 5,
+      estado: 'CHECKED_IN',
+      checkInRealizado: true,
+      enEstadia: true,
+      horaCheckInPlaneada: null,
+      horaCheckOutPlaneada: '10:00'
+    } as ReservationResponse;
+    component.reservations = [activeReservation];
+    component.createForm.patchValue({
+      firstName: 'Pedro',
+      lastName: 'Rodríguez',
+      documentNumber: '12345678',
+      phoneNumber: '1123456789',
+      cantidadPersonas: 1,
+      cantidadVehiculos: 0,
+      departmentId: 5,
+      fechaCheckIn: checkoutDate,
+      fechaCheckOut: addNightsToDate(checkoutDate, 1),
+      horaCheckInPlaneada: '13:00',
+      horaCheckOutPlaneada: '',
+      incluirHorarios: true,
+      tipoSenia: 'PERCENTAGE',
+      precioTotal: 10_000,
+      montoSenia: 0
+    });
+
+    const reservationService = TestBed.inject(ReservationService);
+    const updateCheckout = reservationService.updateActiveReservationCheckoutTime as jasmine.Spy;
+    updateCheckout.and.returnValue(of({ ...activeReservation, horaCheckOutPlaneada: '11:00' } as ReservationResponse));
+
+    expect(component.checkReservationAvailability()).toBeTrue();
+    expect(component.getScheduleValidationError()).toBe('');
+    expect(component.availabilityHasMissingTimes).toBeFalse();
+    component.availabilityCandidates[0].checkOutTime = '11:00';
+    component.confirmAvailabilityAndCreate();
+
+    expect(updateCheckout).toHaveBeenCalledWith(8, '11:00');
+    expect(reservationService.createReservation).toHaveBeenCalledWith(jasmine.objectContaining({ horaCheckOutPlaneada: '10:00' }));
+    expect(component.showAvailabilityModal).toBeFalse();
+  });
+
   it('marks a future reservation for attention from the local calendar day before when the department has major damage', () => {
     const today = getCurrentLocalDateString();
     const department = { id: 9, estadoOperativo: 'MAJOR_DAMAGE', pausado: false } as DepartmentResponse;
@@ -1051,7 +1135,7 @@ describe('ReservationsComponent', () => {
     expect(component.availabilityIsBlocked).toBeTrue();
   });
 
-  it('warns and blocks new bookings while a guest still has an active stay', () => {
+  it('does not open the availability prompt for an active stay outside the incoming dates', () => {
     const today = getCurrentLocalDateString();
     component.reservations = [{
       id: 8,
@@ -1070,8 +1154,8 @@ describe('ReservationsComponent', () => {
       incluirHorarios: true
     });
 
-    expect(component.checkReservationAvailability()).toBeTrue();
-    expect(component.availabilityActiveStay?.firstName).toBe('Lucía');
-    expect(component.availabilityIsBlocked).toBeTrue();
+    expect(component.checkReservationAvailability()).toBeFalse();
+    expect(component.availabilityActiveStay).toBeNull();
+    expect(component.availabilityIsBlocked).toBeFalse();
   });
 });

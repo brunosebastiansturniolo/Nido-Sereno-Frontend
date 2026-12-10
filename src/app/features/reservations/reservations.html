@@ -38,7 +38,7 @@
       <p *ngIf="depositError" class="text-red-600 text-sm mb-3">{{ depositError }}</p>
       <div class="flex gap-2 mt-4">
         <button type="button" (click)="confirmDeposit()" [disabled]="savingDeposit || depositAmount === null || depositAmount <= 0"
-          class="flex-1 bg-emerald-500 hover:bg-emerald-600 disabled:bg-gray-400 text-white font-semibold py-2 rounded-lg">Aceptar</button>
+          class="flex-1 bg-emerald-500 hover:bg-emerald-600 disabled:bg-gray-400 text-white font-semibold py-2 rounded-lg"><span *ngIf="savingDeposit" class="mr-2 inline-block size-4 animate-spin rounded-full border-2 border-white/40 border-t-white" aria-hidden="true"></span>{{ savingDeposit ? 'Guardando seña…' : 'Aceptar' }}</button>
         <button type="button" (click)="closeDepositModal()" [disabled]="savingDeposit"
           class="px-5 bg-gray-200 hover:bg-gray-300 disabled:opacity-50 text-gray-700 font-semibold py-2 rounded-lg">Cancelar</button>
       </div>
@@ -65,7 +65,7 @@
       </ng-template>
       <div class="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
         <button type="button" (click)="closeCancelModal()" [disabled]="cancellingReservation" class="rounded-lg bg-gray-200 px-4 py-2 font-semibold text-gray-700">Volver sin cancelar</button>
-        <button type="button" (click)="confirmCancelReservation()" [disabled]="cancellingReservation || ((reservationToCancel.montoSenia || 0) > 0 && cancelRefundAmount === null)" class="rounded-lg bg-red-600 px-4 py-2 font-semibold text-white">{{ cancellingReservation ? 'Cancelando…' : 'Confirmar cancelación' }}</button>
+        <button type="button" (click)="confirmCancelReservation()" [disabled]="cancellingReservation || ((reservationToCancel.montoSenia || 0) > 0 && cancelRefundAmount === null)" class="rounded-lg bg-red-600 px-4 py-2 font-semibold text-white"><span *ngIf="cancellingReservation" class="mr-2 inline-block size-4 animate-spin rounded-full border-2 border-white/40 border-t-white" aria-hidden="true"></span>{{ cancellingReservation ? 'Cancelando…' : 'Confirmar cancelación' }}</button>
       </div>
     </section>
   </div>
@@ -74,17 +74,14 @@
     <div role="dialog" aria-modal="true" aria-labelledby="availability-dialog-title" class="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-xl bg-white p-5 shadow-2xl">
       <h2 id="availability-dialog-title" class="mb-2 text-lg font-bold text-gray-800">Revisemos la disponibilidad</h2>
       <p *ngIf="!availabilityActiveStay" class="mb-4 text-sm text-gray-600">Hay otra reserva del mismo departamento que coincide en una fecha. Completá los horarios para confirmar que no se superponen y ver cuánto tiempo queda para preparar el alojamiento. La recomendación es contar con 4 horas entre huéspedes.</p>
-      <p *ngIf="availabilityActiveStay" class="mb-4 rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-800">{{ availabilityActiveStay.firstName }} {{ availabilityActiveStay.lastName }} todavía está alojado. No se pueden aceptar nuevas reservas para este departamento hasta registrar su check-out real.</p>
+      <p *ngIf="availabilityActiveStay" class="mb-4 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">{{ availabilityActiveStay.firstName }} {{ availabilityActiveStay.lastName }} está en estadía. Se considera su hora de salida programada para evaluar si la nueva reserva puede comenzar ese día.</p>
 
       <div class="mb-4 rounded-lg border border-gray-200 p-4">
         <h3 class="mb-3 font-semibold text-gray-800">Nueva reserva · {{ createForm.get('firstName')?.value }} {{ createForm.get('lastName')?.value }}</h3>
         <p class="mb-3 text-xs text-gray-500">{{ createForm.get('fechaCheckIn')?.value }} → {{ createForm.get('fechaCheckOut')?.value }}</p>
-        <div class="grid grid-cols-2 gap-3">
+        <div class="grid grid-cols-1 gap-3">
           <label class="text-sm text-gray-700">Hora de llegada
             <input [ngModel]="createForm.get('horaCheckInPlaneada')?.value" (ngModelChange)="createForm.get('horaCheckInPlaneada')?.setValue($event)" [ngModelOptions]="{standalone: true}" type="time" (blur)="checkReservationAvailability()" class="mt-1 w-full rounded-lg border px-3 py-2" />
-          </label>
-          <label class="text-sm text-gray-700">Hora de salida
-            <input [ngModel]="createForm.get('horaCheckOutPlaneada')?.value" (ngModelChange)="createForm.get('horaCheckOutPlaneada')?.setValue($event)" [ngModelOptions]="{standalone: true}" type="time" (blur)="checkReservationAvailability()" class="mt-1 w-full rounded-lg border px-3 py-2" />
           </label>
         </div>
       </div>
@@ -93,17 +90,14 @@
         <h3 class="font-semibold text-gray-800">Reserva existente · {{ candidate.reservation.firstName }} {{ candidate.reservation.lastName }}</h3>
         <p class="mb-3 text-xs text-gray-500">Teléfono: {{ candidate.reservation.phoneNumber }} · {{ candidate.reservation.fechaCheckIn }} → {{ candidate.reservation.fechaCheckOut }} · {{ getReservationStatusLabel(candidate.reservation.estado) }}</p>
         <p *ngIf="candidate.reservation.estado === 'PENDING'" class="mb-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">Esta reserva pendiente bloquea el período. Se recomienda contactar al reservante para confirmar si la mantendrá; para liberarlo, gestioná la cancelación desde “Mis reservas”.</p>
-        <div class="grid grid-cols-2 gap-3">
-          <label class="text-sm text-gray-700">Hora de llegada
-            <input [(ngModel)]="candidate.checkInTime" [ngModelOptions]="{standalone: true}" type="time" [disabled]="candidate.reservation.checkInRealizado" class="mt-1 w-full rounded-lg border px-3 py-2" />
-          </label>
-          <label class="text-sm text-gray-700">Hora de salida
-            <input [(ngModel)]="candidate.checkOutTime" [ngModelOptions]="{standalone: true}" type="time" [disabled]="candidate.reservation.checkInRealizado" class="mt-1 w-full rounded-lg border px-3 py-2" />
+        <div class="grid grid-cols-1 gap-3">
+          <label class="text-sm text-gray-700">Hora de salida programada
+            <input [(ngModel)]="candidate.checkOutTime" [ngModelOptions]="{standalone: true}" type="time" class="mt-1 w-full rounded-lg border px-3 py-2" />
           </label>
         </div>
       </div>
 
-      <p *ngIf="availabilityHasMissingTimes" class="mb-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">No se puede comprobar que el departamento esté libre sin los horarios de ambas reservas. Completá los campos antes de continuar.</p>
+      <p *ngIf="availabilityHasMissingTimes" class="mb-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">Completá la llegada de la nueva reserva y la salida programada de cada reserva existente para comprobar la disponibilidad.</p>
       <div *ngFor="let assessment of availabilityAssessments" [ngClass]="getMarginClass(assessment)" class="mb-3 rounded-lg border p-3 text-sm">
         <p *ngIf="assessment.overlaps" class="font-semibold">Los horarios de esta reserva se superponen. Cambiá un horario; no se puede crear mientras el departamento esté ocupado.</p>
         <p *ngIf="!assessment.overlaps && assessment.gapMinutes !== null">Tiempo entre huéspedes: <strong>{{ formatMargin(assessment.gapMinutes) }}</strong>.</p>
@@ -113,7 +107,7 @@
       <div class="mt-5 flex flex-col-reverse justify-between gap-2 sm:flex-row">
         <button type="button" (click)="closeAvailabilityModal()" [disabled]="savingAvailability" class="rounded-lg bg-gray-100 px-4 py-2 font-medium text-gray-700 hover:bg-gray-200">Cancelar</button>
         <button type="button" (click)="confirmAvailabilityAndCreate()" [disabled]="availabilityIsBlocked || savingAvailability" class="rounded-lg bg-emerald-600 px-5 py-2 font-semibold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-gray-400">
-          {{ savingAvailability ? 'Guardando horarios…' : 'Confirmar y crear reserva' }}
+          <span *ngIf="savingAvailability" class="mr-2 inline-block size-4 animate-spin rounded-full border-2 border-white/40 border-t-white" aria-hidden="true"></span>{{ savingAvailability ? 'Guardando horarios…' : 'Confirmar y crear reserva' }}
         </button>
       </div>
     </div>
@@ -239,7 +233,7 @@
         <div class="flex gap-2">
           <button type="button" (click)="onAutoFill()" class="flex-1 bg-amber-400 hover:bg-amber-500 text-amber-900 font-semibold py-2.5 lg:py-2 rounded-lg transition text-base lg:text-sm"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-dice"></use></svg> Rellenar con ejemplo</button>
           <button type="submit" [disabled]="savingReservation || (createForm.invalid && !getScheduleValidationError()) || depositMinimumExceedsTotal" class="flex-1 bg-emerald-500 hover:bg-emerald-600 disabled:bg-gray-400 text-white font-semibold py-2.5 lg:py-2 rounded-lg transition text-base lg:text-sm">
-            {{ savingReservation ? 'Guardando reserva…' : editingReservationId === null ? 'Crear reserva' : 'Guardar cambios' }}
+            <span *ngIf="savingReservation" class="mr-2 inline-block size-4 animate-spin rounded-full border-2 border-white/40 border-t-white" aria-hidden="true"></span>{{ savingReservation ? 'Guardando reserva…' : editingReservationId === null ? 'Crear reserva' : 'Guardar cambios' }}
           </button>
           <button *ngIf="editingReservationId !== null" type="button" (click)="cancelEditReservation()" [disabled]="savingReservation" class="flex-1 bg-gray-200 hover:bg-gray-300 disabled:opacity-50 text-gray-700 font-semibold py-2.5 lg:py-2 rounded-lg text-base lg:text-sm">Cancelar edición</button>
         </div>
@@ -461,7 +455,7 @@
       <div class="mt-5 flex justify-end gap-2">
         <button type="button" data-testid="cancel-manual-confirmation" (click)="cancelManualConfirmation()" [disabled]="savingManualConfirmation" class="rounded-lg bg-gray-200 px-4 py-2 font-semibold text-gray-700 disabled:opacity-50">Volver</button>
         <button type="button" data-testid="confirm-manual-confirmation" (click)="confirmManualConfirmation()" [disabled]="savingManualConfirmation" class="rounded-lg bg-emerald-600 px-4 py-2 font-semibold text-white disabled:opacity-50">
-          {{ savingManualConfirmation ? 'Confirmando…' : 'Confirmar igual' }}
+          <span *ngIf="savingManualConfirmation" class="mr-2 inline-block size-4 animate-spin rounded-full border-2 border-white/40 border-t-white" aria-hidden="true"></span>{{ savingManualConfirmation ? 'Confirmando…' : 'Confirmar igual' }}
         </button>
       </div>
     </section>

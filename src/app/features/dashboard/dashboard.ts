@@ -36,6 +36,7 @@ export interface ReservationSummary {
   total: number;
   pending: number;
   confirmed: number;
+  inProgress: number;
   completed: number;
   cancelled: number;
 }
@@ -66,7 +67,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
   complexes: ComplexResponse[] = [];
   complexSummaries: ComplexSummary[] = [];
   selectedComplexId: number | null = null;
-  reservationSummary: ReservationSummary = { total: 0, pending: 0, confirmed: 0, completed: 0, cancelled: 0 };
+  reservationSummary: ReservationSummary = { total: 0, pending: 0, confirmed: 0, inProgress: 0, completed: 0, cancelled: 0 };
   staySummary: StaySummary = { total: 0, inProgress: 0, completed: 0, pending: 0 };
   loading = true;
 
@@ -139,6 +140,7 @@ export class DashboardComponent implements OnInit, OnDestroy {
           total: reservations.length,
           pending: reservations.filter(r => r.estado === 'PENDING').length,
           confirmed: reservations.filter(r => r.estado === 'CONFIRMED').length,
+          inProgress: reservations.filter(r => r.estado === 'CHECKED_IN').length,
           completed: reservations.filter(r => r.estado === 'COMPLETED').length,
           cancelled: reservations.filter(r => r.estado === 'CANCELED' || r.estado === 'CANCELLED').length
         };

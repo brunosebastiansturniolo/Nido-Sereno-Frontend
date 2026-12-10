@@ -77,6 +77,9 @@ export class StaysComponent implements OnInit {
   showCheckInSuccessModal = false;
   showCheckoutSuccessModal = false;
   showRetroactiveStaySuccessModal = false;
+  isSubmittingCheckIn = false;
+  isSubmittingRetroactiveStay = false;
+  isSubmittingCheckout = false;
   retroactivePaymentStay: StayResponse | null = null;
   retroactivePaymentAmount: number | null = null;
   retroactivePaymentError = '';
@@ -1186,6 +1189,7 @@ export class StaysComponent implements OnInit {
   }
 
   onCheckInExpress(): void {
+    if (this.isSubmittingCheckIn) return;
     if (this.expressForm.invalid) {
       this.expressForm.markAllAsTouched();
       return;
@@ -1252,10 +1256,13 @@ export class StaysComponent implements OnInit {
   }
 
   private persistExpressCheckIn(request: StayRequest): void {
+    if (this.isSubmittingCheckIn) return;
     this.error = '';
     this.success = '';
+    this.isSubmittingCheckIn = true;
     this.stayService.createStay(request).subscribe({
       next: () => {
+        this.isSubmittingCheckIn = false;
         this.success = '';
         this.showCheckInSuccessModal = true;
         this.expressForm.reset({
@@ -1269,6 +1276,7 @@ export class StaysComponent implements OnInit {
         this.loadStays();
       },
       error: (err) => {
+        this.isSubmittingCheckIn = false;
         this.errorMessage = this.extractErrorMessage(err);
         this.showErrorModal = true;
         console.error(err);
@@ -1402,6 +1410,10 @@ export class StaysComponent implements OnInit {
 
     if (this.existingForm.invalid) {
       this.existingForm.markAllAsTouched();
+      if (this.existingForm.get('estadoDepartamentoAlIngreso')?.hasError('required')) {
+        this.errorMessage = 'Para realizar el check-in, indicá la condición en que se entrega el departamento.';
+        this.showErrorModal = true;
+      }
       return;
     }
     const formValue = this.existingForm.value;
@@ -1450,6 +1462,12 @@ export class StaysComponent implements OnInit {
         return;
       }
 
+    }
+
+    if (!isRetroactive && !formValue.estadoDepartamentoAlIngreso) {
+      this.errorMessage = 'Para realizar el check-in, indicá la condición en que se entrega el departamento.';
+      this.showErrorModal = true;
+      return;
     }
 
     this.processExistingCheckIn(request, isRetroactive);
@@ -1712,14 +1730,17 @@ export class StaysComponent implements OnInit {
   }
 
   executeCheckInFromReservation(request: CheckInRequest, retroactive = false): void {
+    if (this.isSubmittingCheckIn) return;
     this.error = '';
     this.success = '';
     this.checkInDateBusinessError = '';
+    this.isSubmittingCheckIn = true;
     const operation = retroactive
       ? this.stayService.retroactiveCheckInFromReservation(request as RetroactiveCheckInRequest)
       : this.stayService.checkInFromReservation(request);
     operation.subscribe({
       next: () => {
+        this.isSubmittingCheckIn = false;
         this.success = '';
         this.showCheckInSuccessModal = true;
         this.selectedReservation = null;
@@ -1734,6 +1755,7 @@ export class StaysComponent implements OnInit {
         this.loadReservations();
       },
       error: (err) => {
+        this.isSubmittingCheckIn = false;
         this.errorMessage = this.extractErrorMessage(err);
         if (err?.status === 409 && !retroactive) {
           this.earlyCheckInScheduleServerMessage = this.errorMessage;
@@ -1754,6 +1776,7 @@ export class StaysComponent implements OnInit {
   }
 
   onCreateRetroactive(): void {
+    if (this.isSubmittingRetroactiveStay) return;
     if (this.retroactiveForm.invalid) {
       this.retroactiveForm.markAllAsTouched();
       return;
@@ -1786,8 +1809,10 @@ export class StaysComponent implements OnInit {
     };
     this.error = '';
     this.success = '';
+    this.isSubmittingRetroactiveStay = true;
     this.stayService.createRetroactiveStay(request).subscribe({
       next: () => {
+        this.isSubmittingRetroactiveStay = false;
         this.showRetroactiveStaySuccessModal = true;
         this.retroactiveForm.reset({
           cantidadPersonas: 1,
@@ -1799,6 +1824,7 @@ export class StaysComponent implements OnInit {
         this.loadStays();
       },
       error: (err) => {
+        this.isSubmittingRetroactiveStay = false;
         this.errorMessage = this.extractErrorMessage(err);
         this.showErrorModal = true;
         console.error(err);
@@ -2114,10 +2140,13 @@ export class StaysComponent implements OnInit {
   }
 
   executeCheckout(stayId: number, request: StayFinalizationRequest): void {
+    if (this.isSubmittingCheckout) return;
     this.error = '';
     this.success = '';
+    this.isSubmittingCheckout = true;
     this.stayService.finalizeStay(stayId, request).subscribe({
       next: () => {
+        this.isSubmittingCheckout = false;
         this.success = '';
         this.checkoutStayId = null;
         this.pendingCheckoutStayId = null;
@@ -2135,6 +2164,7 @@ export class StaysComponent implements OnInit {
         this.loadReservations();
       },
       error: (err) => {
+        this.isSubmittingCheckout = false;
         const message = this.extractErrorMessage(err);
         if (/check-out.*futuro/i.test(message)) {
           this.checkoutDateBusinessError = message;

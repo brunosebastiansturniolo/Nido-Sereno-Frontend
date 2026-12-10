@@ -484,6 +484,7 @@ export class ReservationsComponent implements OnInit {
   }
 
   onCreate(): void {
+    if (this.savingReservation || this.savingAvailability) return;
     const checkInControl = this.createForm.get('fechaCheckIn');
     checkInControl?.updateValueAndValidity({ emitEvent: false });
     if (this.editingReservationId === null && checkInControl?.errors?.['pastDate']) {
@@ -593,6 +594,7 @@ export class ReservationsComponent implements OnInit {
   }
 
   private submitReservation(request: ReservationRequest): void {
+    if (this.savingReservation) return;
     this.error = '';
     this.success = '';
     const editingId = this.editingReservationId;
@@ -944,12 +946,12 @@ export class ReservationsComponent implements OnInit {
     const form = this.createForm?.value;
     if (!form?.fechaCheckIn || !form?.fechaCheckOut) return '';
     if (form.fechaCheckOut < form.fechaCheckIn) return 'El check-out debe ser posterior al check-in.';
-    if (form.incluirHorarios && (!form.horaCheckInPlaneada || !form.horaCheckOutPlaneada)) {
-      return 'Ingresá las horas planeadas de llegada y salida, o desactivá la opción de horarios.';
+    if (form.incluirHorarios && !form.horaCheckInPlaneada) {
+      return 'Ingresá la hora planeada de llegada, o desactivá la opción de horarios.';
     }
     if (form.fechaCheckOut !== form.fechaCheckIn) return '';
     if (!form.incluirHorarios) return 'Una reserva del mismo día requiere horarios planeados de llegada y salida.';
-    if (!form.horaCheckInPlaneada || !form.horaCheckOutPlaneada) return 'Ingresá las horas planeadas de llegada y salida.';
+    if (!form.horaCheckInPlaneada || !form.horaCheckOutPlaneada) return 'Para una reserva del mismo día, ingresá las horas planeadas de llegada y salida.';
     if (form.horaCheckOutPlaneada <= form.horaCheckInPlaneada) return 'Para una reserva del mismo día, la hora de check-out debe ser posterior a la de check-in.';
     return '';
   }
@@ -966,6 +968,8 @@ export class ReservationsComponent implements OnInit {
       reservation.departmentId === Number(form.departmentId)
       && reservation.enEstadia
       && !this.isCancelled(reservation)
+      && reservation.fechaCheckOut >= form.fechaCheckIn
+      && reservation.fechaCheckIn <= form.fechaCheckOut
     );
     const candidates = this.reservations.filter(reservation =>
       reservation.departmentId === Number(form.departmentId)
@@ -980,10 +984,11 @@ export class ReservationsComponent implements OnInit {
     const reservationsToReview = activeStay && !candidates.some(item => item.id === activeStay.id)
       ? [...candidates, activeStay]
       : candidates;
+    const previousTimes = new Map(this.availabilityCandidates.map(candidate => [candidate.reservation.id, candidate]));
     this.availabilityCandidates = reservationsToReview.map(reservation => ({
       reservation,
-      checkInTime: reservation.horaCheckInPlaneada?.slice(0, 5) || '',
-      checkOutTime: reservation.horaCheckOutPlaneada?.slice(0, 5) || ''
+      checkInTime: previousTimes.get(reservation.id)?.checkInTime ?? reservation.horaCheckInPlaneada?.slice(0, 5) ?? '',
+      checkOutTime: previousTimes.get(reservation.id)?.checkOutTime ?? reservation.horaCheckOutPlaneada?.slice(0, 5) ?? ''
     }));
     if (!form.incluirHorarios) {
       this.createForm.get('incluirHorarios')?.setValue(true, { emitEvent: false });
@@ -994,18 +999,18 @@ export class ReservationsComponent implements OnInit {
 
   get availabilityHasMissingTimes(): boolean {
     const form = this.createForm?.value;
-    return !form?.horaCheckInPlaneada || !form?.horaCheckOutPlaneada
-      || this.availabilityCandidates.some(candidate => !candidate.checkInTime || !candidate.checkOutTime);
+    return !form?.horaCheckInPlaneada
+      || this.availabilityCandidates.some(candidate => !candidate.checkOutTime);
   }
 
   get availabilityAssessments(): AvailabilityAssessment[] {
     if (this.availabilityHasMissingTimes) return [];
     const form = this.createForm.value;
     const requestedStart = this.dateTimeMinutes(form.fechaCheckIn, form.horaCheckInPlaneada);
-    const requestedEnd = this.dateTimeMinutes(form.fechaCheckOut, form.horaCheckOutPlaneada);
+    const requestedEnd = this.dateTimeMinutes(form.fechaCheckOut, form.horaCheckOutPlaneada || '10:00');
     return this.availabilityCandidates.map(candidate => {
       const reservation = candidate.reservation;
-      const existingStart = this.dateTimeMinutes(reservation.fechaCheckIn, candidate.checkInTime);
+      const existingStart = this.dateTimeMinutes(reservation.fechaCheckIn, candidate.checkInTime || '00:00');
       const existingEnd = this.dateTimeMinutes(reservation.fechaCheckOut, candidate.checkOutTime);
       const overlaps = requestedStart < existingEnd && requestedEnd > existingStart;
       let gapMinutes: number | null = null;
@@ -1016,7 +1021,7 @@ export class ReservationsComponent implements OnInit {
   }
 
   get availabilityIsBlocked(): boolean {
-    return !!this.availabilityActiveStay || this.availabilityHasMissingTimes
+    return this.availabilityHasMissingTimes
       || this.availabilityAssessments.some(item => item.overlaps);
   }
 
@@ -1046,6 +1051,10 @@ export class ReservationsComponent implements OnInit {
   confirmAvailabilityAndCreate(): void {
     if (this.availabilityIsBlocked || this.savingAvailability) return;
     const request = this.createReservationRequest();
+    if (!request.horaCheckOutPlaneada) {
+      request.horaCheckOutPlaneada = '10:00';
+      this.createForm.get('horaCheckOutPlaneada')?.setValue('10:00', { emitEvent: false });
+    }
     this.savingAvailability = true;
     this.saveCandidateSchedules(0, request);
   }
@@ -1059,15 +1068,29 @@ export class ReservationsComponent implements OnInit {
     }
     const candidate = this.availabilityCandidates[index];
     const reservation = candidate.reservation;
-    if (candidate.checkInTime === (reservation.horaCheckInPlaneada || '').slice(0, 5)
-      && candidate.checkOutTime === (reservation.horaCheckOutPlaneada || '').slice(0, 5)) {
+    if (candidate.checkOutTime === (reservation.horaCheckOutPlaneada || '').slice(0, 5)) {
       this.saveCandidateSchedules(index + 1, request);
       return;
     }
     if (reservation.checkInRealizado) {
-      this.savingAvailability = false;
-      this.errorMessage = `No se pueden agregar horarios a la reserva de ${reservation.firstName} ${reservation.lastName} porque ya tiene un check-in realizado.`;
-      this.showErrorModal = true;
+      if (!candidate.checkOutTime) {
+        this.savingAvailability = false;
+        this.errorMessage = 'Ingresá la hora de check-out de la estadía en curso.';
+        this.showErrorModal = true;
+        return;
+      }
+      this.resService.updateActiveReservationCheckoutTime(reservation.id, candidate.checkOutTime).subscribe({
+        next: updated => {
+          candidate.reservation = updated;
+          this.reservations = this.reservations.map(item => item.id === updated.id ? updated : item);
+          this.saveCandidateSchedules(index + 1, request);
+        },
+        error: err => {
+          this.savingAvailability = false;
+          this.errorMessage = this.extractErrorMessage(err);
+          this.showErrorModal = true;
+        }
+      });
       return;
     }
     const department = this.departments.find(item => item.id === reservation.departmentId);
@@ -1088,7 +1111,7 @@ export class ReservationsComponent implements OnInit {
       fechaCheckIn: reservation.fechaCheckIn,
       fechaCheckOut: reservation.fechaCheckOut,
       ownerTimeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
-      horaCheckInPlaneada: candidate.checkInTime,
+      horaCheckInPlaneada: candidate.checkInTime || '13:00',
       horaCheckOutPlaneada: candidate.checkOutTime,
       departmentId: reservation.departmentId,
       precioTotal: reservation.precioTotal,
@@ -1326,7 +1349,7 @@ export class ReservationsComponent implements OnInit {
   }
 
   confirmDeposit(): void {
-    if (!this.depositReservation) return;
+    if (!this.depositReservation || this.savingDeposit) return;
     const amount = Number(this.depositAmount);
     if (!Number.isFinite(amount) || amount <= 0) {
       this.depositError = 'Ingresá un importe mayor a cero.';
