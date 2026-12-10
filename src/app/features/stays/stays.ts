@@ -692,7 +692,7 @@ export class StaysComponent implements OnInit {
     this.retroactiveForm = this.fb.group({
       departmentId: [null, [Validators.required]],
       fechaCheckIn: ['', [Validators.required, (control: AbstractControl) => this.retroactiveCheckInDateNotPast(control)]],
-      fechaCheckOut: ['', [Validators.required, (control: AbstractControl) => this.retroactiveDateNotPast(control)]],
+      fechaCheckOut: ['', [Validators.required]],
       cantidadNoches: [null, [Validators.min(1)]],
       cantidadPersonas: [1, [Validators.required, Validators.min(1)]],
       cantidadVehiculos: [0, [Validators.min(0)]],
@@ -1854,14 +1854,9 @@ export class StaysComponent implements OnInit {
     return addNightsToDate(checkIn, 1);
   }
 
-  private retroactiveDateNotPast(control: AbstractControl): ValidationErrors | null {
-    const value = control.value as string | null;
-    return value && value >= getCurrentLocalDateString() ? { notPast: true } : null;
-  }
-
   private retroactiveCheckInDateNotPast(control: AbstractControl): ValidationErrors | null {
     const value = control.value as string | null;
-    return value && value > this.getRetroactiveMaxDate(2) ? { notPast: true } : null;
+    return value && value > this.getRetroactiveMaxDate() ? { notPast: true } : null;
   }
 
   /**

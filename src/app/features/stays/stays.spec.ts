@@ -1056,10 +1056,6 @@ describe('StaysComponent pricing', () => {
     const yesterdayDate = new Date(`${today}T00:00:00`);
     yesterdayDate.setDate(yesterdayDate.getDate() - 1);
     const yesterday = `${yesterdayDate.getFullYear()}-${String(yesterdayDate.getMonth() + 1).padStart(2, '0')}-${String(yesterdayDate.getDate()).padStart(2, '0')}`;
-    const dayBeforeYesterdayDate = new Date(yesterdayDate);
-    dayBeforeYesterdayDate.setDate(dayBeforeYesterdayDate.getDate() - 1);
-    const dayBeforeYesterday = `${dayBeforeYesterdayDate.getFullYear()}-${String(dayBeforeYesterdayDate.getMonth() + 1).padStart(2, '0')}-${String(dayBeforeYesterdayDate.getDate()).padStart(2, '0')}`;
-
     expect((fixture.nativeElement.querySelector('[formcontrolname="fechaCheckIn"]') as HTMLInputElement).max).toBe(yesterday);
     expect((fixture.nativeElement.querySelector('[formcontrolname="fechaCheckOut"]') as HTMLInputElement).max).toBe('');
 
