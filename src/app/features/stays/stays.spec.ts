@@ -4,6 +4,8 @@ import { ActivatedRoute } from '@angular/router';
 import { of, Subject } from 'rxjs';
 import { DepartmentService } from '../../services/department.service';
 import { ReservationService } from '../../services/reservation.service';
+import { GuestCheckInService } from '../../services/guest-check-in.service';
+import { GuestCheckInAccessResponse } from '../../models/guest-check-in.models';
 import { ReservationResponse } from '../../models/reservation.models';
 import { addNightsToDate, getCurrentLocalDateString, getCurrentLocalDateTimeString } from '../../shared/pricing.utils';
 import { StayService } from '../../services/stay.service';
@@ -16,8 +18,16 @@ import { StaysComponent } from './stays';
 describe('StaysComponent pricing', () => {
   let component: StaysComponent;
   let fixture: ComponentFixture<StaysComponent>;
+  let guestCheckInService: jasmine.SpyObj<GuestCheckInService>;
 
   beforeEach(() => {
+    guestCheckInService = jasmine.createSpyObj<GuestCheckInService>('GuestCheckInService', [
+      'getOwnerAccess', 'activateAccess', 'closeAccess', 'getPublicCheckInLink'
+    ]);
+    guestCheckInService.getOwnerAccess.and.returnValue(of({ active: false, expiresAt: null, submissions: [] }));
+    guestCheckInService.activateAccess.and.returnValue(of({ active: true, expiresAt: null, submissions: [] }));
+    guestCheckInService.closeAccess.and.returnValue(of(void 0));
+    guestCheckInService.getPublicCheckInLink.and.callFake((accessId: string) => `http://localhost:4300/?access=${accessId}`);
     TestBed.configureTestingModule({
       imports: [StaysComponent],
       providers: [
@@ -39,6 +49,7 @@ describe('StaysComponent pricing', () => {
           }
         },
         { provide: ReservationService, useValue: { getMyReservations: () => of([]) } },
+        { provide: GuestCheckInService, useValue: guestCheckInService },
         { provide: DepartmentService, useValue: { getMyDepartments: () => of([]) } },
         { provide: TenantService, useValue: { searchTenantByDocumentNumber: () => of(null) } },
         {
@@ -95,6 +106,48 @@ describe('StaysComponent pricing', () => {
     component.existingForm.get('fechaHoraCheckInReal')?.setValue(`${today}T15:00`);
     component.onExistingCheckInDateChange();
     expect(component.existingForm.get('estadoDepartamentoAlIngreso')?.hasError('required')).toBeTrue();
+  });
+
+  it('activates a temporary guest access for the selected reservation and shows its generated word', () => {
+    component.selectedReservation = { id: 21 } as ReservationResponse;
+    guestCheckInService.activateAccess.and.returnValue(of({
+      accessId: 'public-access',
+      active: true,
+      expiresAt: '2026-12-10T21:00:00Z',
+      word: 'perro',
+      submissions: []
+    }));
+
+    component.activateGuestCheckInAccess();
+
+    expect(guestCheckInService.activateAccess).toHaveBeenCalledWith(21, { durationMinutes: 5 });
+    expect(component.guestAccessWord).toBe('perro');
+    expect(component.guestCheckInLink).toContain('public-access');
+  });
+
+  it('loads received guest forms into the existing reservation check-in form', () => {
+    component.selectedReservation = { id: 21 } as ReservationResponse;
+    component.guestCheckInAccess = {
+      accessId: 'public-access',
+      active: true,
+      expiresAt: null,
+      submissions: [{
+        id: 1,
+        submittedAt: '2026-12-10T20:00:00Z',
+        tenants: [
+          { documentNumber: '12345678', firstName: 'Ana', lastName: 'Pérez', phoneNumber: '1111111111' },
+          { documentNumber: '22345678', firstName: 'Luz', lastName: 'Pérez', phoneNumber: '2222222222', dateOfBirth: '2012-04-03' }
+        ]
+      }]
+    } as GuestCheckInAccessResponse;
+
+    component.loadReceivedGuestsIntoCheckIn();
+
+    expect(component.existingTenants.length).toBe(2);
+    expect(component.existingTenants.at(0).get('firstName')?.value).toBe('Ana');
+    expect(component.existingTenants.at(1).get('firstName')?.value).toBe('Luz');
+    expect(component.existingTenants.at(1).get('dateOfBirth')?.value).toBe('2012-04-03');
+    expect(component.showGuestCheckInAccessModal).toBeFalse();
   });
 
   it('does not select a major-damage department in the Express autofill', () => {

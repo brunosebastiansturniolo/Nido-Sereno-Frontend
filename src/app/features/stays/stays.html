@@ -612,6 +612,12 @@
             </label>
             <p class="text-xs text-blue-600 mt-1 ml-6">Esto prellena el primer inquilino con los datos de {{ selectedReservation.firstName }} {{ selectedReservation.lastName }}.</p>
           </div>
+          <div class="mt-3 border-t border-blue-200 pt-3">
+            <button type="button" data-testid="open-guest-checkin-access" (click)="openGuestCheckInAccess()" class="rounded-lg bg-blue-700 px-3 py-2 text-sm font-semibold text-white hover:bg-blue-800">
+              Solicitar datos de check-in a los huéspedes
+            </button>
+            <p class="mt-1 text-xs text-blue-700">Cada huésped puede completar sus datos desde su propio teléfono; un adulto también puede cargar a un menor.</p>
+          </div>
         </div>
 
         <section *ngIf="hasEarlyCheckInScheduleBlock" data-testid="checkin-schedule-conflict" role="alert" aria-live="assertive" class="md:col-span-2 rounded-lg border border-red-300 bg-red-50 p-4 text-sm text-red-900">
@@ -793,6 +799,77 @@
           </button>
         </div>
       </form>
+      <div *ngIf="showGuestCheckInAccessModal" data-testid="guest-checkin-access-modal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-labelledby="guest-checkin-access-title">
+        <section class="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-xl bg-white p-5 shadow-xl sm:p-6">
+          <div class="flex items-start justify-between gap-4">
+            <div>
+              <h2 id="guest-checkin-access-title" class="text-xl font-bold text-gray-800">Solicitar datos a los huéspedes</h2>
+              <p class="mt-1 text-sm text-gray-600">Compartí el enlace y la palabra clave con las personas de esta reserva.</p>
+            </div>
+            <button type="button" aria-label="Cerrar" (click)="showGuestCheckInAccessModal = false" class="rounded px-2 py-1 text-xl text-gray-500 hover:bg-gray-100">×</button>
+          </div>
+
+          <p *ngIf="guestAccessError" role="alert" data-testid="guest-checkin-access-error" class="mt-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">{{ guestAccessError }}</p>
+          <p *ngIf="guestAccessLoading" role="status" class="mt-4 text-sm text-gray-500">Cargando acceso y formularios recibidos…</p>
+
+          <div *ngIf="!guestAccessLoading && guestCheckInAccess?.active" class="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 p-4">
+            <p class="font-semibold text-emerald-900">Acceso activo</p>
+            <p *ngIf="guestCheckInAccess?.expiresAt" class="mt-1 text-sm text-emerald-800">Vence: {{ guestCheckInAccess?.expiresAt | date:'short' }}</p>
+            <p *ngIf="!guestCheckInAccess?.expiresAt" class="mt-1 text-sm text-emerald-800">No vence automáticamente; se cerrará cuando lo cierres manualmente.</p>
+            <div *ngIf="guestCheckInLink" class="mt-3">
+              <label for="guest-checkin-link" class="block text-xs font-semibold text-emerald-900">Enlace para compartir</label>
+              <div class="mt-1 flex gap-2">
+                <input id="guest-checkin-link" readonly [value]="guestCheckInLink" class="min-w-0 flex-1 rounded border border-emerald-300 bg-white px-2 py-2 text-xs" />
+                <button type="button" (click)="copyGuestCheckInValue(guestCheckInLink)" class="rounded bg-white px-3 text-xs font-semibold text-emerald-800 ring-1 ring-emerald-300">Copiar</button>
+              </div>
+            </div>
+            <p *ngIf="!guestCheckInLink" class="mt-2 text-sm text-amber-800">Configurá la dirección pública de inquilinos-check-in antes de compartir el acceso.</p>
+            <div *ngIf="guestAccessWord" class="mt-3 rounded border border-emerald-200 bg-white p-3">
+              <p class="text-xs font-semibold text-gray-600">Palabra clave (compartila por separado)</p>
+              <div class="mt-1 flex items-center justify-between gap-3">
+                <strong data-testid="guest-checkin-access-word" class="text-lg tracking-wide text-gray-900">{{ guestAccessWord }}</strong>
+                <button type="button" (click)="copyGuestCheckInValue(guestAccessWord)" class="rounded bg-emerald-700 px-3 py-2 text-xs font-semibold text-white">Copiar palabra</button>
+              </div>
+            </div>
+            <p *ngIf="!guestAccessWord" class="mt-2 text-xs text-emerald-800">La palabra no se vuelve a mostrar después de cerrar esta ventana. Generá una nueva para compartirla nuevamente.</p>
+            <p *ngIf="guestAccessCopied" role="status" class="mt-2 text-xs text-emerald-800">Copiado.</p>
+          </div>
+
+          <div *ngIf="!guestAccessLoading && (!guestCheckInAccess || !guestCheckInAccess.active || !guestAccessWord)" class="mt-4 rounded-lg border border-gray-200 bg-gray-50 p-4">
+            <h3 class="font-semibold text-gray-800">Activar o renovar acceso</h3>
+            <label class="mt-3 flex items-center gap-2 text-sm text-gray-700">
+              <input type="checkbox" [(ngModel)]="guestAccessNoExpiry" [ngModelOptions]="{standalone: true}" />
+              Mantenerlo activo hasta que lo cierre manualmente
+            </label>
+            <div *ngIf="!guestAccessNoExpiry" class="mt-3 max-w-xs">
+              <label for="guest-checkin-duration" class="mb-1 block text-xs font-medium text-gray-600">Duración en minutos (5 por defecto)</label>
+              <input id="guest-checkin-duration" type="number" min="1" max="1440" [(ngModel)]="guestAccessDurationMinutes" [ngModelOptions]="{standalone: true}" class="w-full rounded-lg border px-3 py-2" />
+            </div>
+            <button type="button" data-testid="activate-guest-checkin-access" (click)="activateGuestCheckInAccess()" [disabled]="guestAccessLoading" class="mt-4 rounded-lg bg-emerald-700 px-4 py-2 font-semibold text-white hover:bg-emerald-800 disabled:opacity-50">
+              {{ guestCheckInAccess?.active ? 'Generar nueva palabra y renovar acceso' : 'Activar acceso' }}
+            </button>
+          </div>
+
+          <div *ngIf="!guestAccessLoading && guestSubmissionCount > 0" class="mt-5 rounded-lg border border-blue-200 bg-blue-50 p-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h3 class="font-semibold text-blue-900">Datos recibidos ({{ guestSubmissionCount }} huéspedes)</h3>
+              <button type="button" (click)="loadGuestCheckInAccess()" class="text-sm font-semibold text-blue-800 underline">Actualizar</button>
+            </div>
+            <div *ngFor="let submission of guestCheckInAccess?.submissions" class="mt-3 rounded-lg bg-white p-3 text-sm">
+              <p class="text-xs text-gray-500">Enviado {{ submission.submittedAt | date:'short' }}</p>
+              <ul class="mt-2 space-y-1">
+                <li *ngFor="let tenant of submission.tenants" class="text-gray-800">{{ tenant.firstName }} {{ tenant.lastName }} · {{ tenant.documentNumber }} · {{ tenant.phoneNumber }}</li>
+              </ul>
+            </div>
+            <button type="button" data-testid="load-guest-checkin-submissions" (click)="loadReceivedGuestsIntoCheckIn()" class="mt-3 rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800">Cargar estos datos en el formulario de check-in</button>
+          </div>
+
+          <div class="mt-5 flex flex-wrap justify-end gap-2 border-t pt-4">
+            <button *ngIf="guestCheckInAccess?.active" type="button" data-testid="close-guest-checkin-access" (click)="closeGuestCheckInAccess()" [disabled]="guestAccessLoading" class="rounded-lg border border-red-300 px-3 py-2 text-sm font-semibold text-red-700">Cerrar acceso</button>
+            <button type="button" (click)="showGuestCheckInAccessModal = false" class="rounded-lg border px-3 py-2 text-sm font-semibold text-gray-700">Listo</button>
+          </div>
+        </section>
+      </div>
     </div>
 
     <!-- Cargar estadía retroactiva (historial) -->

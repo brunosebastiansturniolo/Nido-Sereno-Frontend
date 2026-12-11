@@ -6,11 +6,13 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { StayService } from '../../services/stay.service';
 import { StayResponse, StayRequest, StayFinalizationRequest, StayCheckoutPreparationRequest, StayExtensionRequest, CheckInRequest, RetroactiveCheckInRequest, RetroactiveStayRequest } from '../../models/stay.models';
 import { TenantRequest, TenantSearchResponse } from '../../models/tenant.models';
+import { GuestCheckInAccessResponse } from '../../models/guest-check-in.models';
 import { ReservationService } from '../../services/reservation.service';
 import { ReservationResponse } from '../../models/reservation.models';
 import { DepartmentService } from '../../services/department.service';
 import { DepartmentCondition, DepartmentResponse } from '../../models/department.models';
 import { TenantService } from '../../services/tenant.service';
+import { GuestCheckInService } from '../../services/guest-check-in.service';
 import { AutoFillService } from '../../services/auto-fill.service';
 import { ErrorModalComponent } from '../../shared/error-modal/error-modal';
 import { addNightsToDate, calculateNightCount, getCurrentLocalDateString, getCurrentLocalDateTimeString } from '../../shared/pricing.utils';
@@ -34,6 +36,7 @@ export class StaysComponent implements OnInit {
   private resService = inject(ReservationService);
   private deptService = inject(DepartmentService);
   private tenantService = inject(TenantService);
+  private guestCheckInService = inject(GuestCheckInService);
   private autoFill = inject(AutoFillService);
   private fb = inject(FormBuilder);
   private route = inject(ActivatedRoute);
@@ -615,6 +618,15 @@ export class StaysComponent implements OnInit {
 
   // Reserva seleccionada para check-in desde reserva existente
   selectedReservation: ReservationResponse | null = null;
+
+  showGuestCheckInAccessModal = false;
+  guestCheckInAccess: GuestCheckInAccessResponse | null = null;
+  guestAccessWord = '';
+  guestAccessDurationMinutes: number | null = 5;
+  guestAccessNoExpiry = false;
+  guestAccessLoading = false;
+  guestAccessError = '';
+  guestAccessCopied = false;
   
   // Checkbox para usar el reservante como inquilino
   useReservanteAsTenant = false;
@@ -1337,6 +1349,8 @@ export class StaysComponent implements OnInit {
     }
 
     this.selectedReservation = reservation;
+    this.guestCheckInAccess = null;
+    this.guestAccessWord = '';
     this.useReservanteAsTenant = false;
     this.existingForm.get('estadoDepartamentoAlIngreso')?.setValue('', { emitEvent: false });
     this.setExistingTenantCount(reservation.cantidadPersonas);
@@ -1353,6 +1367,105 @@ export class StaysComponent implements OnInit {
       { emitEvent: false }
     );
     this.updateEarlyCheckInScheduleConflicts();
+  }
+
+  openGuestCheckInAccess(): void {
+    if (!this.selectedReservation) return;
+    this.showGuestCheckInAccessModal = true;
+    this.guestAccessError = '';
+    this.guestAccessWord = '';
+    this.loadGuestCheckInAccess();
+  }
+
+  loadGuestCheckInAccess(): void {
+    const reservationId = this.selectedReservation?.id;
+    if (!reservationId) return;
+    this.guestAccessLoading = true;
+    this.guestCheckInService.getOwnerAccess(reservationId).subscribe({
+      next: access => {
+        this.guestCheckInAccess = access;
+        this.guestAccessLoading = false;
+      },
+      error: error => {
+        this.guestAccessLoading = false;
+        this.guestAccessError = this.extractErrorMessage(error);
+      }
+    });
+  }
+
+  activateGuestCheckInAccess(): void {
+    const reservationId = this.selectedReservation?.id;
+    if (!reservationId || this.guestAccessLoading) return;
+    const durationMinutes = this.guestAccessNoExpiry ? null : Number(this.guestAccessDurationMinutes);
+    if (durationMinutes !== null && (!Number.isInteger(durationMinutes) || durationMinutes < 1 || durationMinutes > 1440)) {
+      this.guestAccessError = 'Elegí una duración entre 1 y 1440 minutos, o dejá el acceso abierto hasta cerrarlo.';
+      return;
+    }
+
+    this.guestAccessError = '';
+    this.guestAccessLoading = true;
+    this.guestCheckInService.activateAccess(reservationId, { durationMinutes }).subscribe({
+      next: access => {
+        this.guestCheckInAccess = access;
+        this.guestAccessWord = access.word || '';
+        this.guestAccessLoading = false;
+      },
+      error: error => {
+        this.guestAccessLoading = false;
+        this.guestAccessError = this.extractErrorMessage(error);
+      }
+    });
+  }
+
+  closeGuestCheckInAccess(): void {
+    const reservationId = this.selectedReservation?.id;
+    if (!reservationId || this.guestAccessLoading) return;
+    this.guestAccessLoading = true;
+    this.guestCheckInService.closeAccess(reservationId).subscribe({
+      next: () => this.loadGuestCheckInAccess(),
+      error: error => {
+        this.guestAccessLoading = false;
+        this.guestAccessError = this.extractErrorMessage(error);
+      }
+    });
+  }
+
+  get guestCheckInLink(): string {
+    return this.guestCheckInAccess?.accessId
+      ? this.guestCheckInService.getPublicCheckInLink(this.guestCheckInAccess.accessId)
+      : '';
+  }
+
+  get guestSubmissionCount(): number {
+    return this.guestCheckInAccess?.submissions?.reduce((total, submission) => total + submission.tenants.length, 0) || 0;
+  }
+
+  copyGuestCheckInValue(value: string): void {
+    if (!value || !navigator.clipboard) return;
+    navigator.clipboard.writeText(value).then(() => {
+      this.guestAccessCopied = true;
+      window.setTimeout(() => this.guestAccessCopied = false, 1800);
+    }).catch(() => {
+      this.guestAccessError = 'No se pudo copiar. Seleccioná el texto y copialo manualmente.';
+    });
+  }
+
+  loadReceivedGuestsIntoCheckIn(): void {
+    const tenants = this.guestCheckInAccess?.submissions?.flatMap(submission => submission.tenants) || [];
+    if (tenants.length === 0) return;
+    this.setExistingTenantCount(tenants.length);
+    tenants.forEach((tenant, index) => {
+      this.existingTenants.at(index).patchValue({
+        documentNumber: tenant.documentNumber,
+        firstName: tenant.firstName,
+        lastName: tenant.lastName,
+        email: tenant.email || '',
+        phoneNumber: tenant.phoneNumber,
+        dateOfBirth: tenant.dateOfBirth || ''
+      });
+    });
+    this.useReservanteAsTenant = false;
+    this.showGuestCheckInAccessModal = false;
   }
 
   /**
