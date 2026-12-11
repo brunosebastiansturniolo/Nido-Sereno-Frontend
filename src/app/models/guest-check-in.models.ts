@@ -8,6 +8,7 @@ export interface GuestCheckInSubmission {
 
 export interface GuestCheckInAccessResponse {
   accessId?: string;
+  departmentQrToken?: string | null;
   active: boolean;
   expiresAt: string | null;
   word?: string | null;

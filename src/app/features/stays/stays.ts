@@ -19,6 +19,7 @@ import { addNightsToDate, calculateNightCount, getCurrentLocalDateString, getCur
 import { debounceTime, distinctUntilChanged, switchMap, tap, catchError } from 'rxjs/operators';
 import { of } from 'rxjs';
 import { requiresCheckInConditionConfirmation } from '../../shared/department-condition.utils';
+import * as QRCode from 'qrcode';
 
 type StayFilter = 'PROGRAMMED' | 'IN_PROGRESS' | 'COMPLETED';
 type StaySortKey = 'checkIn' | 'checkOut' | 'tenant' | 'netPaid';
@@ -621,7 +622,10 @@ export class StaysComponent implements OnInit {
 
   showGuestCheckInAccessModal = false;
   guestCheckInAccess: GuestCheckInAccessResponse | null = null;
+  guestAccessMode: 'reservation' | 'express' = 'reservation';
+  guestAccessDepartmentId: number | null = null;
   guestAccessWord = '';
+  guestCheckInQrCodeDataUrl = '';
   guestAccessDurationMinutes: number | null = 5;
   guestAccessNoExpiry = false;
   guestAccessLoading = false;
@@ -1281,6 +1285,16 @@ export class StaysComponent implements OnInit {
     this.stayService.createStay(request).subscribe({
       next: () => {
         this.isSubmittingCheckIn = false;
+        const expressDepartmentId = Number(request.departmentId);
+        if (this.guestAccessMode === 'express' && this.guestAccessDepartmentId === expressDepartmentId) {
+          this.guestCheckInService.closeExpressAccess(expressDepartmentId).subscribe({
+            error: error => console.error(error)
+          });
+          this.showGuestCheckInAccessModal = false;
+          this.guestCheckInAccess = null;
+          this.guestAccessWord = '';
+          this.guestCheckInQrCodeDataUrl = '';
+        }
         this.success = '';
         this.showCheckInSuccessModal = true;
         this.expressForm.reset({
@@ -1369,22 +1383,45 @@ export class StaysComponent implements OnInit {
     this.updateEarlyCheckInScheduleConflicts();
   }
 
-  openGuestCheckInAccess(): void {
-    if (!this.selectedReservation) return;
+  openGuestCheckInAccess(mode: 'reservation' | 'express' = 'reservation'): void {
+    this.guestAccessMode = mode;
+    if (mode === 'express') {
+      const departmentId = Number(this.expressForm.get('departmentId')?.value);
+      if (!departmentId) {
+        this.guestAccessError = 'Seleccioná primero el departamento para habilitar el acceso de Check-in Express.';
+        this.showErrorModal = true;
+        this.errorMessage = this.guestAccessError;
+        return;
+      }
+      this.guestAccessDepartmentId = departmentId;
+    } else if (!this.selectedReservation) {
+      return;
+    }
     this.showGuestCheckInAccessModal = true;
     this.guestAccessError = '';
     this.guestAccessWord = '';
+    this.guestCheckInAccess = null;
+    this.guestCheckInQrCodeDataUrl = '';
     this.loadGuestCheckInAccess();
   }
 
   loadGuestCheckInAccess(): void {
-    const reservationId = this.selectedReservation?.id;
-    if (!reservationId) return;
+    const expressDepartmentId = this.guestAccessMode === 'express'
+      ? this.guestAccessDepartmentId
+      : null;
+    const reservationId = this.guestAccessMode === 'reservation'
+      ? this.selectedReservation?.id
+      : null;
+    if (!expressDepartmentId && !reservationId) return;
     this.guestAccessLoading = true;
-    this.guestCheckInService.getOwnerAccess(reservationId).subscribe({
+    const request = expressDepartmentId
+      ? this.guestCheckInService.getOwnerExpressAccess(expressDepartmentId)
+      : this.guestCheckInService.getOwnerAccess(reservationId!);
+    request.subscribe({
       next: access => {
         this.guestCheckInAccess = access;
         this.guestAccessLoading = false;
+        this.updateGuestCheckInQrCode();
       },
       error: error => {
         this.guestAccessLoading = false;
@@ -1394,8 +1431,13 @@ export class StaysComponent implements OnInit {
   }
 
   activateGuestCheckInAccess(): void {
-    const reservationId = this.selectedReservation?.id;
-    if (!reservationId || this.guestAccessLoading) return;
+    const expressDepartmentId = this.guestAccessMode === 'express'
+      ? this.guestAccessDepartmentId
+      : null;
+    const reservationId = this.guestAccessMode === 'reservation'
+      ? this.selectedReservation?.id
+      : null;
+    if ((!expressDepartmentId && !reservationId) || this.guestAccessLoading) return;
     const durationMinutes = this.guestAccessNoExpiry ? null : Number(this.guestAccessDurationMinutes);
     if (durationMinutes !== null && (!Number.isInteger(durationMinutes) || durationMinutes < 1 || durationMinutes > 1440)) {
       this.guestAccessError = 'Elegí una duración entre 1 y 1440 minutos, o dejá el acceso abierto hasta cerrarlo.';
@@ -1404,11 +1446,15 @@ export class StaysComponent implements OnInit {
 
     this.guestAccessError = '';
     this.guestAccessLoading = true;
-    this.guestCheckInService.activateAccess(reservationId, { durationMinutes }).subscribe({
+    const request = expressDepartmentId
+      ? this.guestCheckInService.activateExpressAccess(expressDepartmentId, { durationMinutes })
+      : this.guestCheckInService.activateAccess(reservationId!, { durationMinutes });
+    request.subscribe({
       next: access => {
         this.guestCheckInAccess = access;
         this.guestAccessWord = access.word || '';
         this.guestAccessLoading = false;
+        this.updateGuestCheckInQrCode();
       },
       error: error => {
         this.guestAccessLoading = false;
@@ -1418,10 +1464,18 @@ export class StaysComponent implements OnInit {
   }
 
   closeGuestCheckInAccess(): void {
-    const reservationId = this.selectedReservation?.id;
-    if (!reservationId || this.guestAccessLoading) return;
+    const expressDepartmentId = this.guestAccessMode === 'express'
+      ? this.guestAccessDepartmentId
+      : null;
+    const reservationId = this.guestAccessMode === 'reservation'
+      ? this.selectedReservation?.id
+      : null;
+    if ((!expressDepartmentId && !reservationId) || this.guestAccessLoading) return;
     this.guestAccessLoading = true;
-    this.guestCheckInService.closeAccess(reservationId).subscribe({
+    const request = expressDepartmentId
+      ? this.guestCheckInService.closeExpressAccess(expressDepartmentId)
+      : this.guestCheckInService.closeAccess(reservationId!);
+    request.subscribe({
       next: () => this.loadGuestCheckInAccess(),
       error: error => {
         this.guestAccessLoading = false;
@@ -1433,6 +1487,12 @@ export class StaysComponent implements OnInit {
   get guestCheckInLink(): string {
     return this.guestCheckInAccess?.accessId
       ? this.guestCheckInService.getPublicCheckInLink(this.guestCheckInAccess.accessId)
+      : '';
+  }
+
+  get guestCheckInQrLink(): string {
+    return this.guestCheckInAccess?.departmentQrToken
+      ? this.guestCheckInService.getDepartmentQrCheckInLink(this.guestCheckInAccess.departmentQrToken)
       : '';
   }
 
@@ -1450,12 +1510,30 @@ export class StaysComponent implements OnInit {
     });
   }
 
+  private updateGuestCheckInQrCode(): void {
+    const link = this.guestCheckInQrLink;
+    this.guestCheckInQrCodeDataUrl = '';
+    if (!link) return;
+
+    void QRCode.toDataURL(link, { width: 256, margin: 1 }).then(dataUrl => {
+      if (this.guestCheckInQrLink === link) this.guestCheckInQrCodeDataUrl = dataUrl;
+    }).catch(error => {
+      console.error(error);
+      this.guestAccessError = 'No se pudo generar el QR del departamento.';
+    });
+  }
+
   loadReceivedGuestsIntoCheckIn(): void {
     const tenants = this.guestCheckInAccess?.submissions?.flatMap(submission => submission.tenants) || [];
     if (tenants.length === 0) return;
-    this.setExistingTenantCount(tenants.length);
+    const targetTenants = this.guestAccessMode === 'express' ? this.expressTenants : this.existingTenants;
+    if (this.guestAccessMode === 'express') {
+      this.expressForm.get('cantidadPersonas')?.setValue(tenants.length);
+    } else {
+      this.setExistingTenantCount(tenants.length);
+    }
     tenants.forEach((tenant, index) => {
-      this.existingTenants.at(index).patchValue({
+      targetTenants.at(index).patchValue({
         documentNumber: tenant.documentNumber,
         firstName: tenant.firstName,
         lastName: tenant.lastName,
@@ -1464,7 +1542,7 @@ export class StaysComponent implements OnInit {
         dateOfBirth: tenant.dateOfBirth || ''
       });
     });
-    this.useReservanteAsTenant = false;
+    if (this.guestAccessMode === 'reservation') this.useReservanteAsTenant = false;
     this.showGuestCheckInAccessModal = false;
   }
 

@@ -424,9 +424,14 @@
 
         <!-- Inquilinos -->
         <div formArrayName="tenants">
-          <div class="flex items-center justify-between mb-2">
+          <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between mb-2">
             <h3 class="text-md font-semibold text-gray-700">Inquilinos</h3>
-            <button type="button" (click)="addTenantExpress()" class="text-emerald-500 hover:underline text-sm">+ Agregar inquilino</button>
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" data-testid="open-guest-checkin-access-express" (click)="openGuestCheckInAccess('express')" class="rounded-lg bg-blue-700 px-3 py-1.5 text-sm font-semibold text-white hover:bg-blue-800">
+                Solicitar datos de check-in
+              </button>
+              <button type="button" (click)="addTenantExpress()" class="text-emerald-500 hover:underline text-sm">+ Agregar inquilino</button>
+            </div>
           </div>
           <div *ngFor="let t of expressTenants.controls; let i=index" [formGroupName]="i" class="border rounded-lg p-4 mb-3 bg-gray-50">
             <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between mb-2">
@@ -612,12 +617,6 @@
             </label>
             <p class="text-xs text-blue-600 mt-1 ml-6">Esto prellena el primer inquilino con los datos de {{ selectedReservation.firstName }} {{ selectedReservation.lastName }}.</p>
           </div>
-          <div class="mt-3 border-t border-blue-200 pt-3">
-            <button type="button" data-testid="open-guest-checkin-access" (click)="openGuestCheckInAccess()" class="rounded-lg bg-blue-700 px-3 py-2 text-sm font-semibold text-white hover:bg-blue-800">
-              Solicitar datos de check-in a los huéspedes
-            </button>
-            <p class="mt-1 text-xs text-blue-700">Cada huésped puede completar sus datos desde su propio teléfono; un adulto también puede cargar a un menor.</p>
-          </div>
         </div>
 
         <section *ngIf="hasEarlyCheckInScheduleBlock" data-testid="checkin-schedule-conflict" role="alert" aria-live="assertive" class="md:col-span-2 rounded-lg border border-red-300 bg-red-50 p-4 text-sm text-red-900">
@@ -688,6 +687,9 @@
           <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between mb-2">
             <h3 class="text-md font-semibold text-gray-700">Inquilinos</h3>
             <div class="flex flex-wrap items-center gap-2">
+              <button type="button" data-testid="open-guest-checkin-access" (click)="openGuestCheckInAccess('reservation')" [disabled]="!selectedReservation" class="rounded-lg bg-blue-700 px-3 py-1.5 text-sm font-semibold text-white hover:bg-blue-800 disabled:opacity-50">
+                Solicitar datos de check-in
+              </button>
               <button type="button" (click)="onAutoFillExisting()" class="bg-amber-400 hover:bg-amber-500 text-amber-900 font-semibold px-3 py-1.5 rounded-lg transition text-sm">
                 <svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-dice"></use></svg> Rellenar datos de entrada
               </button>
@@ -799,12 +801,14 @@
           </button>
         </div>
       </form>
+    </div>
       <div *ngIf="showGuestCheckInAccessModal" data-testid="guest-checkin-access-modal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-labelledby="guest-checkin-access-title">
         <section class="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-xl bg-white p-5 shadow-xl sm:p-6">
           <div class="flex items-start justify-between gap-4">
             <div>
               <h2 id="guest-checkin-access-title" class="text-xl font-bold text-gray-800">Solicitar datos a los huéspedes</h2>
-              <p class="mt-1 text-sm text-gray-600">Compartí el enlace y la palabra clave con las personas de esta reserva.</p>
+              <p *ngIf="guestAccessMode === 'reservation'" class="mt-1 text-sm text-gray-600">Compartí el enlace y la palabra clave con las personas de esta reserva.</p>
+              <p *ngIf="guestAccessMode === 'express'" class="mt-1 text-sm text-gray-600">Habilitá temporalmente la carga de datos para el departamento seleccionado en Check-in Express.</p>
             </div>
             <button type="button" aria-label="Cerrar" (click)="showGuestCheckInAccessModal = false" class="rounded px-2 py-1 text-xl text-gray-500 hover:bg-gray-100">×</button>
           </div>
@@ -835,6 +839,19 @@
             <p *ngIf="guestAccessCopied" role="status" class="mt-2 text-xs text-emerald-800">Copiado.</p>
           </div>
 
+          <div *ngIf="!guestAccessLoading && guestCheckInQrCodeDataUrl" class="mt-4 rounded-lg border border-blue-200 bg-blue-50 p-4">
+            <h3 class="font-semibold text-blue-900">QR permanente del departamento</h3>
+            <p class="mt-1 text-sm text-blue-800">Podés descargarlo e imprimirlo para dejarlo en el departamento. Para enviar datos, los huéspedes también necesitan la palabra de una activación vigente.</p>
+            <div class="mt-3 flex flex-col items-center gap-3 rounded-lg bg-white p-4 sm:flex-row">
+              <img [src]="guestCheckInQrCodeDataUrl" alt="QR permanente para abrir el portal de check-in del departamento" class="h-48 w-48" />
+              <div class="flex flex-col gap-2">
+                <a [href]="guestCheckInQrCodeDataUrl" download="nido-sereno-check-in-qr.png" class="rounded-lg bg-blue-700 px-4 py-2 text-center text-sm font-semibold text-white hover:bg-blue-800">Descargar QR para imprimir</a>
+                <button type="button" (click)="copyGuestCheckInValue(guestCheckInQrLink)" class="rounded-lg border border-blue-300 px-4 py-2 text-sm font-semibold text-blue-800">Copiar enlace del QR</button>
+              </div>
+            </div>
+            <p class="mt-2 text-xs text-blue-800">El QR no cambia al renovar el acceso; queda inhabilitado para envíos cuando cerrás la ventana o vence.</p>
+          </div>
+
           <div *ngIf="!guestAccessLoading && (!guestCheckInAccess || !guestCheckInAccess.active || !guestAccessWord)" class="mt-4 rounded-lg border border-gray-200 bg-gray-50 p-4">
             <h3 class="font-semibold text-gray-800">Activar o renovar acceso</h3>
             <label class="mt-3 flex items-center gap-2 text-sm text-gray-700">
@@ -861,7 +878,7 @@
                 <li *ngFor="let tenant of submission.tenants" class="text-gray-800">{{ tenant.firstName }} {{ tenant.lastName }} · {{ tenant.documentNumber }} · {{ tenant.phoneNumber }}</li>
               </ul>
             </div>
-            <button type="button" data-testid="load-guest-checkin-submissions" (click)="loadReceivedGuestsIntoCheckIn()" class="mt-3 rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800">Cargar estos datos en el formulario de check-in</button>
+            <button type="button" data-testid="load-guest-checkin-submissions" (click)="loadReceivedGuestsIntoCheckIn()" class="mt-3 rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-800">{{ guestAccessMode === 'express' ? 'Cargar estos datos en Check-in Express' : 'Cargar estos datos en el formulario de check-in' }}</button>
           </div>
 
           <div class="mt-5 flex flex-wrap justify-end gap-2 border-t pt-4">
@@ -870,7 +887,6 @@
           </div>
         </section>
       </div>
-    </div>
 
     <!-- Cargar estadía retroactiva (historial) -->
     <div *ngIf="checkInMode === 'retroactive'">

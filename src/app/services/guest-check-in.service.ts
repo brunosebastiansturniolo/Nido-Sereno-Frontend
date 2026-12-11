@@ -24,10 +24,29 @@ export class GuestCheckInService {
     return this.http.delete<void>(`${this.baseUrl}/reservations/${reservationId}/access`);
   }
 
+  getOwnerExpressAccess(departmentId: number): Observable<GuestCheckInAccessResponse> {
+    return this.http.get<GuestCheckInAccessResponse>(`${this.baseUrl}/express/departments/${departmentId}/access`);
+  }
+
+  activateExpressAccess(departmentId: number, request: GuestCheckInAccessRequest): Observable<GuestCheckInAccessResponse> {
+    return this.http.post<GuestCheckInAccessResponse>(`${this.baseUrl}/express/departments/${departmentId}/access`, request);
+  }
+
+  closeExpressAccess(departmentId: number): Observable<void> {
+    return this.http.delete<void>(`${this.baseUrl}/express/departments/${departmentId}/access`);
+  }
+
   getPublicCheckInLink(accessId: string): string {
     if (!environment.guestCheckInUrl) return '';
     const url = new URL(environment.guestCheckInUrl, window.location.origin);
     url.searchParams.set('access', accessId);
+    return url.toString();
+  }
+
+  getDepartmentQrCheckInLink(departmentQrToken: string): string {
+    if (!environment.guestCheckInUrl) return '';
+    const url = new URL(environment.guestCheckInUrl, window.location.origin);
+    url.searchParams.set('department', departmentQrToken);
     return url.toString();
   }
 

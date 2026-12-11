@@ -22,12 +22,17 @@ describe('StaysComponent pricing', () => {
 
   beforeEach(() => {
     guestCheckInService = jasmine.createSpyObj<GuestCheckInService>('GuestCheckInService', [
-      'getOwnerAccess', 'activateAccess', 'closeAccess', 'getPublicCheckInLink'
+      'getOwnerAccess', 'activateAccess', 'closeAccess', 'getOwnerExpressAccess', 'activateExpressAccess',
+      'closeExpressAccess', 'getPublicCheckInLink', 'getDepartmentQrCheckInLink'
     ]);
     guestCheckInService.getOwnerAccess.and.returnValue(of({ active: false, expiresAt: null, submissions: [] }));
+    guestCheckInService.getOwnerExpressAccess.and.returnValue(of({ active: false, expiresAt: null, submissions: [] }));
     guestCheckInService.activateAccess.and.returnValue(of({ active: true, expiresAt: null, submissions: [] }));
+    guestCheckInService.activateExpressAccess.and.returnValue(of({ active: true, expiresAt: null, submissions: [] }));
     guestCheckInService.closeAccess.and.returnValue(of(void 0));
+    guestCheckInService.closeExpressAccess.and.returnValue(of(void 0));
     guestCheckInService.getPublicCheckInLink.and.callFake((accessId: string) => `http://localhost:4300/?access=${accessId}`);
+    guestCheckInService.getDepartmentQrCheckInLink.and.callFake((token: string) => `http://localhost:4300/?department=${token}`);
     TestBed.configureTestingModule({
       imports: [StaysComponent],
       providers: [
@@ -123,6 +128,47 @@ describe('StaysComponent pricing', () => {
     expect(guestCheckInService.activateAccess).toHaveBeenCalledWith(21, { durationMinutes: 5 });
     expect(component.guestAccessWord).toBe('perro');
     expect(component.guestCheckInLink).toContain('public-access');
+  });
+
+  it('activates a temporary guest access for the selected Express department', () => {
+    component.expressForm.patchValue({ departmentId: 9 });
+    guestCheckInService.activateExpressAccess.and.returnValue(of({
+      accessId: 'express-access',
+      active: true,
+      expiresAt: null,
+      word: 'perro',
+      submissions: []
+    }));
+
+    component.openGuestCheckInAccess('express');
+    component.activateGuestCheckInAccess();
+
+    expect(guestCheckInService.getOwnerExpressAccess).toHaveBeenCalledWith(9);
+    expect(guestCheckInService.activateExpressAccess).toHaveBeenCalledWith(9, { durationMinutes: 5 });
+    expect(component.guestAccessWord).toBe('perro');
+  });
+
+  it('loads received guest forms into the Express check-in tenant list', () => {
+    component.guestAccessMode = 'express';
+    component.guestCheckInAccess = {
+      active: true,
+      expiresAt: null,
+      submissions: [{
+        id: 1,
+        submittedAt: '2026-12-10T20:00:00Z',
+        tenants: [
+          { documentNumber: '12345678', firstName: 'Ana', lastName: 'Pérez', phoneNumber: '1111111111' },
+          { documentNumber: '22345678', firstName: 'Luz', lastName: 'Pérez', phoneNumber: '2222222222', dateOfBirth: '2012-04-03' }
+        ]
+      }]
+    } as GuestCheckInAccessResponse;
+
+    component.loadReceivedGuestsIntoCheckIn();
+
+    expect(component.expressTenants.length).toBe(2);
+    expect(component.expressTenants.at(0).get('firstName')?.value).toBe('Ana');
+    expect(component.expressTenants.at(1).get('dateOfBirth')?.value).toBe('2012-04-03');
+    expect(component.expressForm.get('cantidadPersonas')?.value).toBe(2);
   });
 
   it('loads received guest forms into the existing reservation check-in form', () => {
