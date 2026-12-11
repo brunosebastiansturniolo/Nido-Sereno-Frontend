@@ -75,7 +75,7 @@
         <p *ngIf="createForm.get('porcentajeSeniaRequerida')?.touched && createForm.get('porcentajeSeniaRequerida')?.errors?.['maxTwoDecimals']" class="text-red-500 text-xs mt-1">El porcentaje solo admite hasta dos decimales.</p>
       </div>
       <div>
-        <label class="block text-sm font-medium text-gray-700 mb-1">Monto fijo en pesos ARS ($)</label>
+        <label class="block text-sm font-medium text-gray-700 mb-1">Seña fija en pesos</label>
         <input formControlName="montoSeniaRequerida" type="number" min="0" step="0.01" [max]="createForm.get('precioPorNoche')?.value ?? null"
           [class.border-red-500]="(createForm.get('montoSeniaRequerida')?.touched && createForm.get('montoSeniaRequerida')?.invalid) || (createForm.errors?.['fixedDepositExceedsPrice'] && (createForm.get('montoSeniaRequerida')?.touched || createForm.get('precioPorNoche')?.touched)) || (createForm.errors?.['atLeastOneDepositType'] && createForm.get('montoSeniaRequerida')?.touched)"
           [attr.aria-invalid]="(createForm.get('montoSeniaRequerida')?.touched && createForm.get('montoSeniaRequerida')?.invalid) || (createForm.errors?.['fixedDepositExceedsPrice'] && (createForm.get('montoSeniaRequerida')?.touched || createForm.get('precioPorNoche')?.touched)) || (createForm.errors?.['atLeastOneDepositType'] && createForm.get('montoSeniaRequerida')?.touched)"
