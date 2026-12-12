@@ -10,7 +10,11 @@ import { ComplexesComponent } from './complexes';
 describe('ComplexesComponent complex creation and location selection', () => {
   let component: ComplexesComponent;
   let createComplexSpy: jasmine.Spy;
+  let updateComplexSpy: jasmine.Spy;
+  let archiveComplexSpy: jasmine.Spy;
+  let archiveStatusSpy: jasmine.Spy;
   let reverseGeocodeSpy: jasmine.Spy;
+  let complexResponse: ComplexResponse;
 
   beforeEach(() => {
     const response: ComplexResponse = {
@@ -21,7 +25,11 @@ describe('ComplexesComponent complex creation and location selection', () => {
       latitud: -41.1335,
       longitud: -71.3103
     };
+    complexResponse = response;
     createComplexSpy = jasmine.createSpy('createComplex').and.returnValue(of(response));
+    updateComplexSpy = jasmine.createSpy('updateComplex').and.returnValue(of(response));
+    archiveComplexSpy = jasmine.createSpy('archiveComplex').and.returnValue(of(void 0));
+    archiveStatusSpy = jasmine.createSpy('getArchiveStatus').and.returnValue(of({ departmentCount: 2 }));
     reverseGeocodeSpy = jasmine.createSpy('reverseGeocode').and.returnValue(of('Av. Exequiel Bustillo 1234'));
 
     TestBed.configureTestingModule({
@@ -31,7 +39,10 @@ describe('ComplexesComponent complex creation and location selection', () => {
           provide: ComplexService,
           useValue: {
             getMyComplexs: () => of([response]),
-            createComplex: createComplexSpy
+            createComplex: createComplexSpy,
+            updateComplex: updateComplexSpy,
+            archiveComplex: archiveComplexSpy,
+            getArchiveStatus: archiveStatusSpy
           }
         },
         { provide: ReverseGeocodingService, useValue: { reverseGeocode: reverseGeocodeSpy } },
@@ -71,6 +82,184 @@ describe('ComplexesComponent complex creation and location selection', () => {
       latitud: -41.1335,
       longitud: -71.3103
     }));
+  });
+
+  it('updates the selected complex without creating another one', () => {
+    component.complexes = [complexResponse];
+    (component as any).startEditingComplex(complexResponse);
+    component.createForm.patchValue({
+      nombre: 'Complejo actualizado',
+      ubicacion: 'Nueva dirección',
+      descripcion: 'Descripción actualizada',
+      latitud: -41.2,
+      longitud: -71.4
+    });
+
+    component.onCreate();
+
+    expect(updateComplexSpy).toHaveBeenCalledWith(1, jasmine.objectContaining({
+      nombre: 'Complejo actualizado',
+      ubicacion: 'Nueva dirección',
+      descripcion: 'Descripción actualizada',
+      latitud: -41.2,
+      longitud: -71.4
+    }));
+    expect(createComplexSpy).not.toHaveBeenCalled();
+    expect((component as any).showComplexSuccessModal).toBeTrue();
+    expect(component.editingComplexId).toBeNull();
+    component.closeComplexSuccessModal();
+    expect((component as any).showComplexSuccessModal).toBeFalse();
+  });
+
+  it('does not send an edit without a confirmed address and map point', () => {
+    (component as any).startEditingComplex(complexResponse);
+    component.createForm.patchValue({ ubicacion: '', latitud: null, longitud: null });
+
+    component.onCreate();
+
+    expect(updateComplexSpy).not.toHaveBeenCalled();
+    expect(component.createForm.hasError('locationRequired')).toBeTrue();
+    expect(component.createForm.controls.ubicacion.touched).toBeTrue();
+  });
+
+  it('preserves edits after a server error so the owner can retry', () => {
+    updateComplexSpy.and.returnValue(throwError(() => ({
+      status: 500,
+      error: { error: 'No se pudieron guardar los cambios.' }
+    })));
+    (component as any).startEditingComplex(complexResponse);
+    component.createForm.patchValue({
+      nombre: 'Complejo actualizado',
+      ubicacion: 'Nueva dirección',
+      latitud: -41.2,
+      longitud: -71.4
+    });
+
+    component.onCreate();
+
+    expect(component.savingComplex).toBeFalse();
+    expect(component.editingComplexId).toBe(1);
+    expect(component.createForm.controls.nombre.value).toBe('Complejo actualizado');
+    expect(component.showErrorModal).toBeTrue();
+    expect(component.errorMessage).toBe('No se pudieron guardar los cambios.');
+  });
+
+  it('offers the available name suggestion when editing causes a duplicate', () => {
+    updateComplexSpy.and.returnValue(throwError(() => ({
+      status: 409,
+      error: { error: 'Nombre no disponible', suggestedName: 'Complejo 2' }
+    })));
+    (component as any).startEditingComplex(complexResponse);
+    component.createForm.patchValue({
+      nombre: 'Complejo',
+      ubicacion: 'Nueva dirección',
+      latitud: -41.2,
+      longitud: -71.4
+    });
+
+    component.onCreate();
+
+    expect((component as any).showDuplicateNameModal).toBeTrue();
+    expect((component as any).suggestedComplexName).toBe('Complejo 2');
+    component.useSuggestedComplexName();
+    expect(component.createForm.controls.nombre.value).toBe('Complejo 2');
+    expect(component.editingComplexId).toBe(1);
+  });
+
+  it('shows update progress and ignores repeated submissions while the request is pending', () => {
+    const pendingUpdate = new Subject<ComplexResponse>();
+    updateComplexSpy.and.returnValue(pendingUpdate.asObservable());
+    (component as any).startEditingComplex(complexResponse);
+    component.createForm.patchValue({
+      nombre: 'Complejo actualizado',
+      ubicacion: 'Nueva dirección',
+      latitud: -41.2,
+      longitud: -71.4
+    });
+
+    component.onCreate();
+    component.onCreate();
+
+    expect(component.savingComplex).toBeTrue();
+    expect(updateComplexSpy).toHaveBeenCalledTimes(1);
+    pendingUpdate.next(complexResponse);
+    pendingUpdate.complete();
+    expect(component.savingComplex).toBeFalse();
+  });
+
+  it('archives a complex only after the owner confirms the combined archive', () => {
+    component.complexes = [complexResponse];
+    (component as any).openArchiveConfirmation(complexResponse);
+
+    expect(archiveComplexSpy).not.toHaveBeenCalled();
+    expect((component as any).showArchiveConfirmation).toBeTrue();
+
+    (component as any).confirmArchive();
+
+    expect(archiveComplexSpy).toHaveBeenCalledWith(1);
+    expect(component.complexes).toEqual([]);
+  });
+
+  it('asks before discarding dirty edits and lets the owner resume or discard them', () => {
+    (component as any).startEditingComplex(complexResponse);
+    component.createForm.controls.nombre.setValue('Nombre modificado');
+    component.createForm.controls.nombre.markAsDirty();
+
+    component.cancelEditingComplex();
+    expect((component as any).showCancelEditConfirmation).toBeTrue();
+
+    (component as any).continueEditingComplex();
+    expect(component.editingComplexId).toBe(1);
+    expect(component.createForm.controls.nombre.value).toBe('Nombre modificado');
+
+    component.cancelEditingComplex();
+    (component as any).discardComplexChanges();
+    expect(component.editingComplexId).toBeNull();
+    expect(component.createForm.controls.nombre.value).toBe('');
+  });
+
+  it('keeps the complex listed and explains when the backend blocks its archive', () => {
+    archiveComplexSpy.and.returnValue(throwError(() => ({
+      status: 409,
+      error: { error: 'No se puede archivar el complejo porque tiene reservas activas o estadías en curso.' }
+    })));
+    component.complexes = [complexResponse];
+    (component as any).openArchiveConfirmation(complexResponse);
+
+    (component as any).confirmArchive();
+
+    expect(component.complexes).toEqual([complexResponse]);
+    expect(component.showErrorModal).toBeTrue();
+    expect(component.errorMessage).toContain('reservas activas');
+    expect((component as any).showArchiveConfirmation).toBeFalse();
+  });
+
+  it('does not ask for archive confirmation when the preflight finds active reservations or stays', () => {
+    archiveStatusSpy.and.returnValue(throwError(() => ({
+      status: 409,
+      error: { error: 'No se puede archivar el complejo porque tiene reservas activas o estadías en curso.' }
+    })));
+    component.complexes = [complexResponse];
+
+    (component as any).openArchiveConfirmation(complexResponse);
+
+    expect(archiveStatusSpy).toHaveBeenCalledWith(1);
+    expect((component as any).showArchiveConfirmation).toBeFalse();
+    expect(component.showErrorModal).toBeTrue();
+    expect(component.errorMessage).toContain('estadías en curso');
+    expect(archiveComplexSpy).not.toHaveBeenCalled();
+  });
+
+  it('offers editing the complex instead of archiving its departments', () => {
+    component.complexes = [complexResponse];
+    (component as any).openArchiveConfirmation(complexResponse);
+
+    (component as any).editComplexInsteadOfArchiving();
+
+    expect(archiveComplexSpy).not.toHaveBeenCalled();
+    expect((component as any).showArchiveConfirmation).toBeFalse();
+    expect(component.editingComplexId).toBe(1);
+    expect(component.createForm.controls.nombre.value).toBe(complexResponse.nombre);
   });
 
   it('does not treat the map placeholder as a written address', () => {

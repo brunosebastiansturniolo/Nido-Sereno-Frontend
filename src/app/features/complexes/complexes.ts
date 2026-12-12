@@ -55,6 +55,14 @@ export class ComplexesComponent implements OnDestroy, OnInit {
   showErrorModal = false;
   errorMessage = '';
   savingComplex = false;
+  editingComplexId: number | null = null;
+  showComplexSuccessModal = false;
+  showCancelEditConfirmation = false;
+  showArchiveConfirmation = false;
+  archiveTarget: ComplexResponse | null = null;
+  archiveCheckingId: number | null = null;
+  archiveDepartmentCount = 0;
+  archivingComplexId: number | null = null;
   showDuplicateNameModal = false;
   duplicateNameMessage = '';
   suggestedComplexName = '';
@@ -182,7 +190,13 @@ export class ComplexesComponent implements OnDestroy, OnInit {
 
   @HostListener('document:keydown.escape')
   onEscapeKey(): void {
-    if (this.isLocationModalOpen) this.closeLocationMap();
+    if (this.isLocationModalOpen) {
+      this.closeLocationMap();
+    } else if (this.showCancelEditConfirmation) {
+      this.continueEditingComplex();
+    } else if (this.showArchiveConfirmation) {
+      this.closeArchiveConfirmation();
+    }
   }
 
   loadComplexs(): void {
@@ -200,7 +214,7 @@ export class ComplexesComponent implements OnDestroy, OnInit {
   }
 
   onCreate(): void {
-    if (this.savingComplex) return;
+    if (this.savingComplex || this.archivingComplexId !== null) return;
     if (this.isResolvingLocation) return;
     if (this.createForm.invalid) {
       this.createForm.markAllAsTouched();
@@ -218,22 +232,22 @@ export class ComplexesComponent implements OnDestroy, OnInit {
     this.error = '';
     this.success = '';
     this.savingComplex = true;
-    this.complexService.createComplex(request).subscribe({
-      next: () => {
+    const editingId = this.editingComplexId;
+    const saveRequest = editingId === null
+      ? this.complexService.createComplex(request)
+      : this.complexService.updateComplex(editingId, request);
+    saveRequest.subscribe({
+      next: savedComplex => {
         this.savingComplex = false;
-        this.success = 'Complejo creado exitosamente.';
-        this.loadComplexs();
-        this.createForm.reset({
-          nombre: '',
-          ubicacion: '',
-          descripcion: '',
-          latitud: null,
-          longitud: null
-        });
-        this.draftMarker?.remove();
-        this.draftMarker = undefined;
-        this.draftLocation = null;
-        this.locationStatus = 'Escribí una dirección y confirmá un punto en el mapa.';
+        if (editingId === null) {
+          this.success = 'Complejo creado exitosamente.';
+          this.loadComplexs();
+          this.resetComplexForm();
+        } else {
+          this.complexes = this.complexes.map(complex => complex.id === editingId ? savedComplex : complex);
+          this.resetComplexForm();
+          this.showComplexSuccessModal = true;
+        }
       },
       error: (err) => {
         this.savingComplex = false;
@@ -248,6 +262,132 @@ export class ComplexesComponent implements OnDestroy, OnInit {
         console.error(err);
       }
     });
+  }
+
+  startEditingComplex(complex: ComplexResponse): void {
+    if (this.savingComplex || this.archiveCheckingId !== null || this.archivingComplexId !== null) return;
+    this.cancelAddressResolution();
+    this.editingComplexId = complex.id;
+    this.createForm.reset({
+      nombre: complex.nombre,
+      ubicacion: complex.ubicacion,
+      descripcion: complex.descripcion ?? '',
+      latitud: complex.latitud,
+      longitud: complex.longitud
+    }, { emitEvent: false });
+    this.createForm.markAsPristine();
+    this.createForm.markAsUntouched();
+    this.draftMarker?.remove();
+    this.draftMarker = undefined;
+    this.draftLocation = null;
+    this.locationStatus = 'Revisá la dirección y el punto confirmado; ambos son obligatorios para guardar.';
+  }
+
+  cancelEditingComplex(): void {
+    if (this.editingComplexId === null || this.savingComplex) return;
+    if (this.createForm.dirty) {
+      this.showCancelEditConfirmation = true;
+      return;
+    }
+    this.discardComplexChanges();
+  }
+
+  continueEditingComplex(): void {
+    this.showCancelEditConfirmation = false;
+  }
+
+  discardComplexChanges(): void {
+    this.showCancelEditConfirmation = false;
+    this.resetComplexForm();
+    document.getElementById('complex-list')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  closeComplexSuccessModal(): void {
+    this.showComplexSuccessModal = false;
+    document.getElementById('complex-list')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  openArchiveConfirmation(complex: ComplexResponse): void {
+    if (this.savingComplex || this.archiveCheckingId !== null || this.archivingComplexId !== null || this.editingComplexId !== null) return;
+    this.archiveTarget = complex;
+    this.archiveCheckingId = complex.id;
+    this.complexService.getArchiveStatus(complex.id).subscribe({
+      next: archiveStatus => {
+        if (this.archiveCheckingId !== complex.id) return;
+        this.archiveCheckingId = null;
+        this.archiveDepartmentCount = archiveStatus.departmentCount;
+        this.showArchiveConfirmation = true;
+      },
+      error: err => {
+        if (this.archiveCheckingId !== complex.id) return;
+        this.archiveCheckingId = null;
+        this.archiveTarget = null;
+        this.errorMessage = this.extractErrorMessage(err);
+        this.showErrorModal = true;
+      }
+    });
+  }
+
+  closeArchiveConfirmation(): void {
+    if (this.archiveCheckingId !== null || this.archivingComplexId !== null) return;
+    this.showArchiveConfirmation = false;
+    this.archiveTarget = null;
+    this.archiveDepartmentCount = 0;
+  }
+
+  editComplexInsteadOfArchiving(): void {
+    const complex = this.archiveTarget;
+    if (!complex || this.archivingComplexId !== null) return;
+    this.closeArchiveConfirmation();
+    this.startEditingComplex(complex);
+  }
+
+  confirmArchive(): void {
+    if (!this.archiveTarget || this.archiveCheckingId !== null || this.archivingComplexId !== null) return;
+    const complex = this.archiveTarget;
+    this.archivingComplexId = complex.id;
+    this.complexService.archiveComplex(complex.id).subscribe({
+      next: () => {
+        this.complexes = this.complexes.filter(item => item.id !== complex.id);
+        this.success = this.archiveDepartmentCount > 0
+          ? `El complejo "${complex.nombre}" y sus departamentos se archivaron. El historial se conservó.`
+          : `El complejo "${complex.nombre}" se archivó. El historial se conservó.`;
+        this.archivingComplexId = null;
+        this.showArchiveConfirmation = false;
+        this.archiveTarget = null;
+        this.archiveDepartmentCount = 0;
+      },
+      error: err => {
+        this.archivingComplexId = null;
+        this.closeArchiveConfirmation();
+        this.errorMessage = this.extractErrorMessage(err);
+        this.showErrorModal = true;
+      }
+    });
+  }
+
+  private resetComplexForm(): void {
+    this.cancelAddressResolution();
+    this.editingComplexId = null;
+    this.createForm.reset({
+      nombre: '',
+      ubicacion: '',
+      descripcion: '',
+      latitud: null,
+      longitud: null
+    }, { emitEvent: false });
+    this.draftMarker?.remove();
+    this.draftMarker = undefined;
+    this.draftLocation = null;
+    this.locationStatus = 'Escribí una dirección y confirmá un punto en el mapa.';
+  }
+
+  private cancelAddressResolution(): void {
+    this.reverseGeocodeRequestId++;
+    this.reverseGeocodeSubscription?.unsubscribe();
+    this.reverseGeocodeSubscription = undefined;
+    this.isResolvingLocation = false;
+    this.closeLocationMap();
   }
 
   closeErrorModal(): void {

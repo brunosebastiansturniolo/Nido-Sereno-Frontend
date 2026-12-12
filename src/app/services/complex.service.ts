@@ -22,4 +22,16 @@ export class ComplexService {
   createComplex(request: ComplexRequest): Observable<ComplexResponse> {
     return this.http.post<ComplexResponse>(this.baseUrl, request);
   }
+
+  updateComplex(id: number, request: ComplexRequest): Observable<ComplexResponse> {
+    return this.http.put<ComplexResponse>(`${this.baseUrl}/${id}`, request);
+  }
+
+  archiveComplex(id: number): Observable<void> {
+    return this.http.delete<void>(`${this.baseUrl}/${id}`);
+  }
+
+  getArchiveStatus(id: number): Observable<{ departmentCount: number }> {
+    return this.http.get<{ departmentCount: number }>(`${this.baseUrl}/${id}/archive-status`);
+  }
 }

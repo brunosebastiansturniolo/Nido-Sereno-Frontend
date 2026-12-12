@@ -1,7 +1,7 @@
 # Casos de uso — Nido Sereno
 
 **Estado:** borrador colaborativo; falta revisión del propietario antes de usarlo como contrato de pruebas.  
-**Versión:** 0.6 — 9 de diciembre de 2026
+**Versión:** 0.7 — 11 de diciembre de 2026
 
 **Alcance de esta entrega:** identidad, huéspedes, complejos, departamentos —incluida la condición operativa—, ciclo parcial de reservas y casos de check-in con diferencia de huéspedes/llegada anticipada, pagos, atención de check-out vencido, extensión y administración de estadías retroactivas; también incluye el ordenamiento de los listados. Los demás flujos de estadías, paneles, administración y tutorial se agregarán en etapas posteriores.
 
@@ -203,11 +203,11 @@ Los criterios `AC-*` son propuestas verificables derivadas de reglas acordadas y
 
 | Criterio | Resultado verificable | Estado / evidencia actual |
 |---|---|---|
-| AC-COM-001 | Un complejo con nombre, dirección y punto confirmado en el mapa se crea y aparece en la lista del owner, con o sin descripción. | E2E dirigido de dirección manual más punto confirmado 1/1; `ComplexesComponent.spec.ts` 14/14. |
+| AC-COM-001 | Un complejo con nombre, dirección y punto confirmado en el mapa se crea y aparece en la lista del owner, con o sin descripción. | E2E dirigido de dirección manual más punto confirmado 1/1; suite frontend completa 195/195. |
 | AC-COM-002 | La dirección puede escribirse manualmente aunque no aparezca en sugerencias; las coordenadas del mapa deben confirmarse antes de persistirse y ninguno de los dos datos puede faltar. | `ComplexRequestValidationTest` 2/2 y E2E dirigido 5/5; incluye rechazo API 400 por coordenadas nulas. |
-| AC-COM-003 | No se permite guardar un complejo con el mismo nombre que otro del mismo owner, aunque cambie el uso de mayúsculas o tenga espacios al inicio/final; los espacios internos se conservan y nombres con texto adicional, como «Costa Azul 2», son distintos. La interfaz sugiere un nombre disponible que puede aceptarse o editarse. | Regla y sugerencia acordadas; falta verificar el valor propuesto y que el owner pueda aceptarlo o editarlo. |
+| AC-COM-003 | No se permite guardar un complejo con el mismo nombre que otro del mismo owner, aunque cambie el uso de mayúsculas o tenga espacios al inicio/final; los espacios internos se conservan y nombres con texto adicional, como «Costa Azul 2», son distintos. La interfaz sugiere un nombre disponible que puede aceptarse o editarse. | `ComplexServiceTest` comprueba el rechazo y la sugerencia al crear/editar; `ComplexesComponent.spec.ts` comprueba aceptar la sugerencia en edición. E2E de duplicados pendiente. |
 | AC-COM-004 | El listado del owner autenticado contiene solo sus complejos y excluye complejos de otros owners. | Regla acordada; falta un E2E de aislamiento entre owners. |
-| AC-COM-012 | Si falta el nombre, la dirección o el punto del mapa, el formulario marca el dato faltante en rojo, explica que es obligatorio y no crea el complejo. | E2E dirigido 3/3 verifica cada bloqueo y feedback rojo; los casos sin dirección/punto comprueban ausencia de POST. Frontend `ComplexesComponent.spec.ts` 14/14. |
+| AC-COM-012 | Si falta el nombre, la dirección o el punto del mapa, el formulario marca el dato faltante en rojo, explica que es obligatorio y no crea el complejo. | E2E dirigido 3/3 verifica cada bloqueo y feedback rojo; los casos sin dirección/punto comprueban ausencia de POST. Suite frontend completa 195/195. |
 | AC-COM-013 | Dos owners diferentes pueden crear complejos con el mismo nombre; la duplicidad se valida únicamente dentro de los complejos del owner que crea. | Regla acordada; falta verificar y automatizar el escenario. |
 | AC-COM-014 | Si falta el nombre del complejo, el campo se marca en rojo, explica que es obligatorio y no crea el complejo. | E2E dirigido 1/1 verifica feedback rojo y ausencia de POST. |
 
@@ -215,57 +215,57 @@ Los criterios `AC-*` son propuestas verificables derivadas de reglas acordadas y
 
 **Actor principal:** owner del complejo.  
 **Disparador:** selecciona editar en un complejo existente.  
-**Estado:** brecha de producto; decisión aprobada, comportamiento pendiente de diseño e implementación.
+**Estado:** implementado localmente; pruebas focales frontend y backend aprobadas, E2E del flujo pendiente.
 
 **Precondiciones**
 - El complejo existe y pertenece al owner autenticado.
 - El complejo no está archivado.
 
-**Flujo principal propuesto**
+**Flujo principal**
 1. El owner abre el formulario de edición.
 2. El sistema carga nombre, dirección, coordenadas y descripción actuales.
 3. El owner modifica uno o más campos y guarda.
 4. Mientras guarda, el frontend muestra un loader y bloquea envíos duplicados.
-5. El sistema valida el nombre y exige que estén presentes tanto la dirección como las coordenadas del mapa; conserva los vínculos asociados y muestra un modal de éxito.
+5. El sistema valida el nombre y exige que estén presentes tanto la dirección como las coordenadas confirmadas del mapa; actualiza el mismo complejo sin reemplazar sus departamentos ni sus relaciones y muestra un modal de éxito.
 6. Al cerrar el modal, el owner vuelve a la lista de complejos.
 
-**Alternativas y errores por definir**
+**Alternativas y errores**
 - Nombre duplicado dentro de los complejos del owner: rechaza el duplicado y ofrece una sugerencia disponible que el owner puede aceptar o editar.
 - Complejo inexistente, archivado o perteneciente a otro owner.
 - Cambio de coordenadas/dirección durante un error de geocodificación.
 - Error de servidor/red al guardar: conserva los cambios, informa el fallo y permite reintentar.
 - Si existen cambios sin guardar, cancelar muestra una confirmación con opciones para descartarlos y volver a la lista, o continuar editando.
 
-**Postcondiciones propuestas**
+**Postcondiciones**
 - Éxito: campos editables actualizados; IDs y asociaciones de departamentos e historial permanecen.
 - Error/cancelación: el estado persistido no cambia.
 
 | Criterio | Resultado verificable | Estado |
 |---|---|---|
-| AC-COM-005 | Owner autorizado edita nombre, ubicación/dirección, coordenadas y descripción, incluso con reservas futuras o estadías en curso; departamentos, reservas y estadías conservan sus vínculos al mismo complejo. | Regla acordada; pendiente de implementación y revisión de alternativos. |
-| AC-COM-006 | Si el nuevo nombre está duplicado dentro de los complejos del owner, no se guarda; se ofrece un nombre alternativo disponible que el owner puede aceptar o editar. | Regla acordada; falta verificar y automatizar la sugerencia durante edición. |
-| AC-COM-007 | Al guardar con éxito aparece un modal de confirmación y, al cerrarlo, el owner vuelve a la lista de complejos. | Experiencia de éxito acordada; pendiente de implementación y automatización. |
-| AC-COM-015 | Al editar, si falta la dirección o el punto del mapa, el dato faltante se marca en rojo y se explica que es obligatorio; no se guarda y el complejo conserva los valores anteriores. | Regla y feedback acordados; falta verificar y automatizar el escenario. |
-| AC-COM-016 | Un owner no puede editar un complejo perteneciente a otro owner. | Regla de propiedad observada; falta confirmar y automatizar el escenario. |
-| AC-COM-017 | Si hay cambios sin guardar y el owner cancela, aparece una confirmación; descartar vuelve a la lista sin persistir y continuar editando mantiene el formulario abierto. | Regla acordada; falta implementar y automatizar ambas opciones. |
-| AC-COM-018 | Durante el guardado, se muestra un loader y se impiden envíos duplicados hasta recibir respuesta. | Regla acordada; falta implementar y automatizar el escenario. |
-| AC-COM-019 | Si el servidor o la red impiden guardar, el formulario conserva los cambios, informa el error y permite reintentar; el complejo persistido no cambia. | Regla acordada; falta implementar y automatizar el escenario. |
+| AC-COM-005 | Owner autorizado edita nombre, ubicación/dirección, coordenadas y descripción, incluso con reservas futuras o estadías en curso; departamentos, reservas y estadías conservan sus vínculos al mismo complejo. | Implementado; `ComplexServiceTest` comprueba la conservación de ID, propietario y departamentos, y que una edición no queda bloqueada por actividad. |
+| AC-COM-006 | Si el nuevo nombre está duplicado dentro de los complejos del owner, no se guarda; se ofrece un nombre alternativo disponible que el owner puede aceptar o editar. | Implementado; `ComplexServiceTest` verifica sugerencia disponible y `ComplexesComponent.spec.ts` la aceptación durante la edición. |
+| AC-COM-007 | Al guardar con éxito aparece un modal de confirmación y, al cerrarlo, el owner vuelve a la lista de complejos. | Implementado; `ComplexesComponent.spec.ts` verifica modal de éxito y cierre. |
+| AC-COM-015 | Al editar, si falta la dirección o el punto del mapa, el dato faltante se marca en rojo y se explica que es obligatorio; no se guarda y el complejo conserva los valores anteriores. | Implementado; `ComplexesComponent.spec.ts` verifica que la edición inválida no envía la solicitud. |
+| AC-COM-016 | Un owner no puede editar un complejo perteneciente a otro owner. | Implementado y probado en `ComplexServiceTest`; el servicio valida la propiedad antes de actualizar. |
+| AC-COM-017 | Si hay cambios sin guardar y el owner cancela, aparece una confirmación; descartar vuelve a la lista sin persistir y continuar editando mantiene el formulario abierto. | Implementado y probado en `ComplexesComponent.spec.ts`. |
+| AC-COM-018 | Durante el guardado, se muestra un loader y se impiden envíos duplicados hasta recibir respuesta. | Implementado y probado; el segundo envío se bloquea mientras la solicitud está pendiente. |
+| AC-COM-019 | Si el servidor o la red impiden guardar, el formulario conserva los cambios, informa el error y permite reintentar; el complejo persistido no cambia. | Implementado y probado en `ComplexesComponent.spec.ts`. |
 
 ## UC-COM-03 — Archivar un complejo
 
 **Actor principal:** owner del complejo.  
 **Disparador:** selecciona archivar un complejo.  
-**Estado:** brecha de producto; comportamiento base acordado.
+**Estado:** implementado localmente; pruebas focales frontend y backend aprobadas, E2E del flujo pendiente.
 
 **Precondiciones**
 - El complejo existe y pertenece al owner autenticado.
 - No tiene reservas activas ni estadías en curso.
 
-**Flujo principal propuesto**
-1. El sistema comprueba que no haya actividad vigente.
-2. Si el complejo tiene departamentos asociados, el sistema explica que también se archivarán y pregunta si el owner quiere continuar con el archivo conjunto; si no tiene departamentos, solicita confirmar el archivo del complejo.
-3. Si confirma, el sistema archiva el complejo y, cuando corresponda, sus departamentos; los quita de la operación diaria y conserva registros y relaciones históricas.
-4. Si el owner no quiere archivar los departamentos, el archivo se cancela y la interfaz lo guía a editar el complejo para cambiar sus propios datos, manteniendo asociados los departamentos.
+**Flujo principal**
+1. El owner solicita archivar el complejo y el servidor comprueba que no haya actividad vigente en sus departamentos.
+2. Si la comprobación es satisfactoria, la interfaz informa cuántos departamentos también se archivarán y solicita confirmación explícita; si no hay departamentos, confirma el archivo del complejo.
+3. Si confirma, el servidor vuelve a validar la actividad, archiva el complejo y los departamentos asociados, los quita de la operación diaria y conserva registros y relaciones históricas.
+4. Si el owner no confirma el archivo conjunto, no se modifica ningún registro y la interfaz le permite editar el complejo manteniendo asociados los departamentos.
 
 **Alternativas y errores**
 - A1. Hay reserva activa o estadía en curso: bloquear archivo e informar el motivo.
@@ -273,16 +273,16 @@ Los criterios `AC-*` son propuestas verificables derivadas de reglas acordadas y
 - A3. El owner cancela la confirmación: no realizar cambios.
 - A4. Complejo inexistente o de otro owner: rechazar la operación sin revelar datos ajenos.
 
-**Postcondiciones propuestas**
+**Postcondiciones**
 - Confirmación conjunta: complejo y departamentos archivados, no seleccionables para nuevas operaciones; historial preservado.
 - Conservación/cancelación: complejo y departamentos permanecen activos; el owner puede editar los datos del complejo.
 
 | Criterio | Resultado verificable | Estado |
 |---|---|---|
-| AC-COM-008 | Archivo bloqueado ante cualquier reserva activa o estadía en curso. | Acordado; la definición de estados exactos se alineará con los casos de reservas/estadías. |
-| AC-COM-009 | Antes de archivar, se informa que el archivo incluye los departamentos asociados y se solicita confirmación explícita. | Acordado; brecha de producto. |
-| AC-COM-010 | Si confirma, complejo y departamentos quedan archivados sin borrar sus reservas, estadías ni relaciones históricas; no aparecen en nuevas operaciones. | Acordado; brecha de producto. |
-| AC-COM-011 | Si no confirma el archivo conjunto, no se archiva ningún registro y se ofrece editar nombre/ubicación/descripción del complejo manteniendo sus departamentos asociados. | Acordado; brecha de producto. |
+| AC-COM-008 | Archivo bloqueado ante reservas `PENDING`, `CONFIRMED` o `CHECKED_IN`, o ante una estadía con check-in real y sin checkout real. | Implementado; comprobado antes de la confirmación y revalidado en el archivo final; cubierto por `ComplexServiceTest`. |
+| AC-COM-009 | Antes de archivar, se informa que el archivo incluye los departamentos asociados y se solicita confirmación explícita. | Implementado; la consulta previa devuelve la cantidad de departamentos y el diálogo permite confirmar o cancelar. |
+| AC-COM-010 | Si confirma, complejo y departamentos quedan archivados sin borrar sus reservas, estadías ni relaciones históricas; no aparecen en nuevas operaciones. | Implementado; `ComplexServiceTest` verifica el archivo lógico conjunto y los listados operativos excluyen complejos/departamentos archivados. |
+| AC-COM-011 | Si no confirma el archivo conjunto, no se archiva ningún registro y se ofrece editar nombre/ubicación/descripción del complejo manteniendo sus departamentos asociados. | Implementado y probado; la opción «No, editar complejo» abre el formulario sin ejecutar el archivo. |
 
 ## UC-DEP-01 — Crear y editar un departamento
 

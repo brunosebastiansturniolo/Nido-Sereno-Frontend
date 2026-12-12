@@ -75,6 +75,7 @@ describe('DepartmentsComponent filters and pause confirmation', () => {
     const panel = fixture.nativeElement.querySelector('[data-testid="department-form-panel"]') as HTMLElement;
     const toggle = fixture.nativeElement.querySelector('[data-testid="toggle-department-form"]') as HTMLButtonElement;
     expect(panel.hidden).toBeTrue();
+    expect(toggle.textContent).toContain('Crear departamento');
 
     toggle.click();
     fixture.detectChanges();

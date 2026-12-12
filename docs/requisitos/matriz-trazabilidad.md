@@ -1,6 +1,6 @@
 # Matriz de trazabilidad — Nido Sereno
 
-**Estado:** parcial; incluye reservas, estadías, condición operativa, huéspedes y parte de complejos/departamentos. La ejecución global no se considera verde mientras existan fallas abiertas o E2E nuevos sin ejecutar.
+**Estado:** parcial; incluye reservas, estadías, condición operativa, huéspedes y complejos/departamentos. La suite unitaria frontend pasó, pero la ejecución E2E global no se considera verde mientras existan fallas abiertas o E2E nuevos sin ejecutar.
 
 ## Identidad — activación y reenvío de código
 
@@ -69,11 +69,13 @@
 | `REQ-DEP-015` | `UC-DEP-04` / `AC-DEP-026` | Frontend: `department-condition.utils.ts`, `DepartmentsComponent` y `DashboardComponent`; fuentes: departamentos y reservas con check-in aún no realizado. | `TC-DEP-026-FE`: alerta roja para toda condición no `GOOD` en ambas pantallas cuatro horas antes, referencia `13:00` si no hay hora, llegada más próxima primero, contador expandible y fin al check-in o «Marcar listo». | `departments.spec.ts`, `dashboard.spec.ts` y `department-condition.utils.spec.ts` incluidas en frontend 99/99. E2E que recorre ambas pantallas y el fin de alerta: listado, no ejecutado. | Implementado; unitarias aprobadas; E2E pendiente |
 | `REQ-DEP-016` | `UC-DEP-04` / `AC-DEP-027` | Frontend: `ReservationsComponent` y `reservations.html`; condición actual recibida en `ReservationResponse`. | `TC-DEP-027-FE/E2E`: resaltar solo reservas futuras en `MAJOR_DAMAGE` desde las 00:00 locales del día anterior y quitar el recuadro al check-in o al marcar listo. | `reservations.spec.ts` incluida en frontend 99/99. El E2E añadido prueba el resaltado y su eliminación después del check-in; listado, no ejecutado. | Implementado; unitarias aprobadas; E2E pendiente |
 
-## Complejos — creación y ubicación
+## Complejos — creación, edición y archivo
 
 | Requisito | Caso / criterio | Componente o endpoint | Prueba (`TC-*`) | Último resultado | Estado |
 |---|---|---|---|---|---|
-| `REQ-COM-001` | `UC-COM-01` / `AC-COM-001`, `AC-COM-002`, `AC-COM-012` | Frontend: `ComplexesComponent.locationRequiredValidator`, `complexes.html`; backend: `ComplexRequest` y `ComplexController.create`. | `TC-COM-001-FE`: no permitir nombre/dirección/punto ausente; `TC-COM-001-BE`: rechazar coordenadas nulas; `TC-COM-001-E2E`: bloquear faltantes, rechazar la API y aceptar dirección manual más punto confirmado. | `ComplexesComponent.spec.ts` 14/14, `ComplexRequestValidationTest` 2/2 y E2E local dirigido 5/5 (6-dic). | Verificado en local |
+| `REQ-COM-001` | `UC-COM-01` / `AC-COM-001`, `AC-COM-002`, `AC-COM-012` | Frontend: `ComplexesComponent.locationRequiredValidator`, `complexes.html`; backend: `ComplexRequest` y `ComplexController.create`. | `TC-COM-001-FE`: no permitir nombre/dirección/punto ausente; `TC-COM-001-BE`: rechazar coordenadas nulas; `TC-COM-001-E2E`: bloquear faltantes, rechazar la API y aceptar dirección manual más punto confirmado. | Suite frontend completa 195/195, `ComplexRequestValidationTest` 2/2 y E2E local dirigido 5/5 (6-dic). | Verificado en local |
+| `REQ-COM-004` | `UC-COM-02` / `AC-COM-005`–`AC-COM-007`, `AC-COM-015`–`AC-COM-019` | Frontend: `ComplexesComponent`, `complexes.html`, `ComplexService`; backend: `PUT /api/v1/complexs/{id}`, `ComplexService`, `ComplexRepository`. | `TC-COM-004-FE`: validar datos, sugerir nombre, mostrar éxito, confirmar descarte, bloquear doble envío y conservar formulario ante error. `TC-COM-004-BE`: autorización, conservar identidad/departamentos y rechazar duplicados. | Suite frontend completa 195/195; backend `ComplexServiceTest` 13/13. | Implementado localmente; E2E del flujo completo pendiente |
+| `REQ-COM-005` | `UC-COM-03` / `AC-COM-008`–`AC-COM-011` | Frontend: diálogo de archivo y `ComplexService`; backend: `GET /api/v1/complexs/{id}/archive-status`, `DELETE /api/v1/complexs/{id}`, `ComplexService`; estado `archivado` en complejo y departamentos. | `TC-COM-005-FE`: solo mostrar confirmación tras elegibilidad, informar departamentos, cancelar o pasar a edición y comunicar conflicto. `TC-COM-005-BE`: bloquear reserva/estadía activa, devolver conteo, revalidar y archivar el conjunto sin borrar historial. | Suite frontend completa 195/195; backend `ComplexServiceTest` 13/13. La columna nueva se aplica con `ddl-auto: update` al desplegar el backend. | Implementado localmente; E2E y despliegue pendientes |
 
 ## Huéspedes e historial
 

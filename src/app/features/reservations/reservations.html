@@ -1,7 +1,7 @@
 <div class="p-4 lg:p-6">
   <div class="mb-4 flex flex-wrap items-center justify-between gap-3 lg:mb-6">
     <h1 class="text-xl lg:text-2xl font-bold text-gray-800"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-clipboard"></use></svg> Reservas</h1>
-    <button type="button" data-testid="toggle-reservation-form" (click)="toggleReservationForm()" [disabled]="editingReservationId !== null || savingReservation" [attr.aria-expanded]="showReservationForm || editingReservationId !== null" aria-controls="reservation-form" class="rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60">{{ editingReservationId !== null ? 'Edición activa' : showReservationForm ? 'Cerrar formulario' : 'Cargar reserva' }}</button>
+    <button type="button" data-testid="toggle-reservation-form" (click)="toggleReservationForm()" [disabled]="editingReservationId !== null || savingReservation" [attr.aria-expanded]="showReservationForm || editingReservationId !== null" aria-controls="reservation-form" class="rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60">{{ editingReservationId !== null ? 'Edición activa' : showReservationForm ? 'Cerrar formulario' : 'Crear reserva' }}</button>
   </div>
 
   <div *ngIf="showDepartmentConditionConfirmation && departmentConditionToConfirm" class="fixed inset-0 z-[85] flex items-center justify-center bg-black/60 p-4">

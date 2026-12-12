@@ -1,7 +1,7 @@
 <div class="p-4 lg:p-6">
   <div class="mb-4 flex flex-wrap items-center justify-between gap-3 lg:mb-6">
     <h1 class="text-xl lg:text-2xl font-bold text-gray-800"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-door-open"></use></svg> Departamentos</h1>
-    <button type="button" data-testid="toggle-department-form" (click)="toggleDepartmentForm()" [disabled]="editingDepartmentId !== null || savingDepartment" [attr.aria-expanded]="showDepartmentForm || editingDepartmentId !== null" aria-controls="department-form" class="rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60">{{ editingDepartmentId !== null ? 'Edición activa' : showDepartmentForm ? 'Cerrar formulario' : 'Cargar departamento' }}</button>
+    <button type="button" data-testid="toggle-department-form" (click)="toggleDepartmentForm()" [disabled]="editingDepartmentId !== null || savingDepartment" [attr.aria-expanded]="showDepartmentForm || editingDepartmentId !== null" aria-controls="department-form" class="rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60">{{ editingDepartmentId !== null ? 'Edición activa' : showDepartmentForm ? 'Cerrar formulario' : 'Crear departamento' }}</button>
   </div>
 
   <!-- Modal de error -->

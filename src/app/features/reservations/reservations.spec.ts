@@ -72,6 +72,7 @@ describe('ReservationsComponent', () => {
     const panel = fixture.nativeElement.querySelector('[data-testid="reservation-form-panel"]') as HTMLElement;
     const toggle = fixture.nativeElement.querySelector('[data-testid="toggle-reservation-form"]') as HTMLButtonElement;
     expect(panel.hidden).toBeTrue();
+    expect(toggle.textContent).toContain('Crear reserva');
 
     toggle.click();
     fixture.detectChanges();
