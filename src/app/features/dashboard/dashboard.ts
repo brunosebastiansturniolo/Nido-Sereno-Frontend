@@ -39,6 +39,7 @@ export interface ReservationSummary {
   inProgress: number;
   completed: number;
   cancelled: number;
+  lost: number;
 }
 
 export interface StaySummary {
@@ -46,6 +47,7 @@ export interface StaySummary {
   inProgress: number;
   completed: number;
   pending: number;
+  lost: number;
 }
 
 @Component({
@@ -67,8 +69,8 @@ export class DashboardComponent implements OnInit, OnDestroy {
   complexes: ComplexResponse[] = [];
   complexSummaries: ComplexSummary[] = [];
   selectedComplexId: number | null = null;
-  reservationSummary: ReservationSummary = { total: 0, pending: 0, confirmed: 0, inProgress: 0, completed: 0, cancelled: 0 };
-  staySummary: StaySummary = { total: 0, inProgress: 0, completed: 0, pending: 0 };
+  reservationSummary: ReservationSummary = { total: 0, pending: 0, confirmed: 0, inProgress: 0, completed: 0, cancelled: 0, lost: 0 };
+  staySummary: StaySummary = { total: 0, inProgress: 0, completed: 0, pending: 0, lost: 0 };
   loading = true;
 
   private departments: DepartmentResponse[] = [];
@@ -142,7 +144,8 @@ export class DashboardComponent implements OnInit, OnDestroy {
           confirmed: reservations.filter(r => r.estado === 'CONFIRMED').length,
           inProgress: reservations.filter(r => r.estado === 'CHECKED_IN').length,
           completed: reservations.filter(r => r.estado === 'COMPLETED').length,
-          cancelled: reservations.filter(r => r.estado === 'CANCELED' || r.estado === 'CANCELLED').length
+          cancelled: reservations.filter(r => r.estado === 'CANCELED' || r.estado === 'CANCELLED').length,
+          lost: reservations.filter(r => r.estado === 'UNATTENDED').length
         };
         this.updateComplexSummaries();
         this.checkLoadingComplete();
@@ -163,7 +166,8 @@ export class DashboardComponent implements OnInit, OnDestroy {
           total: stays.length,
           inProgress: stays.filter(s => s.status === 'IN_PROGRESS' || s.status === 'ACTIVE').length,
           completed: stays.filter(s => s.status === 'COMPLETED').length,
-          pending: stays.filter(s => s.status === 'PENDING').length
+          pending: stays.filter(s => s.status === 'PENDING').length,
+          lost: stays.filter(s => s.status === 'UNATTENDED').length
         };
         this.updateComplexSummaries();
         this.checkLoadingComplete();

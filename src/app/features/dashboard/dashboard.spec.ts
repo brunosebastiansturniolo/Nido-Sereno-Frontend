@@ -72,6 +72,36 @@ describe('DashboardComponent department availability', () => {
     expect(fixture.nativeElement.textContent).toContain('En curso');
   });
 
+  it('counts unattended reservations and scheduled stays as lost without blocking availability', () => {
+    const reservationService = TestBed.inject(ReservationService);
+    const stayService = TestBed.inject(StayService);
+    spyOn(reservationService, 'getMyReservations').and.returnValue(of([{
+      id: 20,
+      departmentId: 1,
+      estado: 'UNATTENDED',
+      fechaCheckIn: '2025-01-08',
+      fechaCheckOut: '2025-01-12'
+    } as ReservationResponse]));
+    spyOn(stayService, 'getMyStays').and.returnValue(of([{
+      id: 21,
+      departmentId: 1,
+      status: 'UNATTENDED',
+      fechaCheckInPlaneada: '2025-01-08',
+      fechaCheckOutPlaneada: '2025-01-12'
+    } as StayResponse]));
+
+    fixture.componentInstance.loadDashboardData();
+    fixture.componentInstance.loading = false;
+    fixture.detectChanges();
+    fixture.componentInstance.selectedComplexId = 1;
+    fixture.detectChanges();
+
+    expect((fixture.componentInstance.reservationSummary as unknown as Record<string, number>)['lost']).toBe(1);
+    expect((fixture.componentInstance.staySummary as unknown as Record<string, number>)['lost']).toBe(1);
+    expect(fixture.componentInstance.selectedComplexSummary?.departments.find(item => item.department.id === 1)?.status).toBe('FREE');
+    expect(fixture.nativeElement.textContent).toContain('Perdidas');
+  });
+
   it('opens the selected complex and shows occupied, upcoming, and indefinite availability', () => {
     const complexCard = fixture.nativeElement.querySelector(
       'button[aria-label="Ver detalle de El Mirador"]'

@@ -21,7 +21,7 @@ import { of } from 'rxjs';
 import { requiresCheckInConditionConfirmation } from '../../shared/department-condition.utils';
 import * as QRCode from 'qrcode';
 
-type StayFilter = 'PROGRAMMED' | 'IN_PROGRESS' | 'COMPLETED';
+type StayFilter = 'PROGRAMMED' | 'IN_PROGRESS' | 'COMPLETED' | 'LOST';
 type StaySortKey = 'checkIn' | 'checkOut' | 'tenant' | 'netPaid';
 type SortDirection = 'asc' | 'desc';
 
@@ -272,7 +272,8 @@ export class StaysComponent implements OnInit {
   }
 
   getStayFilter(stay: StayResponse): StayFilter {
-    if (stay.status === 'COMPLETED' || stay.status === 'UNATTENDED') return 'COMPLETED';
+    if (stay.status === 'UNATTENDED') return 'LOST';
+    if (stay.status === 'COMPLETED') return 'COMPLETED';
     if (stay.status === 'IN_PROGRESS' || stay.status === 'REQUIRES_ATTENTION' || stay.status === 'ACTIVE') return 'IN_PROGRESS';
     if (stay.status === 'PENDING') return 'PROGRAMMED';
     return stay.fechaHoraCheckInReal ? 'IN_PROGRESS' : 'PROGRAMMED';
@@ -347,7 +348,7 @@ export class StaysComponent implements OnInit {
 
   getStayStatusLabel(stay: StayResponse): string {
     if (stay.status === 'REQUIRES_ATTENTION') return 'Requiere atención';
-    if (stay.status === 'UNATTENDED') return 'Desatendida';
+    if (stay.status === 'UNATTENDED') return 'Perdida';
     const status = this.getStayFilter(stay);
     if (status === 'COMPLETED') return 'Completada';
     if (status === 'IN_PROGRESS') return 'En curso';
@@ -356,7 +357,7 @@ export class StaysComponent implements OnInit {
 
   getStayStatusBadgeClass(stay: StayResponse): string {
     if (stay.status === 'REQUIRES_ATTENTION') return 'bg-amber-100 text-amber-900';
-    if (stay.status === 'UNATTENDED') return 'bg-gray-200 text-gray-800';
+    if (stay.status === 'UNATTENDED') return 'bg-amber-100 text-amber-900';
     const status = this.getStayFilter(stay);
     if (status === 'COMPLETED') return 'bg-blue-100 text-blue-800';
     if (status === 'IN_PROGRESS') return 'bg-green-100 text-green-800';
@@ -610,6 +611,8 @@ export class StaysComponent implements OnInit {
 
   // Mode: 'express' = check-in express, 'existing' = check-in desde reserva, 'retroactive' = cargar historial
   checkInMode = 'express';
+  linkedRetroactiveReservation: ReservationResponse | null = null;
+  private retroactiveReservationId: number | null = null;
 
   expressForm!: FormGroup;
   existingForm!: FormGroup;
@@ -652,6 +655,12 @@ export class StaysComponent implements OnInit {
   retroactiveCalculatedTotal: number | null = null;
 
   ngOnInit(): void {
+    const reservationIdParam = this.route.snapshot.queryParamMap?.get('reservationId');
+    const reservationId = Number(reservationIdParam);
+    if (reservationIdParam && Number.isInteger(reservationId) && reservationId > 0) {
+      this.retroactiveReservationId = reservationId;
+      this.checkInMode = 'retroactive';
+    }
     this.loadStays();
     this.loadReservations();
     this.loadDepartments();
@@ -757,6 +766,7 @@ export class StaysComponent implements OnInit {
     this.subscribeToDocumentSearch(this.expressTenants, 0);
     this.subscribeToDocumentSearch(this.existingTenants, 0);
     this.subscribeToDocumentSearch(this.retroactiveTenants, 0);
+    this.applyLinkedRetroactiveReservation();
   }
 
   createTenant(): FormGroup {
@@ -962,14 +972,50 @@ export class StaysComponent implements OnInit {
         const earliestNormalCheckInDate = this.getCheckInMinimumDateTime().slice(0, 10);
         this.reservations = data.filter(reservation =>
           (reservation.estado === 'PENDING' || reservation.estado === 'CONFIRMED')
-          && (reservation.fechaCheckIn >= earliestNormalCheckInDate || reservation.estadoOperativo === 'UNATTENDED')
+          && reservation.fechaCheckIn >= earliestNormalCheckInDate
           && !reservation.checkInRealizado
           && !reservation.enEstadia
         );
         this.updateEarlyCheckInScheduleConflicts(false);
+        this.applyLinkedRetroactiveReservation();
       },
       error: (err) => console.error(err)
     });
+  }
+
+  private applyLinkedRetroactiveReservation(): void {
+    if (!this.retroactiveReservationId || !this.retroactiveForm) return;
+    const reservation = this.allReservations.find(item => item.id === this.retroactiveReservationId);
+    if (!reservation || !this.isUnattendedReservation(reservation) || reservation.checkInRealizado) return;
+
+    this.linkedRetroactiveReservation = reservation;
+    this.checkInMode = 'retroactive';
+    this.retroactiveForm.patchValue({
+      departmentId: reservation.departmentId,
+      fechaCheckIn: reservation.fechaCheckIn,
+      fechaCheckOut: reservation.fechaCheckOut,
+      cantidadPersonas: reservation.cantidadPersonas,
+      cantidadVehiculos: reservation.cantidadVehiculos ?? 0,
+      montoSenia: reservation.montoSenia ?? null
+    }, { emitEvent: false });
+    this.calculateRetroactiveNights();
+    const priceControl = this.retroactiveForm.get('precioTotal');
+    if (reservation.precioTotal != null) {
+      priceControl?.setValue(reservation.precioTotal, { emitEvent: false });
+      priceControl?.markAsDirty();
+    }
+    this.calculateRetroactivePricing();
+    (this.retroactiveTenants.at(0) as FormGroup).patchValue({
+      documentNumber: reservation.documentNumber || '',
+      firstName: reservation.firstName || '',
+      lastName: reservation.lastName || '',
+      phoneNumber: reservation.phoneNumber || ''
+    }, { emitEvent: false });
+  }
+
+  private isUnattendedReservation(reservation: ReservationResponse): boolean {
+    return reservation.estado === 'UNATTENDED'
+      || (reservation.estadoOperativo === 'UNATTENDED' && !reservation.checkInRealizado);
   }
 
   private updateEarlyCheckInScheduleConflicts(clearServerMessage = true): void {
@@ -993,6 +1039,7 @@ export class StaysComponent implements OnInit {
       && candidate.departmentId === reservation.departmentId
       && candidate.estado !== 'CANCELED'
       && candidate.estado !== 'CANCELLED'
+      && !this.isUnattendedReservation(candidate)
       && candidate.fechaCheckOut >= actualDate
       && candidate.fechaCheckIn <= reservation.fechaCheckOut
       && !(candidate.checkInRealizado && !candidate.enEstadia)
@@ -1054,6 +1101,7 @@ export class StaysComponent implements OnInit {
   canCancelScheduleConflict(reservation: ReservationResponse): boolean {
     return !reservation.checkInRealizado
       && !reservation.enEstadia
+      && !this.isUnattendedReservation(reservation)
       && reservation.estado !== 'CANCELED'
       && reservation.estado !== 'CANCELLED'
       && reservation.estado !== 'CHECKED_IN'
@@ -1077,6 +1125,10 @@ export class StaysComponent implements OnInit {
   confirmScheduleConflictCancellation(): void {
     const reservation = this.scheduleConflictCancellationReservation;
     if (!reservation || this.cancellingScheduleConflict) return;
+    if (!this.canCancelScheduleConflict(reservation)) {
+      this.scheduleConflictCancelError = 'No se puede cancelar una reserva desatendida.';
+      return;
+    }
 
     const received = Number(reservation.montoSenia || 0);
     const refunded = Number(reservation.montoSeniaDevuelta || 0);
@@ -1983,6 +2035,7 @@ export class StaysComponent implements OnInit {
     const formValue = this.retroactiveForm.value;
 
     const request: RetroactiveStayRequest = {
+      reservationId: this.linkedRetroactiveReservation?.id,
       departmentId: formValue.departmentId,
       fechaCheckIn: formValue.fechaCheckIn,
       fechaCheckOut: formValue.fechaCheckOut,
@@ -2003,6 +2056,8 @@ export class StaysComponent implements OnInit {
       next: () => {
         this.isSubmittingRetroactiveStay = false;
         this.showRetroactiveStaySuccessModal = true;
+        this.linkedRetroactiveReservation = null;
+        this.retroactiveReservationId = null;
         this.retroactiveForm.reset({
           cantidadPersonas: 1,
           cantidadVehiculos: 0,
@@ -2011,6 +2066,7 @@ export class StaysComponent implements OnInit {
         this.calculateRetroactivePricing();
         while (this.retroactiveTenants.length > 1) this.retroactiveTenants.removeAt(1);
         this.loadStays();
+        this.loadReservations();
       },
       error: (err) => {
         this.isSubmittingRetroactiveStay = false;

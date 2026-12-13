@@ -11,7 +11,7 @@ import { ErrorModalComponent } from '../../shared/error-modal/error-modal';
 import { addNightsToDate, calculateNightCount, getCurrentLocalDateString } from '../../shared/pricing.utils';
 import { isConditionWithBookingWarning } from '../../shared/department-condition.utils';
 
-type ReservationFilter = 'ARRIVING' | 'IN_STAY' | 'CANCELLED';
+type ReservationFilter = 'ARRIVING' | 'IN_STAY' | 'CANCELLED' | 'LOST';
 type ReservationSortKey = 'name' | 'department' | 'people' | 'document' | 'checkIn' | 'checkOut' | 'status' | 'total' | 'paid';
 type SortDirection = 'asc' | 'desc';
 type EditPriceChoice = 'previous' | 'new' | 'manual';
@@ -122,6 +122,7 @@ export class ReservationsComponent implements OnInit {
       (this.selectedReservationFilters.has('ARRIVING') && this.isArriving(reservation))
       || (this.selectedReservationFilters.has('IN_STAY') && reservation.enEstadia)
       || (this.selectedReservationFilters.has('CANCELLED') && this.isCancelled(reservation))
+      || (this.selectedReservationFilters.has('LOST') && this.isLostReservation(reservation))
     );
     if (!this.reservationSortKey) return filtered;
     return [...filtered].sort((left, right) => this.compareReservationValues(
@@ -376,8 +377,28 @@ export class ReservationsComponent implements OnInit {
 
   canEditReservation(reservation: ReservationResponse): boolean {
     return !reservation.checkInRealizado
+      && !this.isLostReservation(reservation)
       && !this.isCancelled(reservation)
       && !this.isPastPlannedCheckIn(reservation);
+  }
+
+  canCancelReservation(reservation: ReservationResponse): boolean {
+    return !this.isLostReservation(reservation)
+      && !this.isCancelled(reservation)
+      && reservation.estado !== 'CHECKED_IN'
+      && reservation.estado !== 'COMPLETED'
+      && !reservation.checkInRealizado;
+  }
+
+  canRegisterRetroactiveStay(reservation: ReservationResponse): boolean {
+    return this.isLostReservation(reservation)
+      && !reservation.checkInRealizado
+      && !reservation.enEstadia;
+  }
+
+  isLostReservation(reservation: ReservationResponse): boolean {
+    return reservation.estado === 'UNATTENDED'
+      || (reservation.estadoOperativo === 'UNATTENDED' && !reservation.checkInRealizado);
   }
 
   isPastPlannedCheckIn(reservation: ReservationResponse): boolean {
@@ -407,6 +428,7 @@ export class ReservationsComponent implements OnInit {
 
   canRegisterDeposit(reservation: ReservationResponse): boolean {
     return (reservation.estado === 'PENDING' || reservation.estado === 'CONFIRMED')
+      && !this.isLostReservation(reservation)
       && !reservation.checkInRealizado
       && !reservation.enEstadia
       && this.getNetAmountReceived(reservation) < reservation.precioTotal;
@@ -423,6 +445,7 @@ export class ReservationsComponent implements OnInit {
 
   private isArriving(reservation: ReservationResponse): boolean {
     return (reservation.estado === 'PENDING' || reservation.estado === 'CONFIRMED')
+      && !this.isLostReservation(reservation)
       && reservation.fechaCheckIn >= getCurrentLocalDateString();
   }
 
@@ -977,6 +1000,7 @@ export class ReservationsComponent implements OnInit {
     const activeStay = this.reservations.find(reservation =>
       reservation.departmentId === Number(form.departmentId)
       && reservation.enEstadia
+      && !this.isLostReservation(reservation)
       && !this.isCancelled(reservation)
       && reservation.fechaCheckOut >= form.fechaCheckIn
       && reservation.fechaCheckIn <= form.fechaCheckOut
@@ -984,6 +1008,7 @@ export class ReservationsComponent implements OnInit {
     const candidates = this.reservations.filter(reservation =>
       reservation.departmentId === Number(form.departmentId)
       && reservation.id !== this.editingReservationId
+      && !this.isLostReservation(reservation)
       && !this.isCancelled(reservation)
       && reservation.fechaCheckOut >= form.fechaCheckIn
       && reservation.fechaCheckIn <= form.fechaCheckOut
@@ -1342,6 +1367,7 @@ export class ReservationsComponent implements OnInit {
       CONFIRMED: 'Confirmada',
       CANCELED: 'Cancelada',
       CANCELLED: 'Cancelada',
+      UNATTENDED: 'Perdida',
       CHECKED_IN: 'Con check-in',
       COMPLETED: 'Completada'
     };
@@ -1349,6 +1375,7 @@ export class ReservationsComponent implements OnInit {
   }
 
   openDepositModal(reservation: ReservationResponse): void {
+    if (!this.canRegisterDeposit(reservation)) return;
     this.depositReservation = reservation;
     this.depositAmount = null;
     this.depositError = '';
@@ -1365,6 +1392,10 @@ export class ReservationsComponent implements OnInit {
 
   confirmDeposit(): void {
     if (!this.depositReservation || this.savingDeposit) return;
+    if (!this.canRegisterDeposit(this.depositReservation)) {
+      this.depositError = 'No se pueden registrar pagos para una reserva desatendida.';
+      return;
+    }
     const amount = Number(this.depositAmount);
     if (!Number.isFinite(amount) || amount <= 0) {
       this.depositError = 'Ingresá un importe mayor a cero.';
@@ -1438,6 +1469,7 @@ export class ReservationsComponent implements OnInit {
   }
 
   onCancel(reservation: ReservationResponse): void {
+    if (!this.canCancelReservation(reservation)) return;
     this.reservationToCancel = reservation;
     this.cancelRefundAmount = null;
     this.cancelError = '';
@@ -1454,6 +1486,10 @@ export class ReservationsComponent implements OnInit {
 
   confirmCancelReservation(): void {
     if (!this.reservationToCancel || this.cancellingReservation) return;
+    if (!this.canCancelReservation(this.reservationToCancel)) {
+      this.cancelError = 'No se puede cancelar una reserva desatendida.';
+      return;
+    }
     const totalReceived = this.reservationToCancel.montoSenia || 0;
     const refundableBalance = this.getRefundableBalance(this.reservationToCancel);
     if (totalReceived > 0 && this.cancelRefundAmount === null) {

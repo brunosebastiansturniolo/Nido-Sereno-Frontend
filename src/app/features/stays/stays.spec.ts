@@ -434,7 +434,7 @@ describe('StaysComponent pricing', () => {
     expect(fixture.nativeElement.textContent).toContain('Rellenar inquilino');
   });
 
-  it('loads reservations within the arrival grace period and unattended reservations without a check-in', () => {
+  it('does not offer unattended reservations as normal check-in options', () => {
     const today = getCurrentLocalDateString();
     const tomorrow = addNightsToDate(today, 1);
     const yesterdayDate = new Date(`${today}T00:00:00.000Z`);
@@ -466,7 +466,14 @@ describe('StaysComponent pricing', () => {
 
     component.loadReservations();
 
-    expect(component.reservations.map(item => item.id)).toEqual([1, 2, 7, 11]);
+    expect(component.reservations.map(item => item.id)).toEqual([1, 2, 7]);
+  });
+
+  it('labels an unattended scheduled stay as lost', () => {
+    const lostStay = { id: 8, status: 'UNATTENDED' } as StayResponse;
+
+    expect(component.getStayStatusLabel(lostStay)).toBe('Perdida');
+    expect(component.getStayFilter(lostStay)).toBe('LOST');
   });
 
   it('blocks an on-time normal arrival for an unattended reservation', () => {
@@ -1242,8 +1249,8 @@ describe('StaysComponent pricing', () => {
 
     expect(component.getStayFilter(attention)).toBe('IN_PROGRESS');
     expect(component.getStayStatusLabel(attention)).toBe('Requiere atención');
-    expect(component.getStayFilter(unattended)).toBe('COMPLETED');
-    expect(component.getStayStatusLabel(unattended)).toBe('Desatendida');
+    expect(component.getStayFilter(unattended)).toBe('LOST');
+    expect(component.getStayStatusLabel(unattended)).toBe('Perdida');
   });
 
   it('renders the extension action for a stay requiring attention', () => {

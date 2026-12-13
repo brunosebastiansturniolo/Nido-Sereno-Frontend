@@ -668,7 +668,7 @@ describe('ReservationsComponent', () => {
       fechaCheckIn: '2025-01-10',
       fechaCheckOut: '2025-01-11',
       departmentId: 5,
-      estado: 'PENDING',
+      estado: 'UNATTENDED',
       estadoOperativo: 'UNATTENDED',
       precioTotal: 1_000,
       montoSenia: 0,
@@ -679,6 +679,10 @@ describe('ReservationsComponent', () => {
     expect(fixture.nativeElement.querySelector(
       '[data-testid="manual-confirm-reservation-11"]'
     )).toBeNull();
+    expect(fixture.nativeElement.querySelector('[data-testid="register-deposit-11"]')).toBeNull();
+    expect(fixture.nativeElement.querySelector('[data-testid="cancel-reservation-11"]')).toBeNull();
+    expect(fixture.nativeElement.querySelector('[data-testid="retroactive-reservation-11"]')).not.toBeNull();
+    expect(fixture.nativeElement.textContent).toContain('Perdida');
   });
 
   it('blocks editing any reservation whose planned check-in date is before the owner local date', () => {

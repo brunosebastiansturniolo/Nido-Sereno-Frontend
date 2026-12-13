@@ -8,9 +8,11 @@ export interface AdminStatistics {
   reservationsConfirmed: number;
   reservationsCompleted: number;
   reservationsCancelled: number;
+  reservationsLost: number;
   staysPending: number;
   staysActive: number;
   staysCompleted: number;
+  staysLost: number;
   averageClassificationScore: number;
   totalClassifications: number;
   occupiedDepartments: number;

@@ -894,6 +894,9 @@
       <p class="text-sm text-amber-500 mb-4 bg-amber-50 border border-amber-200 rounded-lg p-3">
         <svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-clipboard"></use></svg> Usá esta opción para cargar alquileres que tenías anotados en papel. El check-in debe ser pasado; el check-out puede ser pasado o quedar planeado para hoy o una fecha futura.
       </p>
+      <p *ngIf="linkedRetroactiveReservation" data-testid="linked-retroactive-reservation" class="mb-4 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+        Esta carga se vinculará a la reserva perdida de {{ linkedRetroactiveReservation.firstName }} {{ linkedRetroactiveReservation.lastName }}. Al guardarla, la estadía existente y la reserva se actualizarán; no se creará otra reserva.
+      </p>
       <form (ngSubmit)="onCreateRetroactive()" [formGroup]="retroactiveForm" class="space-y-4">
         <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div>
@@ -1195,6 +1198,10 @@
         [class.bg-emerald-600]="isStayFilterSelected('COMPLETED')" [class.text-white]="isStayFilterSelected('COMPLETED')"
         [class.bg-gray-100]="!isStayFilterSelected('COMPLETED')" [class.text-gray-700]="!isStayFilterSelected('COMPLETED')"
         class="filter-tag rounded-full px-3 py-1.5 text-sm font-medium hover:bg-emerald-100">Completada / Finalizada</button>
+      <button type="button" (click)="toggleStayFilter('LOST')" [attr.aria-pressed]="isStayFilterSelected('LOST')"
+        [class.bg-amber-600]="isStayFilterSelected('LOST')" [class.text-white]="isStayFilterSelected('LOST')"
+        [class.bg-gray-100]="!isStayFilterSelected('LOST')" [class.text-gray-700]="!isStayFilterSelected('LOST')"
+        class="filter-tag rounded-full px-3 py-1.5 text-sm font-medium hover:bg-amber-100">Perdidas</button>
     </div>
     <div *ngIf="loading" class="text-gray-500">Cargando...</div>
     <div *ngIf="!loading && stays.length === 0" class="text-gray-400 text-sm">No tenés estadías aún.</div>

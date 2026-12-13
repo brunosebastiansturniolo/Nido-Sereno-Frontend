@@ -264,6 +264,10 @@
         [class.bg-red-600]="selectedReservationFilters.has('CANCELLED')" [class.text-white]="selectedReservationFilters.has('CANCELLED')"
         [class.bg-gray-100]="!selectedReservationFilters.has('CANCELLED')" [class.text-gray-700]="!selectedReservationFilters.has('CANCELLED')"
         class="filter-tag px-3 py-1.5 rounded-full text-sm font-medium">Canceladas</button>
+      <button type="button" (click)="toggleReservationFilter('LOST')" [attr.aria-pressed]="selectedReservationFilters.has('LOST')"
+        [class.bg-amber-600]="selectedReservationFilters.has('LOST')" [class.text-white]="selectedReservationFilters.has('LOST')"
+        [class.bg-gray-100]="!selectedReservationFilters.has('LOST')" [class.text-gray-700]="!selectedReservationFilters.has('LOST')"
+        class="filter-tag px-3 py-1.5 rounded-full text-sm font-medium">Perdidas</button>
     </div>
     <div *ngIf="loading" class="text-gray-500">Cargando...</div>
     <div *ngIf="!loading && reservations.length === 0" class="text-gray-400 text-sm">No tenés reservas aún.</div>
@@ -305,6 +309,7 @@
             [class.bg-yellow-100]="r.estado==='PENDING'"
             [class.bg-green-100]="r.estado==='CONFIRMED'"
             [class.bg-red-100]="r.estado==='CANCELLED' || r.estado==='CANCELED'"
+            [class.bg-amber-100]="r.estado==='UNATTENDED'"
             [class.bg-blue-100]="r.estado==='CHECKED_IN'"
             [class.bg-gray-100]="r.estado==='COMPLETED'">
             {{ getReservationStatusLabel(r.estado) }}
@@ -312,7 +317,7 @@
         </div>
         <div class="flex flex-wrap gap-2 text-xs text-gray-600">
           <span *ngIf="isMajorDamageReservationAttention(r)" class="rounded border border-red-300 bg-red-50 px-2 py-1 font-semibold text-red-800">Atención · daños mayores</span>
-          <span *ngIf="r.estadoOperativo === 'UNATTENDED'" class="rounded bg-amber-100 px-2 py-1 font-semibold text-amber-800">Desatendida · {{ r.estadoCarga === 'LOADED' ? 'Cargada' : 'No cargada' }}</span>
+          <span *ngIf="r.estadoOperativo === 'UNATTENDED' && !isLostReservation(r)" class="rounded bg-amber-100 px-2 py-1 font-semibold text-amber-800">Desatendida · {{ r.estadoCarga === 'LOADED' ? 'Cargada' : 'No cargada' }}</span>
           <span class="px-2 py-1 bg-purple-50 rounded text-purple-600">Departamento: {{ r.departmentName || 'No disponible' }}</span>
           <span class="px-2 py-1 bg-gray-100 rounded"><svg class="inline-block size-[1em] shrink-0 align-[-0.125em]" aria-hidden="true" focusable="false"><use href="nido-sereno-icons.svg#icon-calendar"></use></svg> {{ formatReservationDateTime(r.fechaCheckIn, r.horaCheckInPlaneada) }} → {{ formatReservationDateTime(r.fechaCheckOut, r.horaCheckOutPlaneada) }}</span>
           <span class="px-2 py-1 bg-emerald-50 rounded text-emerald-600">Total: $ {{ r.precioTotal }}</span>
@@ -326,8 +331,11 @@
               (click)="openManualConfirmationDialog(r)" class="text-indigo-700 hover:underline text-xs font-medium">Confirmar</button>
             <button *ngIf="canRegisterDeposit(r)" type="button" [attr.data-testid]="'register-deposit-' + r.id" (click)="openDepositModal(r)"
               class="text-emerald-700 hover:underline text-xs font-medium">Señar</button>
-            <button *ngIf="r.estado !== 'CANCELLED' && r.estado !== 'CANCELED' && r.estado !== 'CHECKED_IN' && r.estado !== 'COMPLETED' && !r.checkInRealizado"
+            <button *ngIf="canCancelReservation(r)" type="button" [attr.data-testid]="'cancel-reservation-' + r.id"
               (click)="onCancel(r)" class="text-red-600 hover:underline text-xs font-medium">Cancelar</button>
+            <a *ngIf="canRegisterRetroactiveStay(r)" [attr.data-testid]="'retroactive-reservation-' + r.id"
+              [routerLink]="['/dashboard/check-in']" [queryParams]="{ reservationId: r.id }"
+              class="text-amber-800 hover:underline text-xs font-semibold">Cargar estadía retroactiva</a>
           </div>
           <p *ngIf="getEditBlockedReason(r)" class="mt-1 text-right text-xs text-red-600">{{ getEditBlockedReason(r) }}</p>
         </div>
@@ -363,12 +371,13 @@
                 [class.bg-yellow-100]="r.estado==='PENDING'"
                 [class.bg-green-100]="r.estado==='CONFIRMED'"
                 [class.bg-red-100]="r.estado==='CANCELLED' || r.estado==='CANCELED'"
+                [class.bg-amber-100]="r.estado==='UNATTENDED'"
                 [class.bg-blue-100]="r.estado==='CHECKED_IN'"
                 [class.bg-gray-100]="r.estado==='COMPLETED'">
                 {{ getReservationStatusLabel(r.estado) }}
               </span>
               <span *ngIf="isMajorDamageReservationAttention(r)" class="mt-1 inline-block rounded border border-red-300 bg-red-50 px-2 py-1 text-xs font-semibold text-red-800">Atención · daños mayores</span>
-              <span *ngIf="r.estadoOperativo === 'UNATTENDED'" class="mt-1 inline-block rounded bg-amber-100 px-2 py-1 text-xs font-semibold text-amber-800">Desatendida · {{ r.estadoCarga === 'LOADED' ? 'Cargada' : 'No cargada' }}</span>
+              <span *ngIf="r.estadoOperativo === 'UNATTENDED' && !isLostReservation(r)" class="mt-1 inline-block rounded bg-amber-100 px-2 py-1 text-xs font-semibold text-amber-800">Desatendida · {{ r.estadoCarga === 'LOADED' ? 'Cargada' : 'No cargada' }}</span>
             </td>
             <td class="py-2 px-3 text-sm">$ {{ r.precioTotal }}</td>
             <td class="py-2 px-3 text-xs">
@@ -384,8 +393,11 @@
                   (click)="openManualConfirmationDialog(r)" class="text-indigo-700 hover:underline text-sm">Confirmar</button>
                 <button *ngIf="canRegisterDeposit(r)" type="button" [attr.data-testid]="'register-deposit-' + r.id" (click)="openDepositModal(r)"
                   class="text-emerald-700 hover:underline text-sm">Señar</button>
-                <button *ngIf="r.estado !== 'CANCELLED' && r.estado !== 'CANCELED' && r.estado !== 'CHECKED_IN' && r.estado !== 'COMPLETED' && !r.checkInRealizado"
+                <button *ngIf="canCancelReservation(r)" type="button" [attr.data-testid]="'cancel-reservation-' + r.id"
                   (click)="onCancel(r)" class="text-red-600 hover:underline text-sm">Cancelar</button>
+                <a *ngIf="canRegisterRetroactiveStay(r)" [attr.data-testid]="'retroactive-reservation-' + r.id"
+                  [routerLink]="['/dashboard/check-in']" [queryParams]="{ reservationId: r.id }"
+                  class="text-amber-800 hover:underline text-sm font-semibold">Cargar estadía retroactiva</a>
               </div>
               <p *ngIf="getEditBlockedReason(r)" class="mt-1 text-xs text-red-600">{{ getEditBlockedReason(r) }}</p>
             </td>

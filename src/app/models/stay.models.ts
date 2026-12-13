@@ -110,6 +110,7 @@ export interface StayCheckoutPreparationRequest {
 }
 
 export interface RetroactiveStayRequest {
+  reservationId?: number;
   departmentId: number;
   fechaCheckIn: string;
   fechaCheckOut: string;
