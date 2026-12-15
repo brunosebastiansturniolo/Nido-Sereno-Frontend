@@ -611,14 +611,21 @@ describe('StaysComponent pricing', () => {
     expect(component.existingTenants.at(1).get('documentNumber')?.value).toBe('manual-second-tenant');
   });
 
-  it('shows the number of people in the selected reservation summary', () => {
+  it('shows the people, planned nights, and checkout in the selected reservation summary', () => {
     component.checkInMode = 'existing';
-    component.reservations = [{ id: 1, cantidadPersonas: 2 } as ReservationResponse];
+    component.reservations = [{
+      id: 1,
+      cantidadPersonas: 2,
+      cantidadNoches: 3,
+      fechaCheckOut: '2025-01-13'
+    } as ReservationResponse];
     component.onReservationSelected(1);
     fixture.detectChanges();
 
     expect(fixture.nativeElement.textContent).toContain('Cantidad de personas');
     expect(fixture.nativeElement.textContent).toContain('2 personas');
+    expect(fixture.nativeElement.querySelector('[data-testid="reservation-planned-nights"]')?.textContent).toContain('3 noches');
+    expect(fixture.nativeElement.querySelector('[data-testid="reservation-planned-checkout"]')?.textContent).toContain('2025-01-13');
   });
 
   it('autofills only the tenant selected by its card action', () => {
