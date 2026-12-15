@@ -162,11 +162,15 @@
               <span *ngIf="d.tieneWifi" class="px-2 py-1 bg-sky-50 rounded text-sky-700">WiFi</span>
               <span *ngIf="d.tienePileta" class="px-2 py-1 bg-cyan-50 rounded text-cyan-700">Pileta</span>
               <span *ngIf="d.incluyeCochera" class="px-2 py-1 bg-indigo-50 rounded text-indigo-700">Cochera</span>
-              <span [class]="d.pausado ? 'px-2 py-1 bg-red-50 rounded text-red-600' : d.disponible ? 'px-2 py-1 bg-green-50 rounded text-green-600' : 'px-2 py-1 bg-gray-100 rounded text-gray-600'">
-                <svg *ngIf="d.pausado" class="mr-1 inline-block size-[1em] align-[-0.125em]" aria-hidden="true"><use href="nido-sereno-icons.svg#icon-pause"></use></svg>
-                <svg *ngIf="!d.pausado && d.disponible" class="mr-1 inline-block size-[1em] align-[-0.125em]" aria-hidden="true"><use href="nido-sereno-icons.svg#icon-check"></use></svg>
-                <svg *ngIf="!d.pausado && !d.disponible" class="mr-1 inline-block size-[1em] align-[-0.125em]" aria-hidden="true"><use href="nido-sereno-icons.svg#icon-x"></use></svg>
-                {{ d.pausado ? 'Pausado' : d.disponible ? 'Disponible' : 'Ocupado' }}
+              <span [attr.data-testid]="'department-status-' + d.id"
+                [class.bg-amber-50]="getDepartmentStatus(d) === 'PAUSED'" [class.text-amber-700]="getDepartmentStatus(d) === 'PAUSED'"
+                [class.bg-red-50]="getDepartmentStatus(d) === 'OCCUPIED'" [class.text-red-700]="getDepartmentStatus(d) === 'OCCUPIED'"
+                [class.bg-green-50]="getDepartmentStatus(d) === 'AVAILABLE'" [class.text-green-700]="getDepartmentStatus(d) === 'AVAILABLE'"
+                class="px-2 py-1 rounded">
+                <svg *ngIf="getDepartmentStatus(d) === 'PAUSED'" class="mr-1 inline-block size-[1em] align-[-0.125em]" aria-hidden="true"><use href="nido-sereno-icons.svg#icon-pause"></use></svg>
+                <svg *ngIf="getDepartmentStatus(d) === 'AVAILABLE'" class="mr-1 inline-block size-[1em] align-[-0.125em]" aria-hidden="true"><use href="nido-sereno-icons.svg#icon-check"></use></svg>
+                <svg *ngIf="getDepartmentStatus(d) === 'OCCUPIED'" class="mr-1 inline-block size-[1em] align-[-0.125em]" aria-hidden="true"><use href="nido-sereno-icons.svg#icon-x"></use></svg>
+                {{ getDepartmentStatus(d) === 'PAUSED' ? 'Pausado' : getDepartmentStatus(d) === 'OCCUPIED' ? 'Ocupado' : 'Disponible' }}
               </span>
               <span class="px-2 py-1 rounded bg-gray-100 text-gray-700">Condición: {{ getConditionLabel(d.estadoOperativo) }}</span>
             </div>
@@ -214,10 +218,16 @@
               </div>
             </td>
             <td class="py-2 px-3 text-sm">
-              <svg *ngIf="d.pausado" class="mr-1 inline-block size-[1em] align-[-0.125em]" aria-hidden="true"><use href="nido-sereno-icons.svg#icon-pause"></use></svg>
-              <svg *ngIf="!d.pausado && d.disponible" class="mr-1 inline-block size-[1em] align-[-0.125em]" aria-hidden="true"><use href="nido-sereno-icons.svg#icon-check"></use></svg>
-              <svg *ngIf="!d.pausado && !d.disponible" class="mr-1 inline-block size-[1em] align-[-0.125em]" aria-hidden="true"><use href="nido-sereno-icons.svg#icon-x"></use></svg>
-              {{ d.pausado ? 'Pausado' : d.disponible ? 'Disponible' : 'Ocupado' }}
+              <span [attr.data-testid]="'department-status-' + d.id"
+                [class.bg-amber-50]="getDepartmentStatus(d) === 'PAUSED'" [class.text-amber-700]="getDepartmentStatus(d) === 'PAUSED'"
+                [class.bg-red-50]="getDepartmentStatus(d) === 'OCCUPIED'" [class.text-red-700]="getDepartmentStatus(d) === 'OCCUPIED'"
+                [class.bg-green-50]="getDepartmentStatus(d) === 'AVAILABLE'" [class.text-green-700]="getDepartmentStatus(d) === 'AVAILABLE'"
+                class="px-2 py-1 rounded">
+                <svg *ngIf="getDepartmentStatus(d) === 'PAUSED'" class="mr-1 inline-block size-[1em] align-[-0.125em]" aria-hidden="true"><use href="nido-sereno-icons.svg#icon-pause"></use></svg>
+                <svg *ngIf="getDepartmentStatus(d) === 'AVAILABLE'" class="mr-1 inline-block size-[1em] align-[-0.125em]" aria-hidden="true"><use href="nido-sereno-icons.svg#icon-check"></use></svg>
+                <svg *ngIf="getDepartmentStatus(d) === 'OCCUPIED'" class="mr-1 inline-block size-[1em] align-[-0.125em]" aria-hidden="true"><use href="nido-sereno-icons.svg#icon-x"></use></svg>
+                {{ getDepartmentStatus(d) === 'PAUSED' ? 'Pausado' : getDepartmentStatus(d) === 'OCCUPIED' ? 'Ocupado' : 'Disponible' }}
+              </span>
             </td>
             <td class="py-2 px-3 text-sm">
               <p>{{ getConditionLabel(d.estadoOperativo) }}</p>

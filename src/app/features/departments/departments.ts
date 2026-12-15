@@ -15,6 +15,7 @@ import { getCurrentLocalDateString } from '../../shared/pricing.utils';
 import { DepartmentConditionAlert, getDepartmentConditionAlerts } from '../../shared/department-condition.utils';
 
 type DepartmentFilter = 'AVAILABLE' | 'KITCHEN' | 'PAUSED';
+type DepartmentStatus = 'AVAILABLE' | 'OCCUPIED' | 'PAUSED';
 
 @Component({
   selector: 'app-departments',
@@ -71,7 +72,7 @@ export class DepartmentsComponent implements OnInit, OnDestroy {
     return this.departments.filter(department => {
       const matchesComplex = this.selectedComplexIds.size === 0 || this.selectedComplexIds.has(department.complexId);
       const matchesFilter = this.selectedDepartmentFilter === 'AVAILABLE'
-        ? department.disponible && !department.pausado && department.estadoOperativo !== 'MAJOR_DAMAGE'
+        ? this.getDepartmentStatus(department) === 'AVAILABLE' && department.estadoOperativo !== 'MAJOR_DAMAGE'
         : this.selectedDepartmentFilter === 'KITCHEN'
           ? department.tieneCocina
           : this.selectedDepartmentFilter === 'PAUSED'
@@ -132,7 +133,10 @@ export class DepartmentsComponent implements OnInit, OnDestroy {
     this.loadComplexes();
     this.loadReservations();
     this.loadActiveStays();
-    this.alertClock = setInterval(() => { this.now = new Date(); }, 60_000);
+    this.alertClock = setInterval(() => {
+      this.now = new Date();
+      this.loadActiveStays();
+    }, 60_000);
     this.createForm.get('montoSeniaRequerida')?.valueChanges.subscribe(() => {
       this.createForm.updateValueAndValidity({ emitEvent: false });
     });
@@ -243,6 +247,13 @@ export class DepartmentsComponent implements OnInit, OnDestroy {
 
   isDepartmentOccupied(department: DepartmentResponse): boolean {
     return this.activeDepartmentIds.has(department.id);
+  }
+
+  getDepartmentStatus(department: DepartmentResponse): DepartmentStatus {
+    if (this.isDepartmentOccupied(department)) return 'OCCUPIED';
+    if (department.pausado) return 'PAUSED';
+    if (!department.disponible) return 'OCCUPIED';
+    return 'AVAILABLE';
   }
 
   openPauseConfirmation(department: DepartmentResponse): void {

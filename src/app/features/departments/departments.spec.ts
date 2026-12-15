@@ -100,6 +100,32 @@ describe('DepartmentsComponent filters and pause confirmation', () => {
     expect(component.success).toContain('Sigue pausado');
   });
 
+  it('shows active departments as occupied in red and free departments as available in green', () => {
+    const fixture = TestBed.createComponent(DepartmentsComponent);
+    fixture.detectChanges();
+    fixture.componentInstance.departments = [department(1, 1, false), department(2, 1, false)];
+    spyOn(TestBed.inject(StayService), 'getMyStays').and.returnValue(of([{
+      departmentId: 1,
+      fechaHoraCheckInReal: '2025-12-15T10:00:00',
+      fechaHoraCheckOutReal: null
+    } as any]));
+
+    fixture.componentInstance.loadActiveStays();
+    fixture.detectChanges();
+
+    const occupiedStatuses = fixture.nativeElement.querySelectorAll('[data-testid="department-status-1"]') as NodeListOf<HTMLElement>;
+    const availableStatuses = fixture.nativeElement.querySelectorAll('[data-testid="department-status-2"]') as NodeListOf<HTMLElement>;
+    expect(occupiedStatuses.length).toBe(2);
+    expect(Array.from(occupiedStatuses).every(status => status.textContent?.includes('Ocupado'))).toBeTrue();
+    expect(Array.from(occupiedStatuses).every(status => status.classList.contains('bg-red-50') && status.classList.contains('text-red-700'))).toBeTrue();
+    expect(availableStatuses.length).toBe(2);
+    expect(Array.from(availableStatuses).every(status => status.textContent?.includes('Disponible'))).toBeTrue();
+    expect(Array.from(availableStatuses).every(status => status.classList.contains('bg-green-50') && status.classList.contains('text-green-700'))).toBeTrue();
+
+    fixture.componentInstance.selectDepartmentFilter('AVAILABLE');
+    expect(fixture.componentInstance.filteredDepartments.map(item => item.id)).toEqual([2]);
+  });
+
   it('shows a department alert within four hours and hides it after marking the department ready', () => {
     const checkInDate = getCurrentLocalDateString();
     const [year, month, day] = checkInDate.split('-').map(Number);
