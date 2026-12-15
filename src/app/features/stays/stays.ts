@@ -956,7 +956,11 @@ export class StaysComponent implements OnInit {
   loadStays(): void {
     this.loading = true;
     this.stayService.getMyStays(undefined, undefined, undefined, this.getOwnerTimeZone()).subscribe({
-      next: (data) => { this.stays = data; this.loading = false; },
+      next: (data) => {
+        this.stays = data;
+        this.loading = false;
+        this.retroactiveForm?.updateValueAndValidity({ emitEvent: false });
+      },
       error: (err) => { console.error(err); this.loading = false; }
     });
   }
@@ -2084,12 +2088,43 @@ export class StaysComponent implements OnInit {
     return (control: AbstractControl): ValidationErrors | null => {
       const checkIn = control.get('fechaCheckIn')?.value;
       const checkOut = control.get('fechaCheckOut')?.value;
-      if (!checkIn || !checkOut) return null;
-      if (new Date(checkOut) <= new Date(checkIn)) {
-        return { checkoutAfterCheckIn: true };
+      const errors: ValidationErrors = {};
+      if (checkIn && checkOut && new Date(checkOut) <= new Date(checkIn)) {
+        errors['checkoutAfterCheckIn'] = true;
       }
-      return null;
+
+      const activeStay = this.findActiveStayForDepartment(control.get('departmentId')?.value);
+      const activeStayStart = activeStay?.fechaHoraCheckInReal?.slice(0, 10);
+      const latestAllowedCheckout = activeStayStart === getCurrentLocalDateString()
+        ? this.getRetroactiveMaxDate()
+        : activeStayStart;
+      if (checkOut && latestAllowedCheckout && checkOut > latestAllowedCheckout) {
+        errors['checkoutOverlapsActiveStay'] = true;
+      }
+
+      return Object.keys(errors).length ? errors : null;
     };
+  }
+
+  private findActiveStayForDepartment(departmentId: unknown): StayResponse | undefined {
+    const normalizedDepartmentId = Number(departmentId);
+    if (!Number.isFinite(normalizedDepartmentId)) return undefined;
+
+    return this.stays.find(stay =>
+      Number(stay.departmentId) === normalizedDepartmentId
+      && Boolean(stay.fechaHoraCheckInReal)
+      && !stay.fechaHoraCheckOutReal
+    );
+  }
+
+  getRetroactiveCurrentOccupancy(): StayResponse | undefined {
+    return this.findActiveStayForDepartment(this.retroactiveForm.get('departmentId')?.value);
+  }
+
+  getRetroactiveCheckOutMaxDate(): string {
+    const activeStayStart = this.getRetroactiveCurrentOccupancy()?.fechaHoraCheckInReal?.slice(0, 10);
+    if (!activeStayStart) return '';
+    return activeStayStart === getCurrentLocalDateString() ? this.getRetroactiveMaxDate() : activeStayStart;
   }
 
   /**

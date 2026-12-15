@@ -1180,6 +1180,49 @@ describe('StaysComponent pricing', () => {
     expect(component.retroactiveForm.get('fechaCheckIn')?.hasError('notPast')).toBeTrue();
   });
 
+  it('prevents a retroactive checkout from overlapping a currently occupied department', () => {
+    const today = getCurrentLocalDateString();
+    const occupiedDate = new Date(`${today}T00:00:00`);
+    occupiedDate.setDate(occupiedDate.getDate() - 1);
+    const occupiedSince = `${occupiedDate.getFullYear()}-${String(occupiedDate.getMonth() + 1).padStart(2, '0')}-${String(occupiedDate.getDate()).padStart(2, '0')}`;
+    const retroactiveDate = new Date(`${occupiedSince}T00:00:00`);
+    retroactiveDate.setDate(retroactiveDate.getDate() - 2);
+    const retroactiveCheckIn = `${retroactiveDate.getFullYear()}-${String(retroactiveDate.getMonth() + 1).padStart(2, '0')}-${String(retroactiveDate.getDate()).padStart(2, '0')}`;
+    component.stays = [{
+      id: 12,
+      departmentId: 9,
+      status: 'IN_PROGRESS',
+      fechaHoraCheckInReal: `${occupiedSince}T15:00:00`
+    } as StayResponse];
+    component.checkInMode = 'retroactive';
+    component.retroactiveForm.patchValue({
+      departmentId: 9,
+      fechaCheckIn: retroactiveCheckIn,
+      fechaCheckOut: today
+    });
+    fixture.detectChanges();
+
+    expect(component.retroactiveForm.hasError('checkoutOverlapsActiveStay')).toBeTrue();
+    expect((fixture.nativeElement.querySelector('[formcontrolname="fechaCheckOut"]') as HTMLInputElement).max)
+      .toBe(occupiedSince);
+    expect(fixture.nativeElement.querySelector('[data-testid="retroactive-active-stay-conflict"]')?.textContent)
+      .toContain(occupiedSince);
+
+    component.retroactiveForm.get('fechaCheckOut')?.setValue(occupiedSince);
+    expect(component.retroactiveForm.hasError('checkoutOverlapsActiveStay')).toBeFalse();
+
+    component.stays = [{
+      id: 13,
+      departmentId: 9,
+      status: 'IN_PROGRESS',
+      fechaHoraCheckInReal: `${today}T15:00:00`
+    } as StayResponse];
+    component.retroactiveForm.updateValueAndValidity();
+    component.retroactiveForm.get('fechaCheckOut')?.setValue(today);
+    expect(component.retroactiveForm.hasError('checkoutOverlapsActiveStay')).toBeTrue();
+    expect(component.getRetroactiveCheckOutMaxDate()).toBe(occupiedSince);
+  });
+
   it('updates the accumulated payment amount for a closed retroactive stay', () => {
     const stay = {
       id: 3,
