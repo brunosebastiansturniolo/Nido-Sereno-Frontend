@@ -48,7 +48,7 @@ export class ReservationsComponent implements OnInit {
   reservations: ReservationResponse[] = [];
   highlightedReservationId: number | null = null;
   selectedReservationFilters = new Set<ReservationFilter>();
-  reservationSortKey: ReservationSortKey | null = null;
+  reservationSortKey: ReservationSortKey | null = 'checkIn';
   reservationSortDirection: SortDirection = 'asc';
   allReservationsSelected = true;
   departments: DepartmentResponse[] = [];

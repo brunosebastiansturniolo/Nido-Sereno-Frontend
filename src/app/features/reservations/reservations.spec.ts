@@ -83,6 +83,61 @@ describe('ReservationsComponent', () => {
     expect(panel.hidden).toBeTrue();
   });
 
+  it('sorts reservations by check-in date by default and shows the active sort in desktop and mobile', () => {
+    const fixture = TestBed.createComponent(ReservationsComponent);
+    fixture.detectChanges();
+    fixture.componentInstance.reservations = [
+      {
+        id: 1,
+        firstName: 'Ana',
+        lastName: 'García',
+        documentNumber: '11111111',
+        cantidadPersonas: 1,
+        fechaCheckIn: '2026-12-20',
+        fechaCheckOut: '2026-12-22',
+        cantidadVehiculos: 0,
+        phoneNumber: '111',
+        estado: 'PENDING',
+        precioTotal: 100,
+        montoSenia: 0,
+        cantidadNoches: 2,
+        departmentId: 5,
+        departmentName: 'Departamento',
+        checkInRealizado: false,
+        enEstadia: false
+      },
+      {
+        id: 2,
+        firstName: 'Bea',
+        lastName: 'López',
+        documentNumber: '22222222',
+        cantidadPersonas: 1,
+        fechaCheckIn: '2026-12-18',
+        fechaCheckOut: '2026-12-19',
+        cantidadVehiculos: 0,
+        phoneNumber: '222',
+        estado: 'PENDING',
+        precioTotal: 100,
+        montoSenia: 0,
+        cantidadNoches: 1,
+        departmentId: 5,
+        departmentName: 'Departamento',
+        checkInRealizado: false,
+        enEstadia: false
+      }
+    ];
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.reservationSortKey).toBe('checkIn');
+    expect(fixture.componentInstance.reservationSortDirection).toBe('asc');
+    expect(fixture.componentInstance.filteredReservations.map(reservation => reservation.id)).toEqual([2, 1]);
+    const checkInHeader = fixture.nativeElement.querySelector('[data-testid="sort-reservations-check-in"]') as HTMLButtonElement;
+    expect(checkInHeader.textContent).toContain('↑');
+    expect(checkInHeader.parentElement?.getAttribute('aria-sort')).toBe('ascending');
+    const mobileSort = fixture.nativeElement.querySelector('[data-testid="reservation-sort-mobile"]') as HTMLSelectElement;
+    expect(mobileSort.value).toBe('checkIn');
+  });
+
   it('marks a check-in before the owner device date as invalid and explains the rule', () => {
     const fixture = TestBed.createComponent(ReservationsComponent);
     fixture.detectChanges();
