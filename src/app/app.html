@@ -1,3 +1,15 @@
-<h1 class="text-3xl font-bold underline">
-  Hello world!
-</h1>
+<div class="min-h-screen" [appLanguageContent]="languageService.language()">
+  <div class="fixed right-3 top-3 z-[120] inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-white/95 p-1 shadow-lg backdrop-blur" role="group" aria-label="Language selector" data-i18n-ignore>
+    <button type="button" (click)="setLanguage('es')" [attr.aria-pressed]="languageService.language() === 'es'"
+      [attr.aria-label]="languageService.language() === 'en' ? 'Switch language to Spanish' : 'Cambiar idioma a español'"
+      class="rounded-full px-3 py-1.5 text-xs font-semibold transition"
+      [class.bg-emerald-700]="languageService.language() === 'es'" [class.text-white]="languageService.language() === 'es'"
+      [class.text-emerald-800]="languageService.language() !== 'es'">ES <span class="hidden sm:inline">Español</span></button>
+    <button type="button" (click)="setLanguage('en')" [attr.aria-pressed]="languageService.language() === 'en'"
+      [attr.aria-label]="languageService.language() === 'en' ? 'Change language to English' : 'Switch language to English'"
+      class="rounded-full px-3 py-1.5 text-xs font-semibold transition"
+      [class.bg-emerald-700]="languageService.language() === 'en'" [class.text-white]="languageService.language() === 'en'"
+      [class.text-emerald-800]="languageService.language() !== 'en'">EN <span class="hidden sm:inline">English</span></button>
+  </div>
+  <router-outlet></router-outlet>
+</div>
