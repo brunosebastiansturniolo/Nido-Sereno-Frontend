@@ -354,6 +354,8 @@ const spanishToEnglish = new Map<string, string>([
   ['No tenés ninguna reserva disponible. Necesitás al menos una reserva para poder hacer check-in desde una reserva existente.', "You don't have any available reservations. You need a reservation to check a guest in from an existing reservation."],
   ['Seleccioná una reserva existente para hacer check-in.', 'Select an existing reservation to check in.'],
   ['Seleccioná una reserva', 'Select a reservation'],
+  ['Hacer check-in', 'Check in'],
+  ['Reserva #', 'Reservation #'],
   ['Seleccioná una reserva para realizar el check-in.', 'Select a reservation to check in.'],
   ['Reserva seleccionada', 'Selected reservation'],
   ['El departamento está pausado. Esta reserva existente se conserva y podés completar el check-in; no se aceptan nuevas reservas ni check-in Express.', 'This apartment is paused. This existing reservation is still valid, and you can complete check-in; new reservations and Express check-in are not allowed.'],

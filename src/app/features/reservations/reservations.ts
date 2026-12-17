@@ -424,6 +424,17 @@ export class ReservationsComponent implements OnInit {
       && !reservation.enEstadia;
   }
 
+  canCheckInFromReservation(reservation: ReservationResponse): boolean {
+    const earliestCheckInDate = new Date(`${getCurrentLocalDateString()}T00:00:00`);
+    earliestCheckInDate.setDate(earliestCheckInDate.getDate() - 1);
+    const earliestCheckInDateString = `${earliestCheckInDate.getFullYear()}-${String(earliestCheckInDate.getMonth() + 1).padStart(2, '0')}-${String(earliestCheckInDate.getDate()).padStart(2, '0')}`;
+    return (reservation.estado === 'PENDING' || reservation.estado === 'CONFIRMED')
+      && !this.isLostReservation(reservation)
+      && !reservation.checkInRealizado
+      && !reservation.enEstadia
+      && reservation.fechaCheckIn >= earliestCheckInDateString;
+  }
+
   isLostReservation(reservation: ReservationResponse): boolean {
     return reservation.estado === 'UNATTENDED'
       || (reservation.estadoOperativo === 'UNATTENDED' && !reservation.checkInRealizado);

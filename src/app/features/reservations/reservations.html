@@ -306,6 +306,7 @@
         <div class="flex items-start justify-between mb-2">
           <div class="flex-1 min-w-0">
             <h3 class="font-semibold text-gray-800">{{ r.firstName }} {{ r.lastName }}</h3>
+            <p class="text-xs text-gray-500">Reserva #{{ r.id }}</p>
             <p class="text-xs text-gray-500">DNI: {{ r.documentNumber }}</p>
             <p class="text-xs text-gray-500">{{ r.cantidadPersonas }} {{ r.cantidadPersonas === 1 ? 'persona' : 'personas' }}</p>
           </div>
@@ -339,6 +340,9 @@
               class="text-emerald-700 hover:underline text-xs font-medium">Señar</button>
             <button *ngIf="canCancelReservation(r)" type="button" [attr.data-testid]="'cancel-reservation-' + r.id"
               (click)="onCancel(r)" class="text-red-600 hover:underline text-xs font-medium">Cancelar</button>
+            <a *ngIf="canCheckInFromReservation(r)" [attr.data-testid]="'check-in-reservation-' + r.id"
+              [routerLink]="['/dashboard/check-in']" [queryParams]="{ reservationId: r.id, checkInMode: 'existing' }"
+              class="text-emerald-700 hover:underline text-xs font-semibold">Hacer check-in</a>
             <a *ngIf="canRegisterRetroactiveStay(r)" [attr.data-testid]="'retroactive-reservation-' + r.id"
               [routerLink]="['/dashboard/check-in']" [queryParams]="{ reservationId: r.id }"
               class="text-amber-800 hover:underline text-xs font-semibold">Cargar estadía retroactiva</a>
@@ -353,6 +357,7 @@
       <p data-testid="reservation-sort-hint" class="mb-2 px-3 text-xs text-gray-500">Hacé clic en los encabezados ordenables para ordenar por ese criterio.</p>
       <table class="w-full text-left">
         <thead><tr class="border-b">
+          <th class="py-2 px-3 text-sm text-gray-500">ID</th>
           <th class="py-2 px-3 text-sm text-gray-500" [attr.aria-sort]="reservationSortKey === 'name' ? (reservationSortDirection === 'asc' ? 'ascending' : 'descending') : 'none'"><button type="button" data-testid="sort-reservations-name" (click)="toggleReservationSort('name')" class="font-semibold hover:text-gray-800">Reservante {{ getReservationSortIndicator('name') }}</button></th>
           <th class="py-2 px-3 text-sm text-gray-500" [attr.aria-sort]="reservationSortKey === 'department' ? (reservationSortDirection === 'asc' ? 'ascending' : 'descending') : 'none'"><button type="button" data-testid="sort-reservations-department" (click)="toggleReservationSort('department')" class="font-semibold hover:text-gray-800">Departamento {{ getReservationSortIndicator('department') }}</button></th>
           <th class="py-2 px-3 text-sm text-gray-500" [attr.aria-sort]="reservationSortKey === 'people' ? (reservationSortDirection === 'asc' ? 'ascending' : 'descending') : 'none'"><button type="button" data-testid="sort-reservations-people" (click)="toggleReservationSort('people')" class="font-semibold hover:text-gray-800">Personas {{ getReservationSortIndicator('people') }}</button></th>
@@ -367,6 +372,7 @@
         </tr></thead>
         <tbody>
           <tr *ngFor="let r of filteredReservations" [attr.data-reservation-id]="r.id" [class.reservation-attention]="isPausedFutureReservation(r) || isMajorDamageReservationAttention(r)" [class.ring-2]="highlightedReservationId === r.id" [class.ring-blue-300]="highlightedReservationId === r.id" class="border-b hover:bg-gray-50">
+            <td class="py-2 px-3 text-sm" [attr.data-testid]="'reservation-id-' + r.id">#{{ r.id }}</td>
             <td class="py-2 px-3 text-sm">{{ r.firstName }} {{ r.lastName }}</td>
             <td class="py-2 px-3 text-sm">{{ r.departmentName || 'No disponible' }}</td>
             <td class="py-2 px-3 text-sm">{{ r.cantidadPersonas }} {{ r.cantidadPersonas === 1 ? 'persona' : 'personas' }}</td>
@@ -403,6 +409,9 @@
                   class="text-emerald-700 hover:underline text-sm">Señar</button>
                 <button *ngIf="canCancelReservation(r)" type="button" [attr.data-testid]="'cancel-reservation-' + r.id"
                   (click)="onCancel(r)" class="text-red-600 hover:underline text-sm">Cancelar</button>
+                <a *ngIf="canCheckInFromReservation(r)" [attr.data-testid]="'check-in-reservation-' + r.id"
+                  [routerLink]="['/dashboard/check-in']" [queryParams]="{ reservationId: r.id, checkInMode: 'existing' }"
+                  class="text-emerald-700 hover:underline text-sm font-semibold">Hacer check-in</a>
                 <a *ngIf="canRegisterRetroactiveStay(r)" [attr.data-testid]="'retroactive-reservation-' + r.id"
                   [routerLink]="['/dashboard/check-in']" [queryParams]="{ reservationId: r.id }"
                   class="text-amber-800 hover:underline text-sm font-semibold">Cargar estadía retroactiva</a>

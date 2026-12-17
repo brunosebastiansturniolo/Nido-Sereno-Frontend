@@ -149,6 +149,8 @@ describe('StaysComponent pricing', () => {
     fixture.detectChanges();
     const stayCard = fixture.nativeElement.querySelector('[data-testid="stay-card-21"]') as HTMLElement;
     const stayRow = (fixture.nativeElement.querySelector('[data-testid="stay-details-21"]') as HTMLButtonElement).closest('tr') as HTMLElement;
+    expect(stayCard.textContent).toContain('Estadía #21');
+    expect(fixture.nativeElement.querySelector('[data-testid="stay-id-21"]').textContent).toContain('#21');
     expect(stayCard.textContent).not.toContain('Ana García');
     expect(stayRow.textContent).not.toContain('Ana García');
     (fixture.nativeElement.querySelector('[data-testid="stay-details-21"]') as HTMLButtonElement).click();
@@ -483,6 +485,41 @@ describe('StaysComponent pricing', () => {
 
   it('uses the route view to identify the check-in screen', () => {
     expect(component.isCheckInView).toBeTrue();
+  });
+
+  it('opens normal check-in with the reservation from the route already selected', () => {
+    const today = getCurrentLocalDateString();
+    const reservation = {
+      id: 42,
+      firstName: 'Ana',
+      lastName: 'García',
+      documentNumber: '12345678',
+      phoneNumber: '1122334455',
+      fechaCheckIn: today,
+      fechaCheckOut: addNightsToDate(today, 2),
+      departmentId: 9,
+      departmentName: 'Depto Norte',
+      cantidadPersonas: 1,
+      estado: 'CONFIRMED',
+      checkInRealizado: false,
+      enEstadia: false
+    } as ReservationResponse;
+    const route = TestBed.inject(ActivatedRoute);
+    spyOn(route.snapshot.queryParamMap, 'get').and.callFake(key => {
+      if (key === 'reservationId') return '42';
+      if (key === 'checkInMode') return 'existing';
+      return null;
+    });
+    const reservationService = TestBed.inject(ReservationService);
+    spyOn(reservationService, 'getMyReservations').and.returnValue(of([reservation]));
+
+    const checkInFixture = TestBed.createComponent(StaysComponent);
+    checkInFixture.detectChanges();
+
+    expect(checkInFixture.componentInstance.checkInMode).toBe('existing');
+    expect(checkInFixture.componentInstance.existingForm.get('reservationId')?.value).toBe(42);
+    expect(checkInFixture.componentInstance.selectedReservation?.id).toBe(42);
+    expect((checkInFixture.nativeElement.querySelector('select[formcontrolname="reservationId"]') as HTMLSelectElement).selectedOptions[0].textContent).toContain('#42');
   });
 
   it('renders a nights input and a separate express details autofill button', () => {

@@ -108,6 +108,8 @@ describe('ReservationsComponent', () => {
     fixture.detectChanges();
     fixture.componentInstance.reservations = [reservation];
     fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[data-testid="reservation-card-42"]').textContent).toContain('Reserva #42');
+    expect(fixture.nativeElement.querySelector('[data-testid="reservation-id-42"]').textContent).toContain('#42');
     (fixture.nativeElement.querySelector('[data-testid="reservation-card-42"]') as HTMLElement).click();
     fixture.detectChanges();
 
@@ -124,6 +126,44 @@ describe('ReservationsComponent', () => {
     (fixture.nativeElement.querySelector('[data-testid="reservation-details-42"]') as HTMLButtonElement).click();
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('[data-testid="reservation-details-dialog"]')).not.toBeNull();
+  });
+
+  it('links eligible reservations directly to their preselected normal check-in', () => {
+    const fixture = TestBed.createComponent(ReservationsComponent);
+    fixture.detectChanges();
+    const oldCheckInDate = new Date(`${getCurrentLocalDateString()}T00:00:00`);
+    oldCheckInDate.setDate(oldCheckInDate.getDate() - 2);
+    const oldCheckIn = `${oldCheckInDate.getFullYear()}-${String(oldCheckInDate.getMonth() + 1).padStart(2, '0')}-${String(oldCheckInDate.getDate()).padStart(2, '0')}`;
+    fixture.componentInstance.reservations = [{
+      id: 42,
+      firstName: 'Ana',
+      lastName: 'García',
+      fechaCheckIn: getCurrentLocalDateString(),
+      fechaCheckOut: addNightsToDate(getCurrentLocalDateString(), 2),
+      departmentId: 5,
+      departmentName: 'Depto Norte',
+      estado: 'CONFIRMED',
+      checkInRealizado: false,
+      enEstadia: false
+    }, {
+      id: 43,
+      firstName: 'Luis',
+      lastName: 'Díaz',
+      fechaCheckIn: oldCheckIn,
+      fechaCheckOut: getCurrentLocalDateString(),
+      departmentId: 5,
+      estado: 'PENDING',
+      checkInRealizado: false,
+      enEstadia: false
+    }] as ReservationResponse[];
+    fixture.detectChanges();
+
+    const checkInLink = fixture.nativeElement.querySelector('[data-testid="check-in-reservation-42"]') as HTMLAnchorElement;
+    expect(checkInLink).not.toBeNull();
+    expect(checkInLink.getAttribute('href')).toContain('/dashboard/check-in');
+    expect(checkInLink.getAttribute('href')).toContain('reservationId=42');
+    expect(checkInLink.getAttribute('href')).toContain('checkInMode=existing');
+    expect(fixture.nativeElement.querySelector('[data-testid="check-in-reservation-43"]')).toBeNull();
   });
 
   it('keeps the reservation form collapsed until requested', () => {

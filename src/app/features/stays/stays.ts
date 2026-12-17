@@ -642,6 +642,7 @@ export class StaysComponent implements OnInit {
   checkInMode = 'express';
   linkedRetroactiveReservation: ReservationResponse | null = null;
   private retroactiveReservationId: number | null = null;
+  private checkInReservationId: number | null = null;
 
   expressForm!: FormGroup;
   existingForm!: FormGroup;
@@ -687,12 +688,14 @@ export class StaysComponent implements OnInit {
     const reservationIdParam = this.route.snapshot.queryParamMap?.get('reservationId');
     const reservationId = Number(reservationIdParam);
     if (reservationIdParam && Number.isInteger(reservationId) && reservationId > 0) {
-      this.retroactiveReservationId = reservationId;
-      this.checkInMode = 'retroactive';
+      if (this.route.snapshot.queryParamMap?.get('checkInMode') === 'existing') {
+        this.checkInReservationId = reservationId;
+        this.checkInMode = 'existing';
+      } else {
+        this.retroactiveReservationId = reservationId;
+        this.checkInMode = 'retroactive';
+      }
     }
-    this.loadStays();
-    this.loadReservations();
-    this.loadDepartments();
 
     this.expressForm = this.fb.group({
       departmentId: [null, [Validators.required]],
@@ -795,7 +798,9 @@ export class StaysComponent implements OnInit {
     this.subscribeToDocumentSearch(this.expressTenants, 0);
     this.subscribeToDocumentSearch(this.existingTenants, 0);
     this.subscribeToDocumentSearch(this.retroactiveTenants, 0);
-    this.applyLinkedRetroactiveReservation();
+    this.loadStays();
+    this.loadReservations();
+    this.loadDepartments();
   }
 
   createTenant(): FormGroup {
@@ -1013,15 +1018,23 @@ export class StaysComponent implements OnInit {
         const earliestNormalCheckInDate = this.getCheckInMinimumDateTime().slice(0, 10);
         this.reservations = data.filter(reservation =>
           (reservation.estado === 'PENDING' || reservation.estado === 'CONFIRMED')
+          && !this.isUnattendedReservation(reservation)
           && reservation.fechaCheckIn >= earliestNormalCheckInDate
           && !reservation.checkInRealizado
           && !reservation.enEstadia
         );
         this.updateEarlyCheckInScheduleConflicts(false);
         this.applyLinkedRetroactiveReservation();
+        this.applyCheckInReservationFromRoute();
       },
       error: (err) => console.error(err)
     });
+  }
+
+  private applyCheckInReservationFromRoute(): void {
+    if (!this.checkInReservationId || !this.existingForm
+      || !this.reservations.some(reservation => reservation.id === this.checkInReservationId)) return;
+    this.existingForm.get('reservationId')?.setValue(this.checkInReservationId);
   }
 
   private applyLinkedRetroactiveReservation(): void {
