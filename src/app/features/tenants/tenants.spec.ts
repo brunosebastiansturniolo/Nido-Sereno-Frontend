@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { ClassificationResponse, TenantResponse } from '../../models/tenant.models';
 import { TenantService } from '../../services/tenant.service';
@@ -37,7 +38,7 @@ describe('TenantsComponent history and search', () => {
     tenantService.getTenantClassifications.and.returnValue(of([classification]));
 
     TestBed.configureTestingModule({
-      providers: [{ provide: TenantService, useValue: tenantService }]
+      providers: [{ provide: TenantService, useValue: tenantService }, provideRouter([])]
     });
     component = TestBed.runInInjectionContext(() => new TenantsComponent());
   });
@@ -79,6 +80,18 @@ describe('TenantsComponent history and search', () => {
     expect(component.selectedTenantId).toBe(tenant.id);
     expect(component.classifications).toEqual([classification]);
     expect(component.loadingClassifications).toBeFalse();
+  });
+
+  it('shows and links the stay associated with a classification', () => {
+    const fixture = TestBed.createComponent(TenantsComponent);
+    fixture.detectChanges();
+    fixture.componentInstance.onViewClassifications(tenant.id);
+    fixture.detectChanges();
+
+    const stayLink = fixture.nativeElement.querySelector('[data-testid="classification-stay-link-31"]') as HTMLAnchorElement;
+    expect(fixture.nativeElement.textContent).toContain('Estadía #44');
+    expect(stayLink.textContent).toContain('Ver estadía');
+    expect(stayLink.getAttribute('href')).toContain('detailStayId=44');
   });
 
   it('closes and clears the classification history when toggling the selected tenant', () => {

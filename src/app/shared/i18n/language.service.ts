@@ -1067,6 +1067,7 @@ const spanishToEnglish = new Map<string, string>([
   ['Ver estadía', 'View stay'],
   ['Ver reserva', 'View reservation'],
   ['Esta estadía no tiene una reserva asociada.', 'This stay has no associated reservation.'],
+  ['Estadía #', 'Stay #'],
   ['Estado operativo', 'Operational status'],
   ['Condición aceptada', 'Accepted condition'],
   ['Check-in real', 'Actual check-in'],

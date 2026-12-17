@@ -338,14 +338,14 @@
               (click)="openManualConfirmationDialog(r)" class="text-indigo-700 hover:underline text-xs font-medium">Confirmar</button>
             <button *ngIf="canRegisterDeposit(r)" type="button" [attr.data-testid]="'register-deposit-' + r.id" (click)="openDepositModal(r)"
               class="text-emerald-700 hover:underline text-xs font-medium">Señar</button>
-            <button *ngIf="canCancelReservation(r)" type="button" [attr.data-testid]="'cancel-reservation-' + r.id"
-              (click)="onCancel(r)" class="text-red-600 hover:underline text-xs font-medium">Cancelar</button>
-            <a *ngIf="canCheckInFromReservation(r)" [attr.data-testid]="'check-in-reservation-' + r.id"
-              [routerLink]="['/dashboard/check-in']" [queryParams]="{ reservationId: r.id, checkInMode: 'existing' }"
-              class="text-emerald-700 hover:underline text-xs font-semibold">Hacer check-in</a>
             <a *ngIf="canRegisterRetroactiveStay(r)" [attr.data-testid]="'retroactive-reservation-' + r.id"
               [routerLink]="['/dashboard/check-in']" [queryParams]="{ reservationId: r.id }"
               class="text-amber-800 hover:underline text-xs font-semibold">Cargar estadía retroactiva</a>
+            <a *ngIf="canCheckInFromReservation(r)" [attr.data-testid]="'check-in-reservation-' + r.id"
+              [routerLink]="['/dashboard/check-in']" [queryParams]="{ reservationId: r.id, checkInMode: 'existing' }"
+              class="text-emerald-700 hover:underline text-xs font-semibold">Check-in</a>
+            <button *ngIf="canCancelReservation(r)" type="button" [attr.data-testid]="'cancel-reservation-' + r.id"
+              (click)="onCancel(r)" class="text-red-600 hover:underline text-xs font-medium">Cancelar</button>
           </div>
           <p *ngIf="getEditBlockedReason(r)" class="mt-1 text-right text-xs text-red-600">{{ getEditBlockedReason(r) }}</p>
         </div>
@@ -407,14 +407,14 @@
                   (click)="openManualConfirmationDialog(r)" class="text-indigo-700 hover:underline text-sm">Confirmar</button>
                 <button *ngIf="canRegisterDeposit(r)" type="button" [attr.data-testid]="'register-deposit-' + r.id" (click)="openDepositModal(r)"
                   class="text-emerald-700 hover:underline text-sm">Señar</button>
-                <button *ngIf="canCancelReservation(r)" type="button" [attr.data-testid]="'cancel-reservation-' + r.id"
-                  (click)="onCancel(r)" class="text-red-600 hover:underline text-sm">Cancelar</button>
-                <a *ngIf="canCheckInFromReservation(r)" [attr.data-testid]="'check-in-reservation-' + r.id"
-                  [routerLink]="['/dashboard/check-in']" [queryParams]="{ reservationId: r.id, checkInMode: 'existing' }"
-                  class="text-emerald-700 hover:underline text-sm font-semibold">Hacer check-in</a>
                 <a *ngIf="canRegisterRetroactiveStay(r)" [attr.data-testid]="'retroactive-reservation-' + r.id"
                   [routerLink]="['/dashboard/check-in']" [queryParams]="{ reservationId: r.id }"
                   class="text-amber-800 hover:underline text-sm font-semibold">Cargar estadía retroactiva</a>
+                <a *ngIf="canCheckInFromReservation(r)" [attr.data-testid]="'check-in-reservation-' + r.id"
+                  [routerLink]="['/dashboard/check-in']" [queryParams]="{ reservationId: r.id, checkInMode: 'existing' }"
+                  class="text-emerald-700 hover:underline text-sm font-semibold">Hacer check-in</a>
+                <button *ngIf="canCancelReservation(r)" type="button" [attr.data-testid]="'cancel-reservation-' + r.id"
+                  (click)="onCancel(r)" class="text-red-600 hover:underline text-sm">Cancelar</button>
               </div>
               <p *ngIf="getEditBlockedReason(r)" class="mt-1 text-xs text-red-600">{{ getEditBlockedReason(r) }}</p>
             </td>

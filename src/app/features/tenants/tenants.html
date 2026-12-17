@@ -120,6 +120,10 @@
           </span>
           <span class="text-xs text-gray-500">{{ c.date | date:'dd/MM/yyyy HH:mm' }}</span>
         </div>
+        <div *ngIf="c.stayId !== undefined && c.stayId !== null" class="mt-2 flex items-center justify-between gap-2 text-sm">
+          <span class="text-gray-600">Estadía #{{ c.stayId }}</span>
+          <a [routerLink]="['/dashboard/stays']" [queryParams]="{ detailStayId: c.stayId }" [attr.data-testid]="'classification-stay-link-' + c.id" class="font-semibold text-blue-700 underline">Ver estadía</a>
+        </div>
         <p *ngIf="c.reviewComment" class="text-sm text-gray-600 mt-1">{{ c.reviewComment }}</p>
       </div>
     </div>
