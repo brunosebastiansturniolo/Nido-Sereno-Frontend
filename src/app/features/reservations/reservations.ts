@@ -1467,8 +1467,11 @@ export class ReservationsComponent implements OnInit {
     }
   }
 
-  formatReservationDateTime(date: string, time?: string | null): string {
-    return time ? `${date} · ${time.slice(0, 5)}` : date;
+  formatReservationDateTime(date: string | null | undefined, time?: string | null): string {
+    if (!date) return '';
+    const [year, month, day] = date.split('-');
+    const formattedDate = year && month && day ? `${day}/${month}/${year}` : date;
+    return time ? `${formattedDate} · ${time.slice(0, 5)}` : formattedDate;
   }
 
   private extractErrorMessage(err: any): string {

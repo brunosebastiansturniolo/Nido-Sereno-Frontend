@@ -65,6 +65,12 @@ describe('ReservationsComponent', () => {
     expect(component.calculatedTotal).toBe(20000);
   });
 
+  it('formats reservation dates as day/month/year and keeps the optional time', () => {
+    expect(component.formatReservationDateTime('2026-12-16')).toBe('16/12/2026');
+    expect(component.formatReservationDateTime('2026-12-18', '13:00:00')).toBe('18/12/2026 · 13:00');
+    expect(component.formatReservationDateTime(undefined)).toBe('');
+  });
+
   it('keeps the reservation form collapsed until requested', () => {
     const fixture = TestBed.createComponent(ReservationsComponent);
     fixture.detectChanges();
