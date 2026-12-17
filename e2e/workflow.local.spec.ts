@@ -3501,7 +3501,7 @@ test.describe('Flujos E2E de reservas y estadías', () => {
     expect(body.precioTotal).toBe(pricePerNight * 2);
   });
 
-  test('bloquea una reserva por solapamiento y libera disponibilidad al cancelar la pendiente', async ({ page, request }) => {
+  test('bloquea noches superpuestas por fecha y libera disponibilidad al cancelar la pendiente', async ({ page, request }) => {
     const startDate = addDays(baseDate, 2);
     const endDate = addDays(startDate, 2);
     const existingName = `Reservante Ocupado${Date.now()}`;
@@ -3531,8 +3531,9 @@ test.describe('Flujos E2E de reservas y estadías', () => {
 
     await page.goto('/#/dashboard/reservations');
     await page.getByTestId('toggle-reservation-form').click();
+    const newLastName = `Reserva${Date.now()}`;
     await page.locator('input[formcontrolname="firstName"]').fill('Nueva');
-    await page.locator('input[formcontrolname="lastName"]').fill(`Reserva${Date.now()}`);
+    await page.locator('input[formcontrolname="lastName"]').fill(newLastName);
     await page.locator('input[formcontrolname="documentNumber"]').fill(nextDocumentNumber());
     await page.locator('input[formcontrolname="phoneNumber"]').fill('1123456789');
     await page.locator('input[formcontrolname="cantidadPersonas"]').fill('1');
@@ -3545,17 +3546,13 @@ test.describe('Flujos E2E de reservas y estadías', () => {
     await selectDepartment(page, departmentName);
     await page.getByRole('button', { name: 'Crear reserva' }).click();
 
-    const dialog = page.getByRole('dialog', { name: 'Revisemos la disponibilidad' });
-    await expect(dialog).toBeVisible();
-    await expect(dialog).toContainText(existingName);
-    await expect(dialog).toContainText('Teléfono: 1198765432');
-    await expect(dialog).toContainText('Pendiente');
-    await expect(dialog).toContainText('Se recomienda contactar al reservante');
-    await expect(dialog).toContainText('Los horarios de esta reserva se superponen');
-    await expect(dialog.getByRole('button', { name: 'Confirmar y crear reserva' })).toBeDisabled();
+    await expect(page.getByRole('dialog', { name: 'Revisemos la disponibilidad' })).toBeHidden();
+    const errorDialog = page.getByRole('dialog', { name: 'Error' });
+    await expect(errorDialog).toContainText('El departamento estará ocupado en las fechas');
+    await expect(errorDialog).toContainText(existingName);
+    await errorDialog.getByRole('button', { name: 'Entendido' }).click();
+    await expect(page.getByRole('row').filter({ hasText: newLastName })).toHaveCount(0);
 
-    await dialog.getByRole('button', { name: 'Cancelar' }).click();
-    await expect(dialog).toBeHidden();
     await page.goto('/#/dashboard/reservations');
     const existingRow = page.getByRole('row').filter({ hasText: existingName });
     await cancelReservation(page, existingRow, true);

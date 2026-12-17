@@ -198,6 +198,25 @@ export class ReservationsComponent implements OnInit {
       && this.calculatedDepositMinimum > total;
   }
 
+  get fullDateConflictMessage(): string {
+    const conflictingReservation = this.fullDateConflictReservation;
+    if (!conflictingReservation) return '';
+    return `El departamento estará ocupado en las fechas seleccionadas por la reserva de ${conflictingReservation.firstName} ${conflictingReservation.lastName}. Cambiá las fechas para continuar.`;
+  }
+
+  private get fullDateConflictReservation(): ReservationResponse | null {
+    const form = this.createForm?.value;
+    if (!form?.departmentId || !form.fechaCheckIn || !form.fechaCheckOut) return null;
+    return this.reservations.find(reservation =>
+      reservation.departmentId === Number(form.departmentId)
+      && reservation.id !== this.editingReservationId
+      && !this.isLostReservation(reservation)
+      && !this.isCancelled(reservation)
+      && reservation.fechaCheckIn < form.fechaCheckOut
+      && form.fechaCheckIn < reservation.fechaCheckOut
+    ) || null;
+  }
+
   private validateNewReservationCheckInDate = (control: AbstractControl): ValidationErrors | null => {
     if (!control.value) return null;
     return control.value < getCurrentLocalDateString() ? { pastDate: true } : null;
@@ -519,6 +538,11 @@ export class ReservationsComponent implements OnInit {
     checkInControl?.updateValueAndValidity({ emitEvent: false });
     if (this.editingReservationId === null && checkInControl?.errors?.['pastDate']) {
       checkInControl.markAsTouched();
+    }
+    if (this.fullDateConflictMessage) {
+      this.errorMessage = this.fullDateConflictMessage;
+      this.showErrorModal = true;
+      return;
     }
     const scheduleError = this.getScheduleValidationError();
     if (scheduleError) {
@@ -1014,11 +1038,7 @@ export class ReservationsComponent implements OnInit {
       && reservation.fechaCheckIn <= form.fechaCheckOut
     );
     if (candidates.length === 0 && !activeStay) return false;
-    const overlapsByFullDays = candidates.some(reservation =>
-      reservation.fechaCheckIn < form.fechaCheckOut
-      && form.fechaCheckIn < reservation.fechaCheckOut
-    );
-    if (overlapsByFullDays) return false;
+    if (this.fullDateConflictReservation) return false;
 
     this.availabilityActiveStay = activeStay || null;
     const reservationsToReview = activeStay && !candidates.some(item => item.id === activeStay.id)

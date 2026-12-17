@@ -40,4 +40,11 @@ describe('LanguageService', () => {
     expect(service.translate('Reducing the number will remove 2 form(s) containing data. If you continue, that data will be lost.', 'es'))
       .toBe('Al reducir la cantidad se quitarán 2 formulario(s) que contienen datos. Si continuás, esos datos se perderán.');
   });
+
+  it('translates date-conflict and missing-schedule guidance', () => {
+    expect(service.translate('El departamento estará ocupado en las fechas seleccionadas por la reserva de Carla Méndez. Cambiá las fechas para continuar.', 'en'))
+      .toBe('The apartment will be occupied on the selected dates by the reservation for Carla Méndez. Change the dates to continue.');
+    expect(service.translate('Ingresá la hora de salida programada de esta reserva para comprobar el recambio.', 'en'))
+      .toBe('Enter this reservation’s scheduled checkout time to check the turnover.');
+  });
 });

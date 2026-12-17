@@ -1043,7 +1043,12 @@ const spanishToEnglish = new Map<string, string>([
   ['Ingresá las horas planeadas de llegada y salida.', 'Enter the planned arrival and departure times.'],
   ['Le surgió una emergencia y se fue antes de lo planeado', 'An emergency came up, so they left earlier than planned'],
   ['Rompió una silla pero ofreció reponerla', 'They broke a chair but offered to replace it'],
-  ['Señal: $', 'Deposit: $']
+  ['Señal: $', 'Deposit: $'],
+  ['El departamento estará ocupado en las fechas seleccionadas por la reserva de', 'The apartment will be occupied on the selected dates by the reservation for'],
+  ['Cambiá las fechas para continuar.', 'Change the dates to continue.'],
+  ['Ingresá una hora de llegada para la nueva reserva para comprobar el recambio.', 'Enter an arrival time for the new reservation to check the turnover.'],
+  ['Ingresá la hora de salida programada de esta reserva para comprobar el recambio.', 'Enter this reservation’s scheduled checkout time to check the turnover.'],
+  ['Falta completar los horarios señalados para comprobar la disponibilidad; el botón se habilitará cuando estén informados.', 'Complete the highlighted times to check availability; the button will be enabled once they are entered.']
 ]);
 
 const englishToSpanish = new Map<string, string>();

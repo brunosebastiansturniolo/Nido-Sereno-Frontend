@@ -1029,6 +1029,40 @@ describe('ReservationsComponent', () => {
     expect(component.availabilityHasMissingTimes).toBeTrue();
   });
 
+  it('explains which checkout time is missing and keeps the confirmation disabled', () => {
+    const fixture = TestBed.createComponent(ReservationsComponent);
+    const view = fixture.componentInstance;
+    fixture.detectChanges();
+    const today = getCurrentLocalDateString();
+    const departureDate = addNightsToDate(today, 3);
+    view.reservations = [{
+      id: 1,
+      firstName: 'Carla',
+      lastName: 'Méndez',
+      fechaCheckIn: addNightsToDate(today, 1),
+      fechaCheckOut: departureDate,
+      departmentId: 5,
+      estado: 'PENDING',
+      horaCheckInPlaneada: '13:00',
+      horaCheckOutPlaneada: null
+    } as ReservationResponse];
+    view.createForm.patchValue({
+      departmentId: 5,
+      fechaCheckIn: departureDate,
+      fechaCheckOut: addNightsToDate(departureDate, 1)
+    });
+
+    expect(view.checkReservationAvailability()).toBeTrue();
+    fixture.detectChanges();
+
+    const dialog = fixture.nativeElement.querySelector('[aria-labelledby="availability-dialog-title"]') as HTMLElement;
+    expect(dialog.querySelector('[data-testid="availability-missing-checkout-time"]')?.textContent)
+      .toContain('hora de salida programada');
+    const confirmButton = Array.from(dialog.querySelectorAll('button'))
+      .find(button => button.textContent?.includes('Confirmar y crear reserva'));
+    expect(confirmButton?.disabled).toBeTrue();
+  });
+
   it('does not open the availability review when reservations overlap for full days', () => {
     const today = getCurrentLocalDateString();
     component.reservations = [{
@@ -1049,6 +1083,41 @@ describe('ReservationsComponent', () => {
 
     expect(component.checkReservationAvailability()).toBeFalse();
     expect(component.showAvailabilityModal).toBeFalse();
+  });
+
+  it('blocks submission and explains a full-date conflict instead of creating the reservation', () => {
+    const today = getCurrentLocalDateString();
+    const reservationService = TestBed.inject(ReservationService);
+    component.reservations = [{
+      id: 1,
+      firstName: 'Carla',
+      lastName: 'Méndez',
+      fechaCheckIn: addNightsToDate(today, 1),
+      fechaCheckOut: addNightsToDate(today, 4),
+      departmentId: 5,
+      estado: 'PENDING'
+    } as ReservationResponse];
+    component.createForm.patchValue({
+      firstName: 'Ana',
+      lastName: 'Pérez',
+      documentNumber: '12345678',
+      phoneNumber: '1123456789',
+      cantidadPersonas: 1,
+      fechaCheckIn: addNightsToDate(today, 2),
+      fechaCheckOut: addNightsToDate(today, 5),
+      departmentId: 5,
+      tipoSenia: 'PERCENTAGE',
+      precioTotal: 30000,
+      montoSenia: 0,
+      incluirHorarios: true
+    });
+
+    component.onCreate();
+
+    expect(component.showAvailabilityModal).toBeFalse();
+    expect(component.showErrorModal).toBeTrue();
+    expect(component.errorMessage).toContain('ocupado en las fechas');
+    expect(reservationService.createReservation).not.toHaveBeenCalled();
   });
 
   it('allows a new arrival after an active stay checkout on the same day without requiring the old arrival hour', () => {
