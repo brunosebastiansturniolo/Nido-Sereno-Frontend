@@ -4,9 +4,11 @@ import { provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 import { DepartmentService } from '../../services/department.service';
 import { ReservationService } from '../../services/reservation.service';
+import { StayService } from '../../services/stay.service';
 import { AutoFillService } from '../../services/auto-fill.service';
 import { DepartmentResponse } from '../../models/department.models';
 import { ReservationResponse } from '../../models/reservation.models';
+import { StayResponse } from '../../models/stay.models';
 import { ReservationsComponent } from './reservations';
 import { addNightsToDate, getCurrentLocalDateString } from '../../shared/pricing.utils';
 
@@ -18,8 +20,11 @@ function offsetDate(dateValue: string, days: number): string {
 
 describe('ReservationsComponent', () => {
   let component: ReservationsComponent;
+  let stayServiceMock: jasmine.SpyObj<StayService>;
 
   beforeEach(() => {
+    stayServiceMock = jasmine.createSpyObj<StayService>('StayService', ['getMyStays']);
+    stayServiceMock.getMyStays.and.returnValue(of([]));
     const reservationServiceMock = {
       getMyReservations: () => of([]),
       createReservation: jasmine.createSpy('createReservation').and.returnValue(of({} as ReservationResponse)),
@@ -40,6 +45,7 @@ describe('ReservationsComponent', () => {
         provideRouter([]),
         FormBuilder,
         { provide: ReservationService, useValue: reservationServiceMock },
+        { provide: StayService, useValue: stayServiceMock },
         { provide: DepartmentService, useValue: { getMyDepartments: () => of([]) } },
         { provide: AutoFillService, useValue: {} }
       ]
@@ -69,6 +75,55 @@ describe('ReservationsComponent', () => {
     expect(component.formatReservationDateTime('2026-12-16')).toBe('16/12/2026');
     expect(component.formatReservationDateTime('2026-12-18', '13:00:00')).toBe('18/12/2026 · 13:00');
     expect(component.formatReservationDateTime(undefined)).toBe('');
+  });
+
+  it('opens full mobile reservation details and links to the associated stay', () => {
+    const reservation = {
+      id: 42,
+      firstName: 'Ana',
+      lastName: 'García',
+      documentNumber: '12345678',
+      cantidadPersonas: 2,
+      fechaCheckIn: '2026-12-20',
+      fechaCheckOut: '2026-12-22',
+      horaCheckInPlaneada: '15:00:00',
+      horaCheckOutPlaneada: '10:00:00',
+      cantidadVehiculos: 1,
+      phoneNumber: '1122334455',
+      estado: 'CONFIRMED',
+      precioTotal: 50000,
+      montoSenia: 10000,
+      montoSeniaDevuelta: 0,
+      tipoSenia: 'FIXED_AMOUNT',
+      cantidadNoches: 2,
+      departmentId: 5,
+      departmentName: 'Depto Norte',
+      checkInRealizado: true,
+      enEstadia: true
+    } as ReservationResponse;
+    const stay = { id: 77, reservationId: reservation.id } as StayResponse;
+    stayServiceMock.getMyStays.and.returnValue(of([stay]));
+
+    const fixture = TestBed.createComponent(ReservationsComponent);
+    fixture.detectChanges();
+    fixture.componentInstance.reservations = [reservation];
+    fixture.detectChanges();
+    (fixture.nativeElement.querySelector('[data-testid="reservation-card-42"]') as HTMLElement).click();
+    fixture.detectChanges();
+
+    const dialog = fixture.nativeElement.querySelector('[data-testid="reservation-details-dialog"]') as HTMLElement;
+    const relatedStayLink = dialog.querySelector('[data-testid="reservation-related-stay-link"]') as HTMLAnchorElement;
+    expect(dialog.textContent).toContain('Ana García');
+    expect(dialog.textContent).toContain('12345678');
+    expect(dialog.textContent).toContain('Depto Norte');
+    expect(dialog.textContent).toContain('20/12/2026 · 15:00');
+    expect(relatedStayLink.getAttribute('href')).toContain('detailStayId=77');
+
+    (dialog.querySelector('[data-testid="close-reservation-details"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    (fixture.nativeElement.querySelector('[data-testid="reservation-details-42"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[data-testid="reservation-details-dialog"]')).not.toBeNull();
   });
 
   it('keeps the reservation form collapsed until requested', () => {

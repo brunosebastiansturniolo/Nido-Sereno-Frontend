@@ -1222,7 +1222,6 @@
           <option value="">Orden original</option>
           <option value="checkIn">Fecha de llegada</option>
           <option value="checkOut">Fecha de salida</option>
-          <option value="tenant">Inquilino</option>
           <option value="netPaid">Pago neto</option>
         </select>
       </label>
@@ -1235,15 +1234,11 @@
     
     <!-- Vista móvil: cards -->
     <div *ngIf="!loading && filteredStays.length > 0" class="space-y-3 md:hidden">
-      <div *ngFor="let s of filteredStays" class="border rounded-lg p-3 hover:bg-gray-50 transition">
+      <div *ngFor="let s of filteredStays" [attr.data-stay-id]="s.id" class="border rounded-lg p-3 transition hover:bg-gray-50">
+        <div [attr.data-testid]="'stay-card-' + s.id" (click)="openStayDetails(s)" (keydown)="onStayCardKeydown($event, s)" role="button" tabindex="0" [attr.aria-label]="'Ver detalles de la estadía en ' + getStayDepartmentName(s)" class="cursor-pointer rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-600">
         <div class="flex items-start justify-between mb-2">
           <div class="flex-1 min-w-0">
-            <h3 class="font-semibold text-gray-800 text-sm">
-              <span *ngIf="s.tenants && s.tenants.length">{{ s.tenants[0].firstName }} {{ s.tenants[0].lastName }}</span>
-              <span *ngIf="(!s.tenants || !s.tenants.length) && s.reservanteFirstName">{{ s.reservanteFirstName }} {{ s.reservanteLastName }}</span>
-              <span *ngIf="(!s.tenants || !s.tenants.length) && !s.reservanteFirstName">Sin inquilino</span>
-              <span *ngIf="s.tenants && s.tenants.length > 1" class="text-xs text-gray-500">(+{{ s.tenants.length - 1 }} más)</span>
-            </h3>
+            <h3 class="font-semibold text-gray-800 text-sm">Estadía #{{ s.id }}</h3>
           </div>
           <span class="px-2 py-1 rounded text-xs font-semibold ml-2 flex-shrink-0" [ngClass]="getStayStatusBadgeClass(s)">
             {{ getStayStatusLabel(s) }}
@@ -1268,9 +1263,11 @@
         <div *ngIf="!s.reservationId" class="mt-2 flex items-center justify-between gap-2 text-xs text-gray-700">
           <span *ngIf="s.montoPagadoRetroactivo != null">Pago recibido: $ {{ formatCheckoutAmount(s.montoPagadoRetroactivo) }}</span>
           <span *ngIf="s.montoPagadoRetroactivo == null" class="text-gray-500">Pago sin registrar</span>
-          <button *ngIf="canEditRetroactivePayment(s)" type="button" (click)="openRetroactivePaymentEdit(s)" class="text-emerald-700 hover:underline font-medium">Editar pago</button>
+        </div>
+        <p class="mt-2 text-xs text-gray-500">Tocá para ver todos los datos</p>
         </div>
         <div class="mt-2 flex justify-end">
+          <button *ngIf="canEditRetroactivePayment(s)" type="button" (click)="openRetroactivePaymentEdit(s)" class="mr-3 text-emerald-700 hover:underline text-xs font-medium">Editar pago</button>
           <button *ngIf="canRegisterStayPayment(s)" type="button" (click)="openStayPaymentModal(s)" class="mr-3 text-emerald-700 hover:underline text-xs font-medium">Registrar pago</button>
           <button *ngIf="canExtendStay(s)" type="button" (click)="openExtendStay(s)" data-testid="extend-stay-action" class="mr-3 text-emerald-700 hover:underline text-xs font-medium">Extender</button>
           <button *ngIf="canCheckoutStay(s)"
@@ -1289,9 +1286,9 @@
           <th class="py-2 px-3 text-sm text-gray-500" [attr.aria-sort]="staySortKey === 'checkOut' ? (staySortDirection === 'asc' ? 'ascending' : 'descending') : 'none'"><button type="button" data-testid="sort-stays-check-out" (click)="toggleStaySort('checkOut')" class="font-semibold hover:text-gray-800">Check-out {{ getStaySortIndicator('checkOut') }}</button></th>
           <th class="py-2 px-3 text-sm text-gray-500">Check-out planeado</th>
           <th class="py-2 px-3 text-sm text-gray-500">Estado</th>
-          <th class="py-2 px-3 text-sm text-gray-500" [attr.aria-sort]="staySortKey === 'tenant' ? (staySortDirection === 'asc' ? 'ascending' : 'descending') : 'none'"><button type="button" data-testid="sort-stays-tenant" (click)="toggleStaySort('tenant')" class="font-semibold hover:text-gray-800">Inquilinos {{ getStaySortIndicator('tenant') }}</button></th>
           <th class="py-2 px-3 text-sm text-gray-500" [attr.aria-sort]="staySortKey === 'netPaid' ? (staySortDirection === 'asc' ? 'ascending' : 'descending') : 'none'"><button type="button" data-testid="sort-stays-payment" (click)="toggleStaySort('netPaid')" class="font-semibold hover:text-gray-800">Pago y saldo {{ getStaySortIndicator('netPaid') }}</button></th>
           <th class="py-2 px-3 text-sm text-gray-500">Clasificación</th>
+          <th class="py-2 px-3 text-sm text-gray-500">Ver detalles</th>
           <th class="py-2 px-3 text-sm text-gray-500">Acciones</th>
         </tr></thead>
         <tbody>
@@ -1304,14 +1301,6 @@
               <span class="px-2 py-1 rounded text-xs font-semibold" [ngClass]="getStayStatusBadgeClass(s)">
                 {{ getStayStatusLabel(s) }}
               </span>
-            </td>
-            <td class="py-2 px-3 text-sm">
-              <span *ngIf="s.tenants && s.tenants.length">
-                {{ s.tenants[0].firstName }} {{ s.tenants[0].lastName }}
-                <span *ngIf="s.tenants.length > 1">(+{{ s.tenants.length - 1 }} más)</span>
-              </span>
-              <span *ngIf="(!s.tenants || !s.tenants.length) && s.reservanteFirstName">{{ s.reservanteFirstName }} {{ s.reservanteLastName }}</span>
-              <span *ngIf="(!s.tenants || !s.tenants.length) && !s.reservanteFirstName">—</span>
             </td>
             <td class="py-2 px-3 text-xs">
               <span *ngIf="s.reservationId && s.precioTotalReserva !== null && s.precioTotalReserva !== undefined">
@@ -1333,6 +1322,7 @@
               </span>
               <span *ngIf="!s.classificationScore" class="text-gray-400 text-sm">—</span>
             </td>
+            <td class="py-2 px-3"><button type="button" [attr.data-testid]="'stay-details-' + s.id" (click)="openStayDetails(s)" class="whitespace-nowrap text-blue-700 hover:underline text-sm font-medium">Ver detalles</button></td>
             <td class="py-2 px-3">
               <button *ngIf="canEditRetroactivePayment(s)" type="button" (click)="openRetroactivePaymentEdit(s)" class="mr-3 text-emerald-700 hover:underline text-sm">Editar pago</button>
               <button *ngIf="canRegisterStayPayment(s)" type="button" (click)="openStayPaymentModal(s)" class="mr-3 text-emerald-700 hover:underline text-sm">Registrar pago</button>
@@ -1345,5 +1335,83 @@
       </table>
     </div>
   </div>
-  </ng-container>
+
+  <div *ngIf="stayDetails as s" class="fixed inset-0 z-[110] flex items-center justify-center bg-black/60 p-4">
+    <section role="dialog" aria-modal="true" aria-labelledby="stay-details-title" data-testid="stay-details-dialog" class="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-xl bg-white p-5 shadow-2xl">
+      <div class="flex items-start justify-between gap-4">
+        <div>
+          <h2 id="stay-details-title" class="text-xl font-bold text-gray-800">Detalles de la estadía</h2>
+          <p class="mt-1 text-sm text-gray-500">Estadía #{{ s.id }}</p>
+        </div>
+        <button type="button" data-testid="close-stay-details" (click)="closeStayDetails()" aria-label="Cerrar detalles" class="rounded-lg px-3 py-2 text-gray-600 hover:bg-gray-100">✕</button>
+      </div>
+
+      <dl class="mt-5 grid gap-3 sm:grid-cols-2">
+        <div><dt class="text-xs font-semibold uppercase text-gray-500">Departamento</dt><dd class="mt-1 text-sm text-gray-800">{{ getStayDepartmentName(s) }}</dd></div>
+        <div><dt class="text-xs font-semibold uppercase text-gray-500">Estado</dt><dd class="mt-1 text-sm text-gray-800">{{ getStayStatusLabel(s) }}</dd></div>
+        <div><dt class="text-xs font-semibold uppercase text-gray-500">Check-in real</dt><dd class="mt-1 text-sm text-gray-800">{{ formatStayDetailsDate(s.fechaHoraCheckInReal) }}</dd></div>
+        <div><dt class="text-xs font-semibold uppercase text-gray-500">Check-in planeado</dt><dd class="mt-1 text-sm text-gray-800">{{ formatStayDetailsDate(s.fechaCheckInPlaneada) }}</dd></div>
+        <div><dt class="text-xs font-semibold uppercase text-gray-500">Check-out planeado</dt><dd class="mt-1 text-sm text-gray-800">{{ formatStayDetailsDate(s.fechaHoraCheckOutPlaneada || s.fechaCheckOutPlaneada) }}</dd></div>
+        <div><dt class="text-xs font-semibold uppercase text-gray-500">Check-out real</dt><dd class="mt-1 text-sm text-gray-800">{{ formatStayDetailsDate(s.fechaHoraCheckOutReal) }}</dd></div>
+        <div><dt class="text-xs font-semibold uppercase text-gray-500">Noches</dt><dd class="mt-1 text-sm text-gray-800">{{ s.cantidadNoches ?? '—' }}</dd></div>
+        <div><dt class="text-xs font-semibold uppercase text-gray-500">Personas / vehículos</dt><dd class="mt-1 text-sm text-gray-800">{{ s.cantidadPersonas ?? '—' }} personas · {{ s.cantidadVehiculos ?? '—' }} vehículos</dd></div>
+        <div><dt class="text-xs font-semibold uppercase text-gray-500">Condición al ingreso</dt><dd class="mt-1 text-sm text-gray-800">{{ s.estadoDepartamentoAlIngreso ? getDepartmentConditionLabel(s.estadoDepartamentoAlIngreso) : '—' }}</dd></div>
+        <div><dt class="text-xs font-semibold uppercase text-gray-500">Estado actual del departamento</dt><dd class="mt-1 text-sm text-gray-800">{{ s.estadoDepartamento ? getDepartmentConditionLabel(s.estadoDepartamento) : '—' }}</dd></div>
+        <div *ngIf="s.reservationId"><dt class="text-xs font-semibold uppercase text-gray-500">Total de la reserva</dt><dd class="mt-1 text-sm text-gray-800">{{ s.precioTotalReserva != null ? '$ ' + formatCheckoutAmount(s.precioTotalReserva) : '—' }}</dd></div>
+        <div *ngIf="s.reservationId"><dt class="text-xs font-semibold uppercase text-gray-500">Pagado / saldo</dt><dd class="mt-1 text-sm text-gray-800">$ {{ formatCheckoutAmount(getStayPaymentNetAmount(s)) }} / $ {{ formatCheckoutAmount(getStayPaymentOutstandingAmount(s.id)) }}</dd></div>
+        <div *ngIf="s.reservationId"><dt class="text-xs font-semibold uppercase text-gray-500">Seña devuelta</dt><dd class="mt-1 text-sm text-gray-800">$ {{ formatCheckoutAmount(s.montoSeniaDevueltaReserva || 0) }}</dd></div>
+        <div *ngIf="s.checkoutPendingBaseTotal != null"><dt class="text-xs font-semibold uppercase text-gray-500">Total base de la salida</dt><dd class="mt-1 text-sm text-gray-800">$ {{ formatCheckoutAmount(s.checkoutPendingBaseTotal) }}</dd></div>
+        <div *ngIf="s.montoPagadoRetroactivo != null"><dt class="text-xs font-semibold uppercase text-gray-500">Pago retroactivo</dt><dd class="mt-1 text-sm text-gray-800">$ {{ formatCheckoutAmount(s.montoPagadoRetroactivo) }}</dd></div>
+        <div *ngIf="s.checkoutPendingDate"><dt class="text-xs font-semibold uppercase text-gray-500">Salida en preparación</dt><dd class="mt-1 text-sm text-gray-800">{{ formatStayDetailsDate(s.checkoutPendingDate) }}<span *ngIf="s.checkoutPendingTotal != null"> · $ {{ formatCheckoutAmount(s.checkoutPendingTotal) }}</span></dd></div>
+        <div *ngIf="s.classificationScore"><dt class="text-xs font-semibold uppercase text-gray-500">Clasificación</dt><dd class="mt-1 text-sm text-gray-800">{{ s.classificationScore }}/5</dd></div>
+      </dl>
+
+      <div class="mt-5 grid gap-3 sm:grid-cols-2">
+        <div *ngIf="s.comentariosCheckIn" class="rounded-lg bg-gray-50 p-3">
+          <h3 class="text-xs font-semibold uppercase text-gray-500">Comentarios del check-in</h3>
+          <p class="mt-1 whitespace-pre-wrap text-sm text-gray-800">{{ s.comentariosCheckIn }}</p>
+        </div>
+        <div *ngIf="s.comentariosCheckOut" class="rounded-lg bg-gray-50 p-3">
+          <h3 class="text-xs font-semibold uppercase text-gray-500">Comentarios del check-out</h3>
+          <p class="mt-1 whitespace-pre-wrap text-sm text-gray-800">{{ s.comentariosCheckOut }}</p>
+        </div>
+        <div *ngIf="s.classificationReviewComment" class="rounded-lg bg-gray-50 p-3 sm:col-span-2">
+          <h3 class="text-xs font-semibold uppercase text-gray-500">Comentario de clasificación</h3>
+          <p class="mt-1 whitespace-pre-wrap text-sm text-gray-800">{{ s.classificationReviewComment }}</p>
+        </div>
+      </div>
+
+      <div class="mt-5 rounded-lg border border-blue-200 bg-blue-50 p-4">
+        <h3 class="font-semibold text-blue-900">Inquilinos</h3>
+        <div *ngIf="s.tenants?.length" class="mt-3 grid gap-3 sm:grid-cols-2">
+          <article *ngFor="let tenant of s.tenants" class="rounded-lg bg-white p-3">
+            <p class="font-semibold text-gray-800">{{ tenant.firstName }} {{ tenant.lastName }}</p>
+            <dl class="mt-2 space-y-1 text-sm text-gray-600">
+              <div><dt class="inline font-medium">DNI: </dt><dd class="inline">{{ tenant.documentNumber || '—' }}</dd></div>
+              <div><dt class="inline font-medium">Teléfono: </dt><dd class="inline">{{ tenant.phoneNumber || '—' }}</dd></div>
+              <div><dt class="inline font-medium">Email: </dt><dd class="inline">{{ tenant.email || '—' }}</dd></div>
+              <div><dt class="inline font-medium">Fecha de nacimiento: </dt><dd class="inline">{{ tenant.dateOfBirth ? formatStayDetailsDate(tenant.dateOfBirth) : '—' }}</dd></div>
+              <div *ngIf="tenant.averageScore"><dt class="inline font-medium">Clasificación promedio: </dt><dd class="inline">{{ tenant.averageScore }}/5</dd></div>
+            </dl>
+          </article>
+        </div>
+        <div *ngIf="!s.tenants?.length && s.reservanteFirstName" class="mt-2 text-sm text-gray-700">
+          <p class="font-semibold">{{ s.reservanteFirstName }} {{ s.reservanteLastName }}</p>
+          <p>DNI: {{ s.reservanteDocumentNumber || '—' }} · Teléfono: {{ s.reservantePhoneNumber || '—' }}</p>
+        </div>
+        <p *ngIf="!s.tenants?.length && !s.reservanteFirstName" class="mt-2 text-sm text-gray-600">No hay inquilinos asociados.</p>
+      </div>
+
+      <div class="mt-5 rounded-lg border border-emerald-200 bg-emerald-50 p-4">
+        <h3 class="font-semibold text-emerald-900">Reserva relacionada</h3>
+        <a *ngIf="s.reservationId" [routerLink]="['/dashboard/reservations']" [queryParams]="{ detailReservationId: s.reservationId }" data-testid="stay-related-reservation-link" class="mt-2 inline-block font-semibold text-emerald-700 underline">Ver reserva #{{ s.reservationId }}</a>
+        <p *ngIf="!s.reservationId" class="mt-2 text-sm text-gray-600">Esta estadía no tiene una reserva asociada.</p>
+      </div>
+
+      <div class="mt-5 flex justify-end">
+        <button type="button" (click)="closeStayDetails()" class="rounded-lg bg-gray-200 px-4 py-2 font-semibold text-gray-700">Cerrar</button>
+      </div>
+    </section>
+  </div>
+</ng-container>
 </div>

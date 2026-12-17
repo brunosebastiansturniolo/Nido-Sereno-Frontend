@@ -1,10 +1,12 @@
 import { Component, ElementRef, inject, OnInit, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { AbstractControl, FormBuilder, FormGroup, FormsModule, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ReservationService } from '../../services/reservation.service';
 import { DepositType, ReservationRequest, ReservationResponse } from '../../models/reservation.models';
+import { StayResponse } from '../../models/stay.models';
 import { DepartmentService } from '../../services/department.service';
+import { StayService } from '../../services/stay.service';
 import { DepartmentCondition, DepartmentResponse } from '../../models/department.models';
 import { AutoFillService } from '../../services/auto-fill.service';
 import { ErrorModalComponent } from '../../shared/error-modal/error-modal';
@@ -41,11 +43,18 @@ export class ReservationsComponent implements OnInit {
   @ViewChild('reservationForm') private reservationFormElement?: ElementRef<HTMLElement>;
   private resService = inject(ReservationService);
   private route = inject(ActivatedRoute);
+  private router = inject(Router);
   private deptService = inject(DepartmentService);
+  private stayService = inject(StayService);
   private autoFill = inject(AutoFillService);
   private fb = inject(FormBuilder);
 
   reservations: ReservationResponse[] = [];
+  reservationDetails: ReservationResponse | null = null;
+  relatedStays: StayResponse[] = [];
+  loadingRelatedStays = false;
+  relatedStaysLoaded = false;
+  relatedStaysLoadFailed = false;
   highlightedReservationId: number | null = null;
   selectedReservationFilters = new Set<ReservationFilter>();
   reservationSortKey: ReservationSortKey | null = 'checkIn';
@@ -516,6 +525,7 @@ export class ReservationsComponent implements OnInit {
         this.reservations = data;
         this.loading = false;
         this.focusReservationFromRoute();
+        this.openReservationDetailsFromRoute();
       },
       error: (err) => { console.error(err); this.loading = false; }
     });
@@ -529,6 +539,69 @@ export class ReservationsComponent implements OnInit {
     setTimeout(() => {
       document.querySelectorAll<HTMLElement>(`[data-reservation-id="${reservationId}"]`)
         .forEach(element => element.scrollIntoView?.({ behavior: 'smooth', block: 'center' }));
+    });
+  }
+
+  private openReservationDetailsFromRoute(): void {
+    const reservationId = Number(this.route.snapshot.queryParamMap.get('detailReservationId'));
+    if (!Number.isSafeInteger(reservationId) || reservationId <= 0) return;
+    const reservation = this.reservations.find(item => item.id === reservationId);
+    if (reservation) this.openReservationDetails(reservation);
+  }
+
+  openReservationDetails(reservation: ReservationResponse): void {
+    this.reservationDetails = reservation;
+    this.loadRelatedStaysForDetails();
+  }
+
+  closeReservationDetails(): void {
+    this.reservationDetails = null;
+    if (this.route.snapshot.queryParamMap.has('detailReservationId')) {
+      this.router.navigate([], {
+        relativeTo: this.route,
+        queryParams: { detailReservationId: null },
+        queryParamsHandling: 'merge',
+        replaceUrl: true
+      });
+    }
+  }
+
+  getRelatedStay(reservation: ReservationResponse): StayResponse | null {
+    return this.relatedStays.find(stay => stay.reservationId === reservation.id) || null;
+  }
+
+  retryRelatedStayLookup(): void {
+    this.relatedStaysLoaded = false;
+    this.relatedStaysLoadFailed = false;
+    this.loadRelatedStaysForDetails();
+  }
+
+  onReservationCardKeydown(event: KeyboardEvent, reservation: ReservationResponse): void {
+    if (event.target !== event.currentTarget || (event.key !== 'Enter' && event.key !== ' ')) return;
+    event.preventDefault();
+    this.openReservationDetails(reservation);
+  }
+
+  getReservationDepositTypeLabel(type?: DepositType): string {
+    if (type === 'FIXED_AMOUNT') return 'Monto fijo en pesos';
+    if (type === 'PERCENTAGE') return 'Porcentaje';
+    return 'No especificado';
+  }
+
+  private loadRelatedStaysForDetails(): void {
+    if (this.relatedStaysLoaded || this.loadingRelatedStays) return;
+    this.loadingRelatedStays = true;
+    this.relatedStaysLoadFailed = false;
+    this.stayService.getMyStays(undefined, undefined, undefined, Intl.DateTimeFormat().resolvedOptions().timeZone || 'America/Montevideo').subscribe({
+      next: stays => {
+        this.relatedStays = stays;
+        this.relatedStaysLoaded = true;
+        this.loadingRelatedStays = false;
+      },
+      error: () => {
+        this.relatedStaysLoadFailed = true;
+        this.loadingRelatedStays = false;
+      }
     });
   }
 

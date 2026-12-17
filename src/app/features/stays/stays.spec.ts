@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FormBuilder } from '@angular/forms';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, provideRouter } from '@angular/router';
 import { of, Subject } from 'rxjs';
 import { DepartmentService } from '../../services/department.service';
 import { ReservationService } from '../../services/reservation.service';
@@ -36,8 +36,9 @@ describe('StaysComponent pricing', () => {
     TestBed.configureTestingModule({
       imports: [StaysComponent],
       providers: [
+        provideRouter([]),
         FormBuilder,
-        { provide: ActivatedRoute, useValue: { snapshot: { data: { view: 'check-in' } } } },
+        { provide: ActivatedRoute, useValue: { snapshot: { data: { view: 'check-in' }, queryParamMap: { get: () => null, has: () => false } } } },
         {
           provide: StayService,
           useValue: {
@@ -111,6 +112,62 @@ describe('StaysComponent pricing', () => {
     component.existingForm.get('fechaHoraCheckInReal')?.setValue(`${today}T15:00`);
     component.onExistingCheckInDateChange();
     expect(component.existingForm.get('estadoDepartamentoAlIngreso')?.hasError('required')).toBeTrue();
+  });
+
+  it('shows stay details and links back to the associated reservation', () => {
+    const stay = {
+      id: 21,
+      reservationId: 42,
+      departmentId: 9,
+      departmentName: 'Depto Norte',
+      status: 'COMPLETED',
+      fechaHoraCheckInReal: '2026-12-10T15:00:00',
+      fechaCheckInPlaneada: '2026-12-10',
+      fechaCheckOutPlaneada: '2026-12-12',
+      fechaHoraCheckOutReal: '2026-12-12T10:00:00',
+      cantidadNoches: 2,
+      cantidadPersonas: 2,
+      cantidadVehiculos: 1,
+      estadoDepartamentoAlIngreso: 'GOOD',
+      estadoDepartamento: 'MINOR_DAMAGE',
+      comentariosCheckIn: 'Se entregaron las llaves.',
+      precioTotalReserva: 50000,
+      montoPagadoReserva: 20000,
+      tenants: [{
+        id: 1,
+        firstName: 'Ana',
+        lastName: 'García',
+        documentNumber: '12345678',
+        email: 'ana@example.com',
+        phoneNumber: '1122334455',
+        dateOfBirth: '1990-05-04'
+      }]
+    } as StayResponse;
+
+    component.isCheckInView = false;
+    component.stays = [stay];
+    fixture.detectChanges();
+    const stayCard = fixture.nativeElement.querySelector('[data-testid="stay-card-21"]') as HTMLElement;
+    const stayRow = (fixture.nativeElement.querySelector('[data-testid="stay-details-21"]') as HTMLButtonElement).closest('tr') as HTMLElement;
+    expect(stayCard.textContent).not.toContain('Ana García');
+    expect(stayRow.textContent).not.toContain('Ana García');
+    (fixture.nativeElement.querySelector('[data-testid="stay-details-21"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    const dialog = fixture.nativeElement.querySelector('[data-testid="stay-details-dialog"]') as HTMLElement;
+    const relatedReservationLink = dialog.querySelector('[data-testid="stay-related-reservation-link"]') as HTMLAnchorElement;
+    expect(dialog.textContent).toContain('Depto Norte');
+    expect(dialog.textContent).toContain('Ana García');
+    expect(dialog.textContent).toContain('Se entregaron las llaves.');
+    expect(dialog.textContent).toContain('12345678');
+    expect(dialog.textContent).toContain('04/05/1990');
+    expect(relatedReservationLink.getAttribute('href')).toContain('detailReservationId=42');
+
+    (dialog.querySelector('[data-testid="close-stay-details"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    (fixture.nativeElement.querySelector('[data-testid="stay-card-21"]') as HTMLElement).click();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[data-testid="stay-details-dialog"]')).not.toBeNull();
   });
 
   it('activates a temporary guest access for the selected reservation and shows its generated word', () => {
@@ -1070,7 +1127,7 @@ describe('StaysComponent pricing', () => {
     expect(fixture.nativeElement.querySelector('[data-testid="stay-sort-mobile"]')).not.toBeNull();
   });
 
-  it('sorts by planned check-out and first tenant and supports mobile criteria', () => {
+  it('sorts by planned check-out and supports mobile criteria without showing tenant sorting', () => {
     component.isCheckInView = false;
     component.stays = [
       {
@@ -1094,9 +1151,8 @@ describe('StaysComponent pricing', () => {
     checkOutSort.click();
     expect(component.filteredStays.map(stay => stay.id)).toEqual([2, 1]);
 
-    const tenantSort = fixture.nativeElement.querySelector('[data-testid="sort-stays-tenant"]') as HTMLButtonElement;
-    tenantSort.click();
-    expect(component.filteredStays.map(stay => stay.id)).toEqual([2, 1]);
+    expect(fixture.nativeElement.querySelector('[data-testid="sort-stays-tenant"]')).toBeNull();
+    expect(fixture.nativeElement.querySelector('#stay-sort-mobile option[value="tenant"]')).toBeNull();
 
     const mobileSort = fixture.nativeElement.querySelector('[data-testid="stay-sort-mobile"]') as HTMLSelectElement;
     mobileSort.value = 'checkOut';

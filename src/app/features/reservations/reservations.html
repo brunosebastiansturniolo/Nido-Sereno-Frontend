@@ -301,7 +301,8 @@
     
     <!-- Vista móvil: cards -->
     <div *ngIf="!loading && filteredReservations.length > 0" class="space-y-3 md:hidden">
-      <div *ngFor="let r of filteredReservations" [attr.data-reservation-id]="r.id" [class.reservation-attention]="isPausedFutureReservation(r) || isMajorDamageReservationAttention(r)" [class.ring-2]="highlightedReservationId === r.id" [class.ring-blue-300]="highlightedReservationId === r.id" class="border rounded-lg p-3 hover:bg-gray-50 transition">
+      <div *ngFor="let r of filteredReservations" [attr.data-reservation-id]="r.id" [class.reservation-attention]="isPausedFutureReservation(r) || isMajorDamageReservationAttention(r)" [class.ring-2]="highlightedReservationId === r.id" [class.ring-blue-300]="highlightedReservationId === r.id" class="border rounded-lg p-3 transition hover:bg-gray-50">
+        <div [attr.data-testid]="'reservation-card-' + r.id" (click)="openReservationDetails(r)" (keydown)="onReservationCardKeydown($event, r)" role="button" tabindex="0" aria-label="Ver detalles de la reserva de {{ r.firstName }} {{ r.lastName }}" class="cursor-pointer rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-600">
         <div class="flex items-start justify-between mb-2">
           <div class="flex-1 min-w-0">
             <h3 class="font-semibold text-gray-800">{{ r.firstName }} {{ r.lastName }}</h3>
@@ -326,8 +327,10 @@
           <span class="px-2 py-1 bg-emerald-50 rounded text-emerald-600">Total: $ {{ r.precioTotal }}</span>
           <span class="px-2 py-1 bg-blue-50 rounded text-blue-700">Recibido: $ {{ formatAmount(r.montoSenia || 0) }} · Devuelto: $ {{ formatAmount(r.montoSeniaDevuelta || 0) }} · Neto: $ {{ formatAmount(getNetAmountReceived(r)) }}</span>
         </div>
+        <p class="mt-2 text-xs text-gray-500">Tocá para ver todos los datos</p>
+        </div>
         <div class="mt-2 flex justify-end">
-          <div class="flex gap-3">
+          <div class="flex flex-wrap justify-end gap-3" (click)="$event.stopPropagation()">
             <button *ngIf="canEditReservation(r)" (click)="editReservation(r)" class="text-blue-700 hover:underline text-xs font-medium">Editar</button>
             <button *ngIf="showEditBlockedReason(r)" type="button" disabled class="cursor-not-allowed text-gray-400 text-xs font-medium">Editar</button>
             <button *ngIf="canManuallyConfirm(r)" type="button" [attr.data-testid]="'manual-confirm-reservation-' + r.id"
@@ -359,6 +362,7 @@
           <th class="py-2 px-3 text-sm text-gray-500" [attr.aria-sort]="reservationSortKey === 'status' ? (reservationSortDirection === 'asc' ? 'ascending' : 'descending') : 'none'"><button type="button" data-testid="sort-reservations-status" (click)="toggleReservationSort('status')" class="font-semibold hover:text-gray-800">Estado {{ getReservationSortIndicator('status') }}</button></th>
           <th class="py-2 px-3 text-sm text-gray-500" [attr.aria-sort]="reservationSortKey === 'total' ? (reservationSortDirection === 'asc' ? 'ascending' : 'descending') : 'none'"><button type="button" data-testid="sort-reservations-total" (click)="toggleReservationSort('total')" class="font-semibold hover:text-gray-800">Total {{ getReservationSortIndicator('total') }}</button></th>
           <th class="py-2 px-3 text-sm text-gray-500" [attr.aria-sort]="reservationSortKey === 'paid' ? (reservationSortDirection === 'asc' ? 'ascending' : 'descending') : 'none'"><button type="button" data-testid="sort-reservations-paid" (click)="toggleReservationSort('paid')" class="font-semibold hover:text-gray-800">Pagado {{ getReservationSortIndicator('paid') }}</button></th>
+          <th class="py-2 px-3 text-sm text-gray-500">Ver detalles</th>
           <th class="py-2 px-3 text-sm text-gray-500">Acciones</th>
         </tr></thead>
         <tbody>
@@ -388,6 +392,7 @@
               <div>Devuelto: $ {{ formatAmount(r.montoSeniaDevuelta || 0) }}</div>
               <div>Neto: $ {{ formatAmount(getNetAmountReceived(r)) }}</div>
             </td>
+            <td class="py-2 px-3"><button type="button" [attr.data-testid]="'reservation-details-' + r.id" (click)="openReservationDetails(r)" class="whitespace-nowrap text-blue-700 hover:underline text-sm font-medium">Ver detalles</button></td>
             <td class="py-2 px-3">
               <div class="flex gap-3">
                 <button *ngIf="canEditReservation(r)" (click)="editReservation(r)" class="text-blue-700 hover:underline text-sm">Editar</button>
@@ -513,6 +518,108 @@
       <div class="mt-5 flex justify-end gap-2">
         <button type="button" data-testid="cancel-phone-replacement" (click)="cancelPhoneReplacement()" class="rounded-lg bg-gray-200 px-4 py-2 font-semibold text-gray-700">Volver a editar</button>
         <button type="button" data-testid="confirm-phone-replacement" (click)="confirmPhoneReplacement()" class="rounded-lg bg-emerald-600 px-4 py-2 font-semibold text-white">Confirmar reemplazo</button>
+      </div>
+    </section>
+  </div>
+
+  <div *ngIf="reservationDetails as r" class="fixed inset-0 z-[110] flex items-center justify-center bg-black/60 p-4">
+    <section role="dialog" aria-modal="true" aria-labelledby="reservation-details-title" data-testid="reservation-details-dialog" class="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-xl bg-white p-5 shadow-2xl">
+      <div class="flex items-start justify-between gap-4">
+        <div>
+          <h2 id="reservation-details-title" class="text-xl font-bold text-gray-800">Detalles de la reserva</h2>
+          <p class="mt-1 text-sm text-gray-500">Reserva #{{ r.id }}</p>
+        </div>
+        <button type="button" data-testid="close-reservation-details" (click)="closeReservationDetails()" aria-label="Cerrar detalles" class="rounded-lg px-3 py-2 text-gray-600 hover:bg-gray-100">✕</button>
+      </div>
+
+      <dl class="mt-5 grid gap-3 sm:grid-cols-2">
+        <div><dt class="text-xs font-semibold uppercase text-gray-500">Reservante</dt><dd class="mt-1 text-sm text-gray-800">{{ r.firstName }} {{ r.lastName }}</dd></div>
+        <div><dt class="text-xs font-semibold uppercase text-gray-500">Estado</dt><dd class="mt-1 text-sm text-gray-800">{{ getReservationStatusLabel(r.estado) }}</dd></div>
+        <div><dt class="text-xs font-semibold uppercase text-gray-500">Documento</dt><dd class="mt-1 text-sm text-gray-800">{{ r.documentNumber || '—' }}</dd></div>
+        <div><dt class="text-xs font-semibold uppercase text-gray-500">Teléfono</dt><dd class="mt-1 text-sm text-gray-800">{{ r.phoneNumber || '—' }}</dd></div>
+        <div><dt class="text-xs font-semibold uppercase text-gray-500">Departamento</dt><dd class="mt-1 text-sm text-gray-800">{{ r.departmentName || 'No disponible' }}</dd></div>
+        <div><dt class="text-xs font-semibold uppercase text-gray-500">Personas / vehículos</dt><dd class="mt-1 text-sm text-gray-800">{{ r.cantidadPersonas }} personas · {{ r.cantidadVehiculos }} vehículos</dd></div>
+        <div><dt class="text-xs font-semibold uppercase text-gray-500">Check-in planeado</dt><dd class="mt-1 text-sm text-gray-800">{{ formatReservationDateTime(r.fechaCheckIn, r.horaCheckInPlaneada) }}</dd></div>
+        <div><dt class="text-xs font-semibold uppercase text-gray-500">Check-out planeado</dt><dd class="mt-1 text-sm text-gray-800">{{ formatReservationDateTime(r.fechaCheckOut, r.horaCheckOutPlaneada) }}</dd></div>
+        <div><dt class="text-xs font-semibold uppercase text-gray-500">Noches</dt><dd class="mt-1 text-sm text-gray-800">{{ r.cantidadNoches }}</dd></div>
+        <div><dt class="text-xs font-semibold uppercase text-gray-500">Check-in realizado</dt><dd class="mt-1 text-sm text-gray-800">{{ r.checkInRealizado ? 'Sí' : 'No' }}<span *ngIf="r.enEstadia"> · En estadía</span></dd></div>
+        <div><dt class="text-xs font-semibold uppercase text-gray-500">Total acordado</dt><dd class="mt-1 text-sm text-gray-800">$ {{ formatAmount(r.precioTotal) }}</dd></div>
+        <div><dt class="text-xs font-semibold uppercase text-gray-500">Tipo de seña</dt><dd class="mt-1 text-sm text-gray-800">{{ getReservationDepositTypeLabel(r.tipoSenia) }}</dd></div>
+        <div *ngIf="r.montoSeniaMinimaAcordada !== null && r.montoSeniaMinimaAcordada !== undefined"><dt class="text-xs font-semibold uppercase text-gray-500">Seña mínima acordada</dt><dd class="mt-1 text-sm text-gray-800">$ {{ formatAmount(r.montoSeniaMinimaAcordada) }}</dd></div>
+        <div><dt class="text-xs font-semibold uppercase text-gray-500">Seña recibida</dt><dd class="mt-1 text-sm text-gray-800">$ {{ formatAmount(r.montoSenia || 0) }}</dd></div>
+        <div><dt class="text-xs font-semibold uppercase text-gray-500">Seña devuelta</dt><dd class="mt-1 text-sm text-gray-800">$ {{ formatAmount(r.montoSeniaDevuelta || 0) }}</dd></div>
+        <div><dt class="text-xs font-semibold uppercase text-gray-500">Seña neta recibida</dt><dd class="mt-1 text-sm text-gray-800">$ {{ formatAmount(getNetAmountReceived(r)) }}</dd></div>
+        <div *ngIf="r.estadoOperativo"><dt class="text-xs font-semibold uppercase text-gray-500">Estado operativo</dt><dd class="mt-1 text-sm text-gray-800">{{ getReservationStatusLabel(r.estadoOperativo) }}<span *ngIf="r.estadoCarga"> · {{ r.estadoCarga === 'LOADED' ? 'Cargada' : 'No cargada' }}</span></dd></div>
+        <div *ngIf="r.estadoDepartamentoAceptado"><dt class="text-xs font-semibold uppercase text-gray-500">Condición aceptada</dt><dd class="mt-1 text-sm text-gray-800">{{ getDepartmentConditionLabel(r.estadoDepartamentoAceptado) }}</dd></div>
+      </dl>
+
+      <div class="mt-5 rounded-lg border border-blue-200 bg-blue-50 p-4">
+        <h3 class="font-semibold text-blue-900">Estadía relacionada</h3>
+        <p *ngIf="loadingRelatedStays" class="mt-2 text-sm text-blue-800">Buscando estadía asociada…</p>
+        <div *ngIf="relatedStaysLoadFailed" class="mt-2 text-sm text-red-700">
+          <p>No se pudo consultar la estadía asociada.</p>
+          <button type="button" (click)="retryRelatedStayLookup()" class="mt-1 font-semibold underline">Intentar nuevamente</button>
+        </div>
+        <ng-container *ngIf="relatedStaysLoaded && getRelatedStay(r) as relatedStay">
+          <p class="mt-2 text-sm text-blue-800">Estadía #{{ relatedStay.id }}</p>
+          <a [routerLink]="['/dashboard/stays']" [queryParams]="{ detailStayId: relatedStay.id }" data-testid="reservation-related-stay-link" class="mt-2 inline-block font-semibold text-blue-700 underline">Ver estadía</a>
+        </ng-container>
+        <p *ngIf="relatedStaysLoaded && !getRelatedStay(r)" class="mt-2 text-sm text-gray-600">Todavía no hay una estadía asociada a esta reserva.</p>
+      </div>
+
+      <div class="mt-5 flex justify-end">
+        <button type="button" (click)="closeReservationDetails()" class="rounded-lg bg-gray-200 px-4 py-2 font-semibold text-gray-700">Cerrar</button>
+      </div>
+    </section>
+  </div>
+
+  <div *ngIf="reservationDetails as r" class="fixed inset-0 z-[110] flex items-center justify-center bg-black/60 p-4">
+    <section role="dialog" aria-modal="true" aria-labelledby="reservation-details-title" data-testid="reservation-details-dialog" class="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-xl bg-white p-5 shadow-2xl">
+      <div class="flex items-start justify-between gap-4">
+        <div>
+          <h2 id="reservation-details-title" class="text-xl font-bold text-gray-800">Detalles de la reserva</h2>
+          <p class="mt-1 text-sm text-gray-500">Reserva #{{ r.id }}</p>
+        </div>
+        <button type="button" data-testid="close-reservation-details" (click)="closeReservationDetails()" aria-label="Cerrar detalles" class="rounded-lg px-3 py-2 text-gray-600 hover:bg-gray-100">✕</button>
+      </div>
+
+      <dl class="mt-5 grid gap-3 sm:grid-cols-2">
+        <div><dt class="text-xs font-semibold uppercase text-gray-500">Reservante</dt><dd class="mt-1 text-sm text-gray-800">{{ r.firstName }} {{ r.lastName }}</dd></div>
+        <div><dt class="text-xs font-semibold uppercase text-gray-500">Estado</dt><dd class="mt-1 text-sm text-gray-800">{{ getReservationStatusLabel(r.estado) }}</dd></div>
+        <div><dt class="text-xs font-semibold uppercase text-gray-500">Documento</dt><dd class="mt-1 text-sm text-gray-800">{{ r.documentNumber || '—' }}</dd></div>
+        <div><dt class="text-xs font-semibold uppercase text-gray-500">Teléfono</dt><dd class="mt-1 text-sm text-gray-800">{{ r.phoneNumber || '—' }}</dd></div>
+        <div><dt class="text-xs font-semibold uppercase text-gray-500">Departamento</dt><dd class="mt-1 text-sm text-gray-800">{{ r.departmentName || 'No disponible' }}</dd></div>
+        <div><dt class="text-xs font-semibold uppercase text-gray-500">Personas / vehículos</dt><dd class="mt-1 text-sm text-gray-800">{{ r.cantidadPersonas }} personas · {{ r.cantidadVehiculos }} vehículos</dd></div>
+        <div><dt class="text-xs font-semibold uppercase text-gray-500">Check-in planeado</dt><dd class="mt-1 text-sm text-gray-800">{{ formatReservationDateTime(r.fechaCheckIn, r.horaCheckInPlaneada) }}</dd></div>
+        <div><dt class="text-xs font-semibold uppercase text-gray-500">Check-out planeado</dt><dd class="mt-1 text-sm text-gray-800">{{ formatReservationDateTime(r.fechaCheckOut, r.horaCheckOutPlaneada) }}</dd></div>
+        <div><dt class="text-xs font-semibold uppercase text-gray-500">Noches</dt><dd class="mt-1 text-sm text-gray-800">{{ r.cantidadNoches }}</dd></div>
+        <div><dt class="text-xs font-semibold uppercase text-gray-500">Check-in realizado</dt><dd class="mt-1 text-sm text-gray-800">{{ r.checkInRealizado ? 'Sí' : 'No' }}<span *ngIf="r.enEstadia"> · En estadía</span></dd></div>
+        <div><dt class="text-xs font-semibold uppercase text-gray-500">Total acordado</dt><dd class="mt-1 text-sm text-gray-800">$ {{ formatAmount(r.precioTotal) }}</dd></div>
+        <div><dt class="text-xs font-semibold uppercase text-gray-500">Tipo de seña</dt><dd class="mt-1 text-sm text-gray-800">{{ getReservationDepositTypeLabel(r.tipoSenia) }}</dd></div>
+        <div *ngIf="r.montoSeniaMinimaAcordada !== null && r.montoSeniaMinimaAcordada !== undefined"><dt class="text-xs font-semibold uppercase text-gray-500">Seña mínima acordada</dt><dd class="mt-1 text-sm text-gray-800">$ {{ formatAmount(r.montoSeniaMinimaAcordada) }}</dd></div>
+        <div><dt class="text-xs font-semibold uppercase text-gray-500">Seña recibida</dt><dd class="mt-1 text-sm text-gray-800">$ {{ formatAmount(r.montoSenia || 0) }}</dd></div>
+        <div><dt class="text-xs font-semibold uppercase text-gray-500">Seña devuelta</dt><dd class="mt-1 text-sm text-gray-800">$ {{ formatAmount(r.montoSeniaDevuelta || 0) }}</dd></div>
+        <div><dt class="text-xs font-semibold uppercase text-gray-500">Seña neta recibida</dt><dd class="mt-1 text-sm text-gray-800">$ {{ formatAmount(getNetAmountReceived(r)) }}</dd></div>
+        <div *ngIf="r.estadoOperativo"><dt class="text-xs font-semibold uppercase text-gray-500">Estado operativo</dt><dd class="mt-1 text-sm text-gray-800">{{ r.estadoOperativo }}<span *ngIf="r.estadoCarga"> · {{ r.estadoCarga === 'LOADED' ? 'Cargada' : 'No cargada' }}</span></dd></div>
+        <div *ngIf="r.estadoDepartamentoAceptado"><dt class="text-xs font-semibold uppercase text-gray-500">Condición aceptada</dt><dd class="mt-1 text-sm text-gray-800">{{ getDepartmentConditionLabel(r.estadoDepartamentoAceptado) }}</dd></div>
+      </dl>
+
+      <div class="mt-5 rounded-lg border border-blue-200 bg-blue-50 p-4">
+        <h3 class="font-semibold text-blue-900">Estadía relacionada</h3>
+        <p *ngIf="loadingRelatedStays" class="mt-2 text-sm text-blue-800">Buscando estadía asociada…</p>
+        <div *ngIf="relatedStaysLoadFailed" class="mt-2 text-sm text-red-700">
+          <p>No se pudo consultar la estadía asociada.</p>
+          <button type="button" (click)="retryRelatedStayLookup()" class="mt-1 font-semibold underline">Intentar nuevamente</button>
+        </div>
+        <ng-container *ngIf="relatedStaysLoaded && getRelatedStay(r) as relatedStay">
+          <p class="mt-2 text-sm text-blue-800">Estadía #{{ relatedStay.id }}</p>
+          <a [routerLink]="['/dashboard/stays']" [queryParams]="{ detailStayId: relatedStay.id }" data-testid="reservation-related-stay-link" class="mt-2 inline-block font-semibold text-blue-700 underline">Ver estadía</a>
+        </ng-container>
+        <p *ngIf="relatedStaysLoaded && !getRelatedStay(r)" class="mt-2 text-sm text-gray-600">Todavía no hay una estadía asociada a esta reserva.</p>
+      </div>
+
+      <div class="mt-5 flex justify-end">
+        <button type="button" (click)="closeReservationDetails()" class="rounded-lg bg-gray-200 px-4 py-2 font-semibold text-gray-700">Cerrar</button>
       </div>
     </section>
   </div>

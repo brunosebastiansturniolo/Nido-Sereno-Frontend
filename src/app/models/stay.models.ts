@@ -1,4 +1,4 @@
-import { TenantRequest } from '../models/tenant.models';
+import { TenantRequest, TenantResponse } from '../models/tenant.models';
 import { DepartmentCondition } from './department.models';
 
 export interface CheckInRequest {
@@ -69,21 +69,25 @@ export interface StayResponse {
   checkoutPendingBaseTotal?: number | null;
   comentariosCheckIn?: string;
   comentariosCheckOut?: string;
-  estadoDepartamento?: string;
+  estadoDepartamento?: DepartmentCondition | null;
   estadoDepartamentoAlIngreso?: DepartmentCondition | null;
   status: string; // 'PENDING', 'IN_PROGRESS', 'REQUIRES_ATTENTION', 'COMPLETED' o 'UNATTENDED'
   reservationId?: number;
   reservanteFirstName?: string;
   reservanteLastName?: string;
+  reservanteDocumentNumber?: string;
+  reservantePhoneNumber?: string;
   departmentId: number;
   departmentName?: string;
   departamentoNombre?: string;
+  cantidadPersonas?: number;
+  cantidadVehiculos?: number;
   precioTotalReserva?: number | null;
   montoPagadoReserva?: number | null;
   montoPagadoRetroactivo?: number | null;
   montoSeniaDevueltaReserva?: number | null;
   cantidadNoches?: number;
-  tenants?: any[];
+  tenants?: TenantResponse[];
   classificationScore?: number;
   classificationReviewComment?: string;
 }

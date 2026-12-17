@@ -2,7 +2,7 @@ import { Component, inject, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, FormArray, ReactiveFormsModule, Validators, AbstractControl, ValidationErrors } from '@angular/forms';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { StayService } from '../../services/stay.service';
 import { StayResponse, StayRequest, StayFinalizationRequest, StayCheckoutPreparationRequest, StayExtensionRequest, CheckInRequest, RetroactiveCheckInRequest, RetroactiveStayRequest } from '../../models/stay.models';
 import { TenantRequest, TenantSearchResponse } from '../../models/tenant.models';
@@ -41,10 +41,12 @@ export class StaysComponent implements OnInit {
   private autoFill = inject(AutoFillService);
   private fb = inject(FormBuilder);
   private route = inject(ActivatedRoute);
+  private router = inject(Router);
 
   isCheckInView = this.route.snapshot.data['view'] === 'check-in';
 
   stays: StayResponse[] = [];
+  stayDetails: StayResponse | null = null;
   selectedStayFilters = new Set<StayFilter>();
   staySortKey: StaySortKey | null = null;
   staySortDirection: SortDirection = 'asc';
@@ -385,6 +387,33 @@ export class StaysComponent implements OnInit {
     this.isSubmittingStayExtension = false;
     this.extendStayForm.reset({ fechaCheckOut: addNightsToDate(stay.fechaCheckOutPlaneada!, 1) });
     this.showExtendStayModal = true;
+  }
+
+  openStayDetails(stay: StayResponse): void {
+    this.stayDetails = stay;
+  }
+
+  closeStayDetails(): void {
+    this.stayDetails = null;
+    if (this.route.snapshot.queryParamMap?.has('detailStayId')) {
+      this.router.navigate([], {
+        relativeTo: this.route,
+        queryParams: { detailStayId: null },
+        queryParamsHandling: 'merge',
+        replaceUrl: true
+      });
+    }
+  }
+
+  onStayCardKeydown(event: KeyboardEvent, stay: StayResponse): void {
+    if (event.target !== event.currentTarget || (event.key !== 'Enter' && event.key !== ' ')) return;
+    event.preventDefault();
+    this.openStayDetails(stay);
+  }
+
+  formatStayDetailsDate(value?: string | null): string {
+    if (!value) return '—';
+    return value.includes('T') ? this.formatDate(value) : this.formatCalendarDate(value);
   }
 
   closeExtendStayModal(): void {
@@ -960,9 +989,17 @@ export class StaysComponent implements OnInit {
         this.stays = data;
         this.loading = false;
         this.retroactiveForm?.updateValueAndValidity({ emitEvent: false });
+        this.openStayDetailsFromRoute();
       },
       error: (err) => { console.error(err); this.loading = false; }
     });
+  }
+
+  private openStayDetailsFromRoute(): void {
+    const stayId = Number(this.route.snapshot.queryParamMap?.get('detailStayId'));
+    if (!Number.isSafeInteger(stayId) || stayId <= 0) return;
+    const stay = this.stays.find(item => item.id === stayId);
+    if (stay) this.openStayDetails(stay);
   }
 
   private getOwnerTimeZone(): string {
